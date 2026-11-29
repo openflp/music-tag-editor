@@ -6,12 +6,16 @@ export const SHORTCUTS = [
   { id: 'open', def: 'Ctrl+O' },
   { id: 'folder', def: 'Ctrl+Shift+O' },
   { id: 'openFile', def: 'Ctrl+Enter' },
+  { id: 'reveal', def: 'Ctrl+Shift+E' },
   { id: 'formatBadges', def: 'Ctrl+Shift+F' },
   { id: 'play', def: 'Space' },
+  { id: 'fileBack', def: isMac ? 'Ctrl+[' : 'Alt+ArrowLeft' },
+  { id: 'fileForward', def: isMac ? 'Ctrl+]' : 'Alt+ArrowRight' },
   { id: 'save', def: 'Ctrl+S' },
   { id: 'undo', def: 'Ctrl+Z' },
   { id: 'redo', def: isMac ? 'Ctrl+Shift+Z' : 'Ctrl+Y' },
   { id: 'redoAlt', def: isMac ? 'Ctrl+Y' : 'Ctrl+Shift+Z' },
+  { id: 'undoAll', def: 'Ctrl+Alt+Z' },
   { id: 'palette', def: 'Ctrl+K' },
   { id: 'settings', def: 'Ctrl+,' },
   { id: 'nextTab', def: 'Ctrl+Tab' },
@@ -23,6 +27,7 @@ export const SHORTCUTS = [
   { id: 'tabFile', def: 'Ctrl+4' },
   { id: 'selectAll', def: 'Ctrl+A' },
   { id: 'copyFiles', def: 'Ctrl+C' },
+  { id: 'copyPath', def: 'Ctrl+Shift+C' },
   { id: 'remove', def: isMac ? 'Ctrl+Backspace' : 'Delete' },
   { id: 'sidebar', def: 'Ctrl+B' },
   { id: 'player', def: 'Ctrl+Shift+B' },
@@ -246,11 +251,19 @@ const MAC_KEYS: Record<string, string> = {
   Enter: '↩'
 }
 
+const ARROW_KEYS: Record<string, string> = {
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→'
+}
+
 /** Для показа пользователю: на macOS ⌥⇧⌘K, иначе как есть. */
 export function formatChord(chord: string): string {
-  if (!chord || !isMac) return chord
+  if (!chord) return chord
   const parts = chord.split('+')
   const key = parts.pop() ?? ''
+  if (!isMac) return [...parts, ARROW_KEYS[key] ?? key].join('+')
   return `${parts.includes('Alt') ? '⌥' : ''}${parts.includes('Shift') ? '⇧' : ''}${parts.includes('Ctrl') ? '⌘' : ''}${MAC_KEYS[key] ?? key}`
 }
 
@@ -386,7 +399,12 @@ export function nativeShortcuts(): NativeShortcuts {
     formatBadges: electronAccelerator(shortcutOf('formatBadges')),
     save: electronAccelerator(shortcutOf('save')),
     undo: electronAccelerator(shortcutOf('undo')),
-    redo: electronAccelerator(shortcutOf('redo'))
+    redo: electronAccelerator(shortcutOf('redo')),
+    reveal: electronAccelerator(shortcutOf('reveal')),
+    undoAll: electronAccelerator(shortcutOf('undoAll')),
+    copyPath: electronAccelerator(shortcutOf('copyPath')),
+    fileBack: electronAccelerator(shortcutOf('fileBack')),
+    fileForward: electronAccelerator(shortcutOf('fileForward'))
   }
 }
 

@@ -124,6 +124,14 @@ export function MetadataForm() {
   useEffect(() => {
     const onSheet = (event: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : null
+      if (detail === 'next' || detail === 'prev') {
+        setTab((current) => {
+          const index = SHEET_TABS.indexOf(current)
+          const dir = detail === 'prev' ? -1 : 1
+          return SHEET_TABS[(index + dir + SHEET_TABS.length) % SHEET_TABS.length]
+        })
+        return
+      }
       if (detail === 'main' || detail === 'note' || detail === 'lyrics' || detail === 'detail' || detail === 'file') setTab(detail)
     }
     window.addEventListener('mte-sheet-tab', onSheet)

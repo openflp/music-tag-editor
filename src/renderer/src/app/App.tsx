@@ -186,7 +186,9 @@ export function App() {
       }
       // Сначала добавляются файлы библиотеки, чтобы обложка или комментарий, перенесённые вместе с треками,
       // применялись к только что добавленному выделению.
+      const before = useEditor.getState().tracks.length
       if (dropped.library.length) await useEditor.getState().addPaths(dropped.library)
+      const gainedOk = useEditor.getState().tracks.slice(before).some((track) => !track.error)
       const image = dropped.images[0]
       const text = dropped.texts[0]
       if (image || text) {
@@ -211,7 +213,8 @@ export function App() {
       if (!dropped.library.length && !dropped.images.length && !dropped.texts.length) {
         if (dropped.missedPath) notify(MSG.noPath)
         else if (dropped.missedKind) notify(MSG.badFormat)
-      }
+      } else if (gainedOk && dropped.missedKind) notify(MSG.badFormat)
+      else if (gainedOk && dropped.missedPath) notify(MSG.noPath)
     }
     document.addEventListener('dragstart', onStart, true)
     document.addEventListener('dragend', hide)
@@ -262,7 +265,7 @@ export function App() {
         </div>
         <DragOverlay mode={dropMode} count={dropCount} />
         <EditMenu />
-        <CommandPalette open={palette} onClose={() => setPalette(false)} />
+        <CommandPalette open={palette} onClose={() => setPalette(false)} sidebarOpen={sidebarOpen} playerOpen={playerOpen} />
       </div>
     </TooltipProvider>
   )

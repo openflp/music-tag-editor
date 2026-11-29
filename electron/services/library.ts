@@ -20,6 +20,14 @@ function breathe(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve))
 }
 
+function readFailure(error: unknown, directory: boolean): string {
+  const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : ''
+  if (code === 'ENOENT') return directory ? 'Папка не найдена' : 'Файл не найден'
+  if (code === 'EACCES' || code === 'EPERM') return directory ? 'Нет доступа к папке' : 'Нет доступа к файлу'
+  if (error instanceof Error && error.message) return error.message
+  return directory ? 'Не удалось прочитать папку' : 'Не удалось прочитать файл'
+}
+
 async function walk(dir: string, depth: number, push: (filePath: string) => Promise<void>, limit: () => boolean): Promise<void> {
   if (depth > MAX_DEPTH || limit()) return
   let entries
@@ -82,10 +90,12 @@ export async function readTracks(
 
   for (const input of inputs) {
     if (stop()) break
+    let directory = false
     try {
       const resolved = await realpath(input)
       const info = await stat(resolved)
       if (info.isDirectory()) {
+        directory = true
         await walk(resolved, 0, pushFile, stop)
         continue
       }
@@ -108,7 +118,7 @@ export async function readTracks(
       }
       await pushFile(resolved)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось прочитать файл'
+      const message = readFailure(error, directory)
       const snapshot = {
         path: input,
         format: '',

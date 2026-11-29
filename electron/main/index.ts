@@ -114,7 +114,12 @@ let accelerators: NativeShortcuts = {
   formatBadges: 'CmdOrCtrl+Shift+F',
   save: 'CmdOrCtrl+S',
   undo: 'CmdOrCtrl+Z',
-  redo: 'CmdOrCtrl+Y'
+  redo: 'CmdOrCtrl+Y',
+  reveal: 'CmdOrCtrl+Shift+E',
+  undoAll: 'CmdOrCtrl+Alt+Z',
+  copyPath: 'CmdOrCtrl+Shift+C',
+  fileBack: process.platform === 'darwin' ? '' : 'Alt+Left',
+  fileForward: process.platform === 'darwin' ? '' : 'Alt+Right'
 }
 
 function sendMenu(command: MenuCommand): void {
@@ -140,7 +145,7 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
         cmd(text.writeTags, 'save', accelerators.save),
         cmd(text.refresh, 'refresh'),
         sep,
-        cmd(text.revealFile, 'reveal'),
+        cmd(text.revealFile, 'reveal', accelerators.reveal),
         cmd(text.openFile, 'openFile', accelerators.openFile),
         sep,
         cmd(text.removeOne, 'remove'),
@@ -154,6 +159,9 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
       submenu: [
         cmd(text.undo, 'undo', accelerators.undo),
         cmd(text.redo, 'redo', accelerators.redo),
+        cmd(text.undoAll, 'undoAll', accelerators.undoAll),
+        sep,
+        cmd(text.copyPath, 'copyPath', accelerators.copyPath),
         sep,
         { role: 'cut' },
         { role: 'copy' },
@@ -175,6 +183,8 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
         sep,
         cmd(text.prevFile, 'prev'),
         cmd(text.nextFile, 'next'),
+        cmd(text.fileBack, 'fileBack', accelerators.fileBack),
+        cmd(text.fileForward, 'fileForward', accelerators.fileForward),
         sep,
         {
           label: text.sections,
@@ -221,6 +231,7 @@ function buildMenu(): void {
         { label: text.nativeOpen, accelerator: accelerators.open || undefined, click: () => sendMenu('open') },
         { label: text.openFolder, accelerator: accelerators.folder || undefined, click: () => sendMenu('folder') },
         { label: text.openFile, accelerator: accelerators.openFile || undefined, click: () => sendMenu('openFile') },
+        { label: text.revealFile, accelerator: accelerators.reveal || undefined, click: () => sendMenu('reveal') },
         { label: text.settingsFormatBadges, accelerator: accelerators.formatBadges || undefined, click: () => sendMenu('formatBadges') },
         { label: text.play, click: () => sendMenu('play') },
         { type: 'separator' },
@@ -228,8 +239,12 @@ function buildMenu(): void {
         { type: 'separator' },
         { label: text.nativeUndo, accelerator: accelerators.undo || undefined, click: () => sendMenu('undo') },
         { label: text.nativeRedo, accelerator: accelerators.redo || undefined, click: () => sendMenu('redo') },
+        { label: text.undoAll, accelerator: accelerators.undoAll || undefined, click: () => sendMenu('undoAll') },
+        { label: text.copyPath, accelerator: accelerators.copyPath || undefined, click: () => sendMenu('copyPath') },
         { label: text.nativePrev, click: () => sendMenu('prev') },
         { label: text.nativeNext, click: () => sendMenu('next') },
+        { label: text.fileBack, accelerator: accelerators.fileBack || undefined, click: () => sendMenu('fileBack') },
+        { label: text.fileForward, accelerator: accelerators.fileForward || undefined, click: () => sendMenu('fileForward') },
         { type: 'separator' },
         { label: text.nativeQuit, click: () => sendMenu('quit') }
       ]
@@ -770,7 +785,12 @@ function registerIpc(): void {
       formatBadges: assertAccelerator(item.formatBadges),
       save: assertAccelerator(item.save),
       undo: assertAccelerator(item.undo),
-      redo: assertAccelerator(item.redo)
+      redo: assertAccelerator(item.redo),
+      reveal: assertAccelerator(item.reveal),
+      undoAll: assertAccelerator(item.undoAll),
+      copyPath: assertAccelerator(item.copyPath),
+      fileBack: assertAccelerator(item.fileBack),
+      fileForward: assertAccelerator(item.fileForward)
     }
     buildMenu()
   })

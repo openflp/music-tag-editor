@@ -3,7 +3,6 @@ import type { MenuCommand, ZoomStep } from '@shared/types'
 import { ZOOM_STEPS } from '@shared/types'
 import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
-import { getPack } from '@/shared/i18n'
 import { compareVersions, hasNewer } from '@shared/update'
 import { isMac } from '@/shared/lib/platform'
 import { copyTracks } from './copy'
@@ -15,7 +14,7 @@ function stepZoom(dir: 1 | -1): void {
   if (next !== undefined) setAppSetting('zoom', next)
 }
 
-function runMenuCommand(command: MenuCommand): void {
+export function runMenuCommand(command: MenuCommand): void {
   const state = useEditor.getState()
   switch (command) {
     case 'open':
@@ -32,6 +31,18 @@ function runMenuCommand(command: MenuCommand): void {
       break
     case 'redo':
       state.redoOnce()
+      break
+    case 'undoAll':
+      state.requestReset()
+      break
+    case 'copyPath':
+      void copyTracks('paths')
+      break
+    case 'fileBack':
+      state.goFileHistory(-1)
+      break
+    case 'fileForward':
+      state.goFileHistory(1)
       break
     case 'prev':
       state.selectDelta(-1)
@@ -110,6 +121,9 @@ function runMenuCommand(command: MenuCommand): void {
 
 function appShortcut(event: KeyboardEvent): MenuCommand | null {
   if (!menuOwnsShortcut('openFile') && shortcutMatches('openFile', event)) return 'openFile'
+  if (!menuOwnsShortcut('reveal') && shortcutMatches('reveal', event)) return 'reveal'
+  if (!menuOwnsShortcut('undoAll') && shortcutMatches('undoAll', event)) return 'undoAll'
+  if (!menuOwnsShortcut('copyPath') && shortcutMatches('copyPath', event)) return 'copyPath'
   if (!menuOwnsShortcut('formatBadges') && shortcutMatches('formatBadges', event)) return 'formatBadges'
   if (shortcutMatches('sidebar', event)) return 'toggleSidebar'
   if (shortcutMatches('player', event)) return 'togglePlayer'
@@ -141,7 +155,7 @@ export function useEditorBindings(): void {
         if (!hasNewer(result.current, result.versions)) return
         const newer = result.versions.find((item) => !item.prerelease && compareVersions(item.version, result.current) > 0)
         if (!newer) return
-        useEditor.getState().notify({ kind: 'ok', text: `${getPack().settingsUpdateNewer}: ${newer.version}` })
+        useEditor.getState().notify({ kind: 'update', text: newer.version, tag: newer.tag })
       }).catch(() => undefined)
     }
     const stopProgress = api.onProgress((progress) => useEditor.setState({ progress }))
@@ -181,6 +195,13 @@ export function useEditorBindings(): void {
       if (target instanceof HTMLElement) {
         const tag = target.tagName
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable || target.closest('[data-no-track-nav], [role="menu"]')) return
+      }
+      const history = shortcutMatches('fileBack', event) ? 'fileBack' : shortcutMatches('fileForward', event) ? 'fileForward' : null
+      if (history && !menuOwnsShortcut(history)) {
+        if (event.repeat || document.querySelector('[role="dialog"][data-state="open"]')) return
+        event.preventDefault()
+        runMenuCommand(history)
+        return
       }
       if (shortcutMatches('play', event)) {
         if (event.repeat || document.querySelector('[role="dialog"][data-state="open"]')) return

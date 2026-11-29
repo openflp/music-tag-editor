@@ -38,9 +38,11 @@ interface UndoSnap {
 }
 
 export interface Toast {
-  kind: 'ok' | 'err'
+  kind: 'ok' | 'err' | 'update'
   text: string
   id?: number
+  /** Тег релиза: у тоста обновления открывает страницу этой версии. */
+  tag?: string
 }
 
 interface EditorState {
@@ -494,7 +496,16 @@ function takeSnap(state: EditorState): UndoSnap {
   }
 }
 
+function loadMiss(errors: string[], sawTracks: boolean): string {
+  if (errors.length) {
+    const unique = new Set(errors)
+    return unique.size === 1 ? errors[0] : 'Не удалось прочитать файлы'
+  }
+  return sawTracks ? 'Файлы уже в списке' : 'В папке нет аудиофайлов'
+}
+
 const TOAST_MS = 3200
+const UPDATE_TOAST_MS = 10000
 // Пачки треков от main идут часто; каждая в сторе — копия массива плюс перерисовка списка.
 // Первую пачку показываем сразу, дальше копим и сбрасываем реже, чтобы список не дрожал.
 const LOAD_FLUSH_MS = 320
@@ -525,7 +536,7 @@ function armToast(set: (partial: Partial<EditorState>) => void, ms: number): voi
 }
 
 function showToast(set: (partial: Partial<EditorState>) => void, toast: Toast): void {
-  armToast(set, TOAST_MS)
+  armToast(set, toast.kind === 'update' ? UPDATE_TOAST_MS : TOAST_MS)
   set({ toast: { ...toast, text: tr(toast.text), id: ++toastSeq } })
 }
 
@@ -598,7 +609,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   addPaths: async (paths) => {
     const known = new Set(get().tracks.map((track) => pathKey(track.path)))
     const fresh = paths.map((item) => item.trim()).filter((item) => item && !known.has(pathKey(item)))
-    if (!fresh.length || !window.musicTagEditor) return
+    if (!window.musicTagEditor) return
+    if (!fresh.length) {
+      if (paths.some((item) => item.trim())) showToast(set, { kind: 'err', text: 'Файлы уже в списке' })
+      return
+    }
     const have = new Set(known)
     let tracked = get().tracks.length
     const commit = (incoming: TrackSnapshot[]) => {
@@ -616,6 +631,8 @@ export const useEditor = create<EditorState>((set, get) => ({
           if (have.has(key)) continue
           have.add(key)
           added.push(item)
+          if (item.error) freshErrors.push(item.error)
+          else addedOk += 1
         }
         if (!added.length) return state
         const tracks = [...state.tracks, ...added.map(toVm)]
@@ -637,6 +654,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     let buffer: TrackSnapshot[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     let primed = false
+    let addedOk = 0
+    const freshErrors: string[] = []
     // Автовыбор первого файла — один раз за загрузку. Сброс выделения посреди пачек его не повторяет.
     let pinned = get().selected.length > 0
     const epoch = readEpoch
@@ -676,17 +695,22 @@ export const useEditor = create<EditorState>((set, get) => ({
     beginLoad(set)
     loadFlushers.add(flush)
     const stop = window.musicTagEditor.onTrackBatch(accept)
+    let failed = false
+    let sawTracks = false
     try {
       // stream: треки идут только пачками (onTrackBatch), без повторной отправки всего массива
       const snapshots = await window.musicTagEditor.readTags(fresh, { stream: true })
+      sawTracks = snapshots.length > 0
       if (alive()) accept(snapshots)
     } catch (error) {
+      failed = true
       if (alive()) showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать файлы' })
     } finally {
       stop()
       flush()
       loadFlushers.delete(flush)
       endLoad(set, epoch)
+      if (alive() && !failed && addedOk === 0) showToast(set, { kind: 'err', text: loadMiss(freshErrors, sawTracks) })
     }
   },
 
@@ -787,6 +811,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const snapshots = await window.musicTagEditor.readTags([dir])
       if (epoch !== readEpoch) return
+      if (!snapshots.length) showToast(set, { kind: 'err', text: 'В папке нет аудиофайлов' })
+      else if (snapshots.every((item) => item.error)) showToast(set, { kind: 'err', text: loadMiss(snapshots.flatMap((item) => item.error ? [item.error] : []), true) })
       set((state) => {
         const fresh = new Map(snapshots.map((snapshot) => [pathKey(snapshot.path), snapshot]))
         const kept = state.tracks

@@ -7,10 +7,10 @@ import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
-import { ArrowLeftIcon, ArrowRightIcon, CoverIcon, DownloadIcon, FolderIcon, NoteIcon, TrashIcon, UploadIcon } from '@/shared/ui/icons'
+import { ArrowLeftIcon, ArrowRightIcon, CoverIcon, NoteIcon, UploadIcon } from '@/shared/ui/icons'
 import { shownTrackArtist, shownTrackTitle, trackDirty } from '@shared/plan'
-import { useShortcut } from '@/features/settings/prefs'
 import { fileWord, useI18n } from '@/shared/i18n'
+import { usePaletteCommands } from './palette-commands'
 import type { DropMode } from '@/features/editor/lib/drop'
 import { readSidebarWidth } from './sidebar-layout'
 import { rankBy, scoreHay } from './palette-rank'
@@ -85,7 +85,17 @@ function labelOf(track: TrackVm, plan: ReturnType<typeof editorPlan> | null) {
   }
 }
 
-export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CommandPalette({
+  open,
+  onClose,
+  sidebarOpen,
+  playerOpen
+}: {
+  open: boolean
+  onClose: () => void
+  sidebarOpen: boolean
+  playerOpen: boolean
+}) {
   const { pack } = useI18n()
   const tabs = [
     { id: 'all' as const, label: pack.all },
@@ -108,9 +118,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const tracks = useEditor((state) => (active ? state.tracks : EMPTY_TRACKS))
   const plan = useEditor((state) => (active ? editorPlan(state) : null))
   const select = useEditor((state) => state.select)
-  const openDialog = useEditor((state) => state.openDialog)
-  const saveAll = useEditor((state) => state.requestSave)
-  const requestClear = useEditor((state) => state.requestClear)
   const loading = useEditor((state) => (active ? state.loading : false))
   const [tab, setTab] = useState<PaletteTab>('all')
   const [query, setQuery] = useState('')
@@ -135,17 +142,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const cssRef = useRef('')
   const geomRef = useRef({ filesTop: 0, fileCount: 0, view: 360 })
 
-  const openKey = useShortcut('open')
-  const saveKey = useShortcut('save')
-  const clearKey = useShortcut('clear')
-  const commands = useMemo(
-    () => [
-      { id: 'open', label: pack.openFiles, shortcut: openKey, icon: <FolderIcon />, run: () => void openDialog() },
-      { id: 'save', label: pack.writeTags, shortcut: saveKey, icon: <DownloadIcon />, run: () => saveAll() },
-      { id: 'clear', label: pack.clearList, shortcut: clearKey, icon: <TrashIcon />, run: requestClear }
-    ],
-    [openDialog, saveAll, requestClear, pack.openFiles, pack.writeTags, pack.clearList, openKey, saveKey, clearKey]
-  )
+  const commands = usePaletteCommands(active, sidebarOpen, playerOpen)
 
   // Строка поиска собирается вместе с пачкой, а не на каждый символ.
   // Хвост дописывается отдельно: на 5000 файлах полный проход на каждую пачку заметно тормозит ввод.

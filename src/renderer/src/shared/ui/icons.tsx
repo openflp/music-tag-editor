@@ -60,6 +60,7 @@ import {
   IconRefresh,
   IconReload,
   IconRestore,
+  IconRocket,
   IconRepeat,
   IconRepeatOnce,
   IconSearch,
@@ -201,6 +202,7 @@ export const ZoomInIcon = icon(IconZoomIn)
 export const ZoomOutIcon = icon(IconZoomOut)
 export const ZoomResetIcon = icon(IconZoomReset)
 export const ReloadIcon = icon(IconReload)
+export const RocketIcon = icon(IconRocket)
 export const KeyboardIcon = icon(IconKeyboard)
 export const BugIcon = icon(IconBug)
 export const SectionsIcon = icon(IconLayoutGrid)

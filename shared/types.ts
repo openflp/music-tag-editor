@@ -180,6 +180,11 @@ export interface NativeShortcuts {
   save: string
   undo: string
   redo: string
+  reveal: string
+  undoAll: string
+  copyPath: string
+  fileBack: string
+  fileForward: string
 }
 
 export type MenuCommand =
@@ -188,6 +193,10 @@ export type MenuCommand =
   | 'save'
   | 'undo'
   | 'redo'
+  | 'undoAll'
+  | 'copyPath'
+  | 'fileBack'
+  | 'fileForward'
   | 'prev'
   | 'next'
   | 'refresh'

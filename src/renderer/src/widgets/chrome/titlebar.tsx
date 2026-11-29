@@ -223,6 +223,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         <MenubarItem disabled={noSelection} onSelect={() => void revealCurrent()}>
           <FolderOutIcon />
           {pack.revealFile}
+          <MenuKey id="reveal" />
         </MenubarItem>
         <MenubarItem disabled={noSelection} onSelect={() => void openCurrent()}>
           <FileIcon />
@@ -265,6 +266,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         <MenubarItem disabled={!canUndo} onSelect={requestReset}>
           <RestoreIcon />
           {pack.undoAll}
+          <MenuKey id="undoAll" />
         </MenubarItem>
         <MenubarSeparator />
         <MenubarItem disabled={noTracks} onSelect={selectAll}>
@@ -280,6 +282,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         <MenubarItem disabled={noSelection} onSelect={() => void copyTracks('paths')}>
           <CopyIcon />
           {selectedCount > 1 ? pack.copyPaths : pack.copyPath}
+          <MenuKey id="copyPath" />
         </MenubarItem>
       </>
     )
@@ -352,10 +355,12 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         <MenubarItem disabled={!canBack} onSelect={() => goFileHistory(-1)}>
           <ArrowLeftIcon />
           {pack.fileBack}
+          <MenuKey id="fileBack" />
         </MenubarItem>
         <MenubarItem disabled={!canForward} onSelect={() => goFileHistory(1)}>
           <ArrowRightIcon />
           {pack.fileForward}
+          <MenuKey id="fileForward" />
         </MenubarItem>
         <MenubarSeparator />
         <MenubarItem disabled={!currentPath || currentBroken} onSelect={() => currentPath && requestPlay(currentPath)}>
@@ -617,18 +622,22 @@ function PlayerToggle({ open, onToggle }: { open: boolean; onToggle: () => void 
 
 function FileHistoryNav() {
   const { pack } = useI18n()
+  const back = useShortcut('fileBack')
+  const forward = useShortcut('fileForward')
   const past = useEditor((state) => state.filePast.length)
   const future = useEditor((state) => state.fileFuture.length)
   const goFileHistory = useEditor((state) => state.goFileHistory)
+  const backTip = back ? `${pack.fileBack} · ${formatChord(back)}` : pack.fileBack
+  const forwardTip = forward ? `${pack.fileForward} · ${formatChord(forward)}` : pack.fileForward
   return (
     <div className="title-file-nav">
-      <Hint label={pack.fileBack}>
-        <button type="button" className="icon-btn" aria-label={pack.fileBack} disabled={past === 0} onClick={() => goFileHistory(-1)}>
+      <Hint label={backTip}>
+        <button type="button" className="icon-btn" aria-label={pack.fileBack} aria-keyshortcuts={ariaChord(back) || undefined} disabled={past === 0} onClick={() => goFileHistory(-1)}>
           <ArrowLeftIcon />
         </button>
       </Hint>
-      <Hint label={pack.fileForward}>
-        <button type="button" className="icon-btn" aria-label={pack.fileForward} disabled={future === 0} onClick={() => goFileHistory(1)}>
+      <Hint label={forwardTip}>
+        <button type="button" className="icon-btn" aria-label={pack.fileForward} aria-keyshortcuts={ariaChord(forward) || undefined} disabled={future === 0} onClick={() => goFileHistory(1)}>
           <ArrowRightIcon />
         </button>
       </Hint>

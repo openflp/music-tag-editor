@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
 import { baseName, formatBadge, formatBitrate, formatDuration, formatRate } from '@/entities/track/lib'
 import { draftCount, dirtyCount, editorPlan, historyEntries, selectionTracks, useEditor } from '@/features/editor/model/store'
@@ -11,12 +11,13 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { copyTracks } from '@/features/editor/lib/copy'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { FadeText } from '@/shared/ui/fade-text'
 import { CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, FileIcon, FolderOutIcon, MoreIcon, RedoIcon, RestoreIcon, SearchIcon, TrashIcon, UndoIcon } from '@/shared/ui/icons'
+import { ariaChord, formatChord, useShortcut } from '@/features/settings/prefs'
 import { fileWord, tr, useI18n } from '@/shared/i18n'
 
 function ErrorScroll({ watch, children }: { watch: number; children: ReactNode }) {
@@ -324,6 +325,8 @@ export function TrackHeader() {
   const picked = useEditor(selectionTracks)
   const saving = useEditor((state) => state.saving)
   const reset = useEditor((state) => state.requestReset)
+  const undoAllKey = useShortcut('undoAll')
+  const undoAllTip = undoAllKey ? `${pack.undoAll} · ${formatChord(undoAllKey)}` : pack.undoAll
   const remove = useEditor((state) => state.remove)
   const removeSelected = useEditor((state) => state.removeSelected)
   const revealCurrent = useEditor((state) => state.revealCurrent)
@@ -336,7 +339,7 @@ export function TrackHeader() {
   const canRedo = useEditor((state) => state.redo.length > 0)
   const undoSteps = useEditor((state) => historyEntries(state, locale).undo)
   const redoSteps = useEditor((state) => historyEntries(state, locale).redo)
-  const requestSave = useEditor((state) => state.requestSave)
+  const startSave = useStartSave()
   const liveDirty = useEditor((state) => dirtyCount(state))
   const drafts = useEditor((state) => draftCount(state))
   const plan = useEditor(editorPlan)
@@ -445,13 +448,13 @@ export function TrackHeader() {
           onOnce={redoOnce}
           onStep={(index) => redoTo(redoSteps.length - 1 - index)}
         />
-        <Hint label={pack.undoAll} align="end">
-          <button type="button" className="icon-btn" aria-label={pack.undoAll} onClick={reset} disabled={saving || drafts === 0}>
+        <Hint label={undoAllTip} align="end">
+          <button type="button" className="icon-btn" aria-label={pack.undoAll} aria-keyshortcuts={ariaChord(undoAllKey) || undefined} onClick={reset} disabled={saving || drafts === 0}>
             <RestoreIcon />
           </button>
         </Hint>
         <Hint label={saving ? pack.saving : pack.writeTagsKey} align="end">
-          <button type="button" className="icon-btn accent" aria-label={pack.writeTags} onClick={requestSave} disabled={saving || liveDirty === 0}>
+          <button type="button" className="icon-btn accent" aria-label={pack.writeTags} onClick={startSave} disabled={saving || liveDirty === 0}>
             <CheckIcon />
           </button>
         </Hint>
@@ -672,40 +675,257 @@ function parseDiffLine(line: string): DiffLine | null {
   return result.from || result.to ? result : null
 }
 
-function SaveLine({ line }: { line: string }) {
+function SaveLine({ line, needle }: { line: string; needle: string }) {
   const diff = parseDiffLine(line)
   if (!diff) {
     const sign = /^\+\s/.test(line) ? ' add' : /^[-−–]\s/.test(line) ? ' del' : ''
-    return <li className={`save-line${sign}`}>{line}</li>
+    return (
+      <li className={`save-line${sign}`}>
+        <Marked text={line} needle={needle} />
+      </li>
+    )
   }
   return (
     <li className={diff.label ? 'save-line diff' : 'save-line diff solo'}>
       {diff.label ? (
         <span className="diff-label" title={diff.label}>
-          {diff.label}
+          <Marked text={diff.label} needle={needle} />
         </span>
       ) : null}
       <span className="diff-values">
-        {diff.from ? <del className="diff-old">{diff.from}</del> : null}
+        {diff.from ? (
+          <del className="diff-old">
+            <Marked text={diff.from} needle={needle} />
+          </del>
+        ) : null}
         {diff.from && diff.to ? (
           <span className="diff-arrow" aria-hidden="true">
             →
           </span>
         ) : null}
-        {diff.to ? <ins className="diff-new">{diff.to}</ins> : null}
+        {diff.to ? (
+          <ins className="diff-new">
+            <Marked text={diff.to} needle={needle} />
+          </ins>
+        ) : null}
       </span>
     </li>
   )
 }
 
-export function SaveDialogs() {
+// Текст с подсветкой совпадений поиска (тот же .settings-mark, что в поиске окна настроек).
+// soft: точки переноса <wbr> после _ - . и пробела: длинные имена файлов не рвутся посреди слова.
+function Marked({ text, needle, soft = false }: { text: string; needle: string; soft?: boolean }) {
+  const lower = text.toLowerCase()
+  const parts: { value: string; hit: boolean }[] = []
+  if (needle && lower.length === text.length) {
+    let from = 0
+    for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, from)) {
+      if (at > from) parts.push({ value: text.slice(from, at), hit: false })
+      parts.push({ value: text.slice(at, at + needle.length), hit: true })
+      from = at + needle.length
+    }
+    if (from < text.length) parts.push({ value: text.slice(from), hit: false })
+  }
+  if (!parts.length) parts.push({ value: text, hit: false })
+  const body = (value: string) =>
+    soft
+      ? value.split(/(?<=[_\-. ])/).map((piece, index) => (
+          <span key={index}>
+            {piece}
+            <wbr />
+          </span>
+        ))
+      : value
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.hit ? (
+          <mark key={index} className="settings-mark">
+            {body(part.value)}
+          </mark>
+        ) : (
+          <span key={index}>{body(part.value)}</span>
+        )
+      )}
+    </>
+  )
+}
+
+// Окно записи открывается сразу по клику, а превью строится уже после первой отрисовки:
+// пока requestSave считает список, в окне крутится спиннер. Все места, где вызывается requestSave
+// (кнопка, меню, горячая клавиша), должны идти через useStartSave.
+let pendingSave = false
+let cancelledSave = false
+const pendingListeners = new Set<() => void>()
+
+function setPendingSave(value: boolean) {
+  if (pendingSave === value) return
+  pendingSave = value
+  pendingListeners.forEach((listener) => listener())
+}
+
+function usePendingSave() {
+  return useSyncExternalStore(
+    (listener) => {
+      pendingListeners.add(listener)
+      return () => pendingListeners.delete(listener)
+    },
+    () => pendingSave
+  )
+}
+
+export function useStartSave() {
+  const requestSave = useEditor((state) => state.requestSave)
+  const dismissSave = useEditor((state) => state.dismissSave)
+  return useCallback(() => {
+    if (pendingSave) return
+    cancelledSave = false
+    setPendingSave(true)
+    // два кадра: окно и спиннер успевают отрисоваться до тяжёлого подсчёта
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        void Promise.resolve()
+          .then(() => requestSave())
+          .catch(() => undefined)
+          .finally(() => {
+            setPendingSave(false)
+            if (cancelledSave) dismissSave()
+            cancelledSave = false
+          })
+      })
+    )
+  }, [requestSave, dismissSave])
+}
+
+// Файлы в списке выводятся пачками: первые видны сразу, остальные добавляются по кадрам, не блокируя окно.
+const SAVE_FIRST = 24
+const SAVE_STEP = 60
+
+// Окно «Записать теги в N файлов»: превью изменений с поиском. Поиск только фильтрует показ,
+// записываются ВСЕ файлы из preview.
+function SaveDialog() {
   const { locale, pack } = useI18n()
   const preview = useEditor((state) => state.savePreview)
+  const saving = useEditor((state) => state.saving)
+  const confirmSave = useEditor((state) => state.confirmSave)
+  const dismissSave = useEditor((state) => state.dismissSave)
+  const [query, setQuery] = useState('')
+  const count = preview?.length ?? 0
+  const needle = query.trim().toLowerCase()
+  const pending = usePendingSave()
+  const loading = !preview && pending
+  const shown = useMemo(
+    () =>
+      !preview || !needle
+        ? preview
+        : preview.filter((file) => file.name.toLowerCase().includes(needle) || file.lines.some((line) => line.toLowerCase().includes(needle))),
+    [preview, needle]
+  )
+  const [visible, setVisible] = useState(SAVE_FIRST)
+  const total = shown?.length ?? 0
+  const rendering = visible < total
+  useEffect(() => setVisible(SAVE_FIRST), [preview, needle])
+  useEffect(() => {
+    if (visible >= total) return
+    const frame = requestAnimationFrame(() => setVisible((current) => current + SAVE_STEP))
+    return () => cancelAnimationFrame(frame)
+  }, [visible, total])
+  const ru = String(locale).startsWith('ru')
+  const searchLabel = ru ? 'Поиск по файлам' : 'Search files'
+  const foundLabel = ru ? `Найдено файлов: ${total} из ${count}` : `Files found: ${total} of ${count}`
+
+  useEffect(() => {
+    if (!preview) setQuery('')
+  }, [preview])
+
+  return (
+    <Dialog
+      open={Boolean(preview) || pending}
+      onOpenChange={(open) => {
+        if (open || saving) return
+        if (preview) {
+          dismissSave()
+          return
+        }
+        cancelledSave = true
+        setPendingSave(false)
+      }}
+    >
+      <DialogContent className="ask-dialog save-dialog" size="lg" closeLabel={pack.close} showCloseButton={!saving} data-no-track-nav="">
+        <DialogHeader>
+          <DialogTitle>{loading ? pack.writeTags : pack.askSaveTitle(count, fileWord(count, pack))}</DialogTitle>
+          <DialogDescription>{loading ? '\u00A0' : pack.askSaveBody}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="save-body">
+          <div className="save-search">
+            <SearchIcon aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={searchLabel}
+              aria-label={searchLabel}
+              spellCheck={false}
+              autoComplete="off"
+              disabled={loading}
+            />
+            {needle ? (
+              <Hint label={foundLabel} align="end" pass>
+                <span className="save-search-count" aria-live="polite">
+                  {shown?.length ?? 0}/{count}
+                </span>
+              </Hint>
+            ) : null}
+          </div>
+          <div className="save-list">
+            <AxisScroll className="save-scroll" watch={`${count}:${needle}:${visible}:${loading}`} shade>
+              {(ref) => (
+                <div ref={ref} className="save-preview" aria-busy={loading || rendering || undefined}>
+                  {loading ? <div className="save-loading fill" role="status"><span className="cmd-spinner" aria-hidden="true" /></div> : null}
+                  {needle && shown?.length === 0 ? <p className="save-empty">{pack.nothingFound}</p> : null}
+                  {shown?.slice(0, visible).map((file) => (
+                    <section key={file.path} className="save-file" aria-label={file.name}>
+                      <div className="save-file-head">
+                        <Hint label={<span>{file.name}</span>} side="top" align="start" pass>
+                          <b>
+                            <Marked text={file.name} needle={needle} soft />
+                          </b>
+                        </Hint>
+                        <span className="save-file-count">{file.lines.length}</span>
+                      </div>
+                      <ul>
+                        {file.lines.map((line, index) => (
+                          <SaveLine key={`${index}-${line}`} line={line} needle={needle} />
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                  {rendering ? <div className="save-loading" role="status"><span className="cmd-spinner" aria-hidden="true" /></div> : null}
+                </div>
+              )}
+            </AxisScroll>
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <button type="button" className="btn" onClick={dismissSave} disabled={saving}>
+            <span>{pack.cancel}</span>
+          </button>
+          <button type="button" className="btn primary" onClick={confirmSave} disabled={saving || loading} aria-busy={saving || undefined} autoFocus>
+            <CheckIcon aria-hidden="true" />
+            <span>{saving ? pack.saving : pack.write}</span>
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function SaveDialogs() {
+  const { pack } = useI18n()
   const resetAsk = useEditor((state) => state.resetAsk)
   const closeAsk = useEditor((state) => state.closeAsk)
   const clearAsk = useEditor((state) => state.clearAsk)
-  const confirmSave = useEditor((state) => state.confirmSave)
-  const dismissSave = useEditor((state) => state.dismissSave)
   const confirmReset = useEditor((state) => state.confirmReset)
   const dismissReset = useEditor((state) => state.dismissReset)
   const confirmClose = useEditor((state) => state.confirmClose)
@@ -713,38 +933,23 @@ export function SaveDialogs() {
   const confirmClear = useEditor((state) => state.confirmClear)
   const dismissClear = useEditor((state) => state.dismissClear)
   const [skipClearAsk, setSkipClearAsk] = useState(false)
-  const saving = useEditor((state) => state.saving)
-  const count = preview?.length ?? 0
-  const filesLabel = fileWord(count, pack)
-  // поиск только фильтрует показ: записываются ВСЕ файлы из preview
-  const [query, setQuery] = useState('')
-  const boxRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (preview) return
-    setQuery('')
-    if (boxRef.current) boxRef.current.style.minHeight = ''
-  }, [preview])
-  // при поиске фиксируем высоту списка: окно не прыгает, пока результатов меньше
-  const onSearch = (value: string) => {
-    const box = boxRef.current
-    if (box) box.style.minHeight = value.trim() ? (box.style.minHeight || `${box.offsetHeight}px`) : ''
-    setQuery(value)
-  }
-  const needle = query.trim().toLowerCase()
-  const shown = !preview || !needle
-    ? preview
-    : preview.filter((file) => file.name.toLowerCase().includes(needle) || file.lines.some((line) => line.toLowerCase().includes(needle)))
-  const searchLabel = String(locale).startsWith('ru') ? 'Поиск по файлам' : 'Search files'
   return (
     <>
       <Dialog open={resetAsk} onOpenChange={(open) => { if (!open) dismissReset() }}>
-        <DialogContent className="ask-dialog" data-no-track-nav="">
-          <DialogTitle>{pack.askResetTitle}</DialogTitle>
-          <DialogDescription>{pack.askResetBody}</DialogDescription>
-          <div className="ask-actions">
-            <button type="button" className="btn" onClick={dismissReset}>{pack.keepChanges}</button>
-            <button type="button" className="btn primary" onClick={confirmReset}>{pack.undoAll}</button>
-          </div>
+        <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+          <DialogHeader>
+            <DialogTitle>{pack.askResetTitle}</DialogTitle>
+            <DialogDescription>{pack.askResetBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" className="btn" onClick={dismissReset}>
+              <span>{pack.keepChanges}</span>
+            </button>
+            <button type="button" className="btn danger" onClick={confirmReset} autoFocus>
+              <RestoreIcon aria-hidden="true" />
+              <span>{pack.undoAll}</span>
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog
@@ -755,13 +960,15 @@ export function SaveDialogs() {
           dismissClear()
         }}
       >
-        <DialogContent className="ask-dialog" data-no-track-nav="">
-          <DialogTitle>{pack.askClearTitle}</DialogTitle>
-          <DialogDescription>{pack.askClearBody}</DialogDescription>
-          <div className="ask-actions">
+        <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+          <DialogHeader>
+            <DialogTitle>{pack.askClearTitle}</DialogTitle>
+            <DialogDescription>{pack.askClearBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <label className="ask-skip">
               <input type="checkbox" checked={skipClearAsk} onChange={(event) => setSkipClearAsk(event.target.checked)} />
-              {pack.askClearSkip}
+              <span>{pack.askClearSkip}</span>
             </label>
             <button
               type="button"
@@ -771,76 +978,41 @@ export function SaveDialogs() {
                 dismissClear()
               }}
             >
-              {pack.cancel}
+              <span>{pack.cancel}</span>
             </button>
             <button
               type="button"
-              className="btn primary"
+              className="btn danger"
+              autoFocus
               onClick={() => {
                 confirmClear(skipClearAsk)
                 setSkipClearAsk(false)
               }}
             >
-              {pack.clear}
+              <TrashIcon aria-hidden="true" />
+              <span>{pack.clear}</span>
             </button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={closeAsk} onOpenChange={(open) => { if (!open) dismissClose() }}>
-        <DialogContent className="ask-dialog" data-no-track-nav="">
-          <DialogTitle>{pack.askCloseTitle}</DialogTitle>
-          <DialogDescription>{pack.askCloseBody}</DialogDescription>
-          <div className="ask-actions">
-            <button type="button" className="btn" onClick={dismissClose}>{pack.stay}</button>
-            <button type="button" className="btn primary" onClick={confirmClose}>{pack.close}</button>
-          </div>
+        <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+          <DialogHeader>
+            <DialogTitle>{pack.askCloseTitle}</DialogTitle>
+            <DialogDescription>{pack.askCloseBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" className="btn" onClick={dismissClose} autoFocus>
+              <span>{pack.stay}</span>
+            </button>
+            <button type="button" className="btn danger" onClick={confirmClose}>
+              <CloseIcon aria-hidden="true" />
+              <span>{pack.close}</span>
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) dismissSave() }}>
-        <DialogContent className="ask-dialog" data-no-track-nav="">
-          <DialogTitle>{pack.askSaveTitle(count, filesLabel)}</DialogTitle>
-          <DialogDescription>{pack.askSaveBody}</DialogDescription>
-          <div className="save-search">
-            <SearchIcon />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => onSearch(event.target.value)}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
-              spellCheck={false}
-              autoComplete="off"
-            />
-            {needle ? <span className="save-search-count">{shown?.length ?? 0}/{count}</span> : null}
-          </div>
-          <div ref={boxRef} className="save-list">
-            <AxisScroll className="save-scroll" watch={`${count}:${needle}`} shade>
-              {(ref) => (
-                <div ref={ref} className="save-preview">
-                  {needle && shown?.length === 0 ? <p className="save-empty">{pack.nothingFound}</p> : null}
-                  {shown?.map((file) => (
-                    <section key={file.path} className="save-file">
-                      <div className="save-file-head">
-                        <b>{file.name}</b>
-                        <span className="save-file-count">{file.lines.length}</span>
-                      </div>
-                      <ul>
-                        {file.lines.map((line, index) => (
-                          <SaveLine key={`${index}-${line}`} line={line} />
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                </div>
-              )}
-            </AxisScroll>
-          </div>
-          <div className="ask-actions">
-            <button type="button" className="btn" onClick={dismissSave} disabled={saving}>{pack.cancel}</button>
-            <button type="button" className="btn primary" onClick={confirmSave} disabled={saving}>{pack.write}</button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SaveDialog />
     </>
   )
 }

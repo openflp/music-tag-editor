@@ -51,12 +51,16 @@ const LABEL: Record<ShortcutId, keyof Pack> = {
   open: 'openFiles',
   folder: 'openFolder',
   openFile: 'openFile',
+  reveal: 'revealFile',
   formatBadges: 'settingsFormatBadges',
   play: 'play',
+  fileBack: 'fileBack',
+  fileForward: 'fileForward',
   save: 'writeTags',
   undo: 'undo',
   redo: 'redo',
   redoAlt: 'settingsRedoAlt',
+  undoAll: 'undoAll',
   palette: 'palette',
   settings: 'settings',
   nextTab: 'settingsNextTab',
@@ -68,6 +72,7 @@ const LABEL: Record<ShortcutId, keyof Pack> = {
   tabFile: 'tabFile',
   selectAll: 'selectAll',
   copyFiles: 'copyFile',
+  copyPath: 'copyPath',
   remove: 'removeMany',
   sidebar: 'shortcutList',
   player: 'player',
@@ -484,7 +489,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                       <span className="settings-card-tools">
                         <button type="button" className="btn" disabled={loadingPack} onClick={() => void loadPack()}>
                           <ImportIcon />
-                          <Hl text={pack.settingsPackLoad} />
+                          <span><Hl text={pack.settingsPackLoad} /></span>
                         </button>
                         <button
                           type="button"
@@ -492,7 +497,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                           onClick={() => void window.musicTagEditor?.saveText({ text: languagePackTemplate(menuLocaleOf(locale)), name: 'language-pack.json' })}
                         >
                           <SampleIcon />
-                          <Hl text={pack.settingsPackSample} />
+                          <span><Hl text={pack.settingsPackSample} /></span>
                         </button>
                       </span>
                       <Hint label={pack.settingsPackCheck}>
@@ -1174,11 +1179,11 @@ function UpdatePage() {
       <div className="settings-actions">
         <button type="button" className="btn primary" disabled={checking} onClick={() => void check()}>
           <RefreshIcon className={checking ? 'settings-spin' : undefined} />
-          <Hl text={pack.settingsUpdateCheck} />
+          <span><Hl text={pack.settingsUpdateCheck} /></span>
         </button>
         <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
           <OpenExternalIcon />
-          <Hl text={pack.settingsUpdateOpen} />
+          <span><Hl text={pack.settingsUpdateOpen} /></span>
         </button>
       </div>
       {checking ? <p className="sr-only" role="status">{pack.settingsUpdateChecking}</p> : null}
@@ -1226,3 +1231,4 @@ function ShortcutRow({ id, label, capture, onCapture }: { id: ShortcutId; label:
     </li>
   )
 }
+

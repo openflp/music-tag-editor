@@ -1862,7 +1862,9 @@ label.menu-item { cursor: pointer; }
 
 .drag-overlay {
   position: fixed;
-  z-index: var(--z-overlay);
+  /* Самый верхний слой приложения: выше диалогов, тостов, меню и подсказок. */
+  z-index: var(--z-overlay, 2147483000) !important;
+  isolation: isolate;
   inset: 0;
   display: grid;
   place-content: center;
@@ -3183,12 +3185,6 @@ label.menu-item { cursor: pointer; }
   pointer-events: none;
 }
 
-.toast-copy p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
 .export-scope {
   display: flex;
   align-items: center;
@@ -3694,7 +3690,7 @@ label.menu-item { cursor: pointer; }
   bottom: 8px;
   z-index: var(--z-toast);
   display: flex;
-  width: min(340px, calc(100% - 16px));
+  width: min(360px, calc(100% - 16px));
   pointer-events: none;
   transition: bottom 240ms var(--ease-panel);
 }
@@ -3703,58 +3699,117 @@ body:has(.player:not(.player-off)) .toasts {
   bottom: calc(8px + 54px + 8px);
 }
 
+/* Жизненный цикл управляется стором (hold/resume/dismiss), CSS отвечает только за
+   вход/выход по классу .on. --toast-life синхронизирует полосу с таймером стора. */
 .toast {
+  --toast-accent: var(--link);
+  --toast-tint: rgb(var(--link-rgb) / 0.14);
+  --toast-life: 3.2s;
+  --toast-ico: 32px;
+
   position: relative;
   width: 100%;
   pointer-events: auto;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 12px 14px;
+  display: grid;
+  grid-template-columns: var(--toast-ico) minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+  padding: 12px 10px 14px 12px;
   background: var(--card);
   border: 1px solid var(--border);
+  border-radius: var(--r-card);
   box-shadow: var(--shadow-lift);
   overflow: hidden;
   color: var(--text);
-  border-radius: var(--r-card);
-  animation: toast-cycle 3.2s var(--ease) forwards;
+
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+  transition:
+    opacity 200ms var(--ease),
+    transform 240ms var(--ease);
+}
+
+.toast.on { opacity: 1; transform: none; }
+
+.toast:not(.on) { pointer-events: none; }
+
+.toast.ok { --toast-accent: var(--ok); --toast-tint: var(--ok-bg); }
+
+.toast.err { --toast-accent: var(--danger); --toast-tint: var(--danger-bg); }
+
+/* Тост обновления: без иконки; справа рядом с крестиком кнопка «Открыть релиз». --toast-life (полоса)
+   должен совпадать с таймером в сторе (dismiss для kind 'update'). */
+.toast.update {
+  --toast-life: 7s;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .toast-ico {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-card);
+  width: var(--toast-ico);
+  height: var(--toast-ico);
   display: grid;
   place-items: center;
-  flex: none;
+  border-radius: 50%;
+  background: var(--toast-tint);
+  color: var(--toast-accent);
 }
 
-.toast.ok .toast-ico { background: var(--ok-bg); color: var(--ok); }
+.toast-ico svg { display: block; }
 
-.toast.err .toast-ico { background: var(--danger-bg); color: var(--danger); }
+/* Заголовок 20px + отступ 6px: центр первой строки совпадает с центрами
+   иконки (32px) и кнопки закрытия (28px + 2px сверху). */
+.toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 6px;
+}
 
-.toast-copy { flex: 1; min-width: 0; padding-top: 4px; }
+.toast-copy strong {
+  display: block;
+  font-weight: 600;
+  line-height: 20px;
+}
 
-.toast-copy strong { display: block; font-weight: 600; }
+.toast-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
 
-/* Кнопка закрытия имеет ту же высоту, что и круглая иконка слева (28px); центры совпадают. */
+.toast-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
 
-.toast .icon-btn { width: 28px; height: 28px; }
+.toast-close:focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: 1px;
+}
 
 .toast-bar {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 0;
   height: 2px;
-  width: 100%;
-  background: var(--link);
+  background: var(--toast-accent);
+  opacity: 0.7;
   transform-origin: left center;
-  animation: toast-life 3.2s linear forwards;
+  animation: toast-life var(--toast-life) linear forwards;
   transition: opacity 160ms ease;
 }
 
-.toast:hover .toast-bar {
-  opacity: 0;
+/* Пауза по наведению или фокусу — полоса замирает и приглушается. */
+.toast:hover .toast-bar,
+.toast:focus-within .toast-bar {
+  opacity: 0.25;
   animation-play-state: paused;
 }
 
@@ -4260,23 +4315,29 @@ body:has(.player:not(.player-off)) .toasts {
   border-radius: var(--r-sm);
 }
 
-[data-slot="dialog-content"].ask-dialog {
-  top: 50%;
-  left: 50%;
-  width: min(520px, calc(100% - 32px));
-  max-width: min(520px, calc(100% - 32px));
-  margin: 0;
-  padding: 16px 0 0;
-  gap: 10px;
-  translate: -50% -50% !important;
-}
+/* Раскладка (отступы, ширина, шапка/тело/футер) задаётся в dialog.tsx через size и
+   DialogHeader / DialogBody / DialogFooter. Здесь — только цвета под тему приложения. */
 
-.ask-dialog [data-slot="dialog-title"],
-.ask-dialog [data-slot="dialog-description"] { padding: 0 16px; }
+.ask-dialog [data-slot="dialog-title"] { color: var(--text); }
 
 .ask-dialog [data-slot="dialog-description"] { color: var(--muted); }
 
-.ask-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 4px 16px 16px; }
+.ask-dialog [data-slot="dialog-footer"] {
+  border-top-color: var(--line);
+}
+
+.ask-dialog [data-slot="dialog-close"] { width: 28px; height: 28px; }
+
+.btn.danger {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btn.danger:hover { background: var(--danger-bg-strong); }
+
+.btn.danger:disabled:hover { background: var(--danger-bg); }
 
 /* ════════════════════════════════════════════════════════════════
    ОКНО НАСТРОЕК: базовые стили
@@ -4723,28 +4784,6 @@ body:has(.player:not(.player-off)) .toasts {
 [data-slot="select-scroll-down-button"] {
   color: var(--muted);
 }
-
-/* ════════════════════════════════════════════════════════════════
-   ПРЕДПРОСМОТР ЗАПИСИ ТЕГОВ
-   Список файлов и изменений в окне записи тегов.
-   ════════════════════════════════════════════════════════════════ */
-
-.save-preview {
-  max-height: 280px;
-  overflow: auto;
-  padding: 0 16px;
-  scrollbar-width: none;
-}
-
-.save-preview::-webkit-scrollbar { display: none; }
-
-.save-file { padding: 8px 0; border-top: 1px solid var(--line); }
-
-.save-file b { display: block; font-weight: 600; }
-
-.save-file ul { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); }
-
-.save-file li { padding: 2px 0; overflow-wrap: anywhere; }
 
 .cover-preview {
   display: grid;
@@ -5249,6 +5288,8 @@ body:has(.player:not(.player-off)) .toasts {
   animation: tip-pop-in 150ms var(--ease) both;
 }
 
+.tip-bubble .tip-label { overflow-wrap: anywhere; }
+
 .tip-bubble:not(:has(.tip-keys)) {
   padding: 7px 11px;
   font-weight: 400;
@@ -5315,38 +5356,6 @@ kbd {
   background: var(--fill-2);
   border-color: var(--hairline-strong);
   color: var(--text);
-}
-
-/* ════════════════════════════════════════════════════════════════
-   TOAST: появление и исчезновение
-   Цикл привязан к 3,2 с полосы .toast-bar: вход, пауза, выход.
-   При наведении анимация приостанавливается вместе с полосой.
-   Если приложение перед удалением добавляет класс .out или .leaving либо data-state="closed",
-   эти состояния также обрабатываются.
-   ════════════════════════════════════════════════════════════════ */
-
-@keyframes toast-cycle {
-  0%   { opacity: 0; transform: translateY(14px) scale(0.97); }
-  8%   { opacity: 1; transform: none; }
-  92%  { opacity: 1; transform: none; }
-  100% { opacity: 0; transform: translateY(8px) scale(0.98); }
-}
-
-@keyframes toast-out {
-  from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: translateY(8px) scale(0.98); }
-}
-
-.toast:hover { animation-play-state: paused; }
-
-.toast.out:hover,
-.toast.leaving:hover,
-.toast[data-state='closed']:hover { animation-play-state: running; }
-
-.toast.out,
-.toast.leaving,
-.toast[data-state='closed'] {
-  animation: toast-out 180ms ease-in forwards;
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -5583,8 +5592,10 @@ kbd {
 }
 
 /* ════════════════════════════════════════════════════════════════
-   КНОПКИ: вертикальное центрирование текста
+   КНОПКИ: иконка + текст, вертикальное центрирование
    Применяется к .btn (например, «Загрузить пакет», «Сохранить образец»).
+   Иконка 14px под текст 12–13px, единый gap, меньший отступ со стороны иконки,
+   текст центрируется по высоте прописных.
    ════════════════════════════════════════════════════════════════ */
 
 .btn,
@@ -5599,6 +5610,18 @@ kbd {
   vertical-align: middle;
 }
 
+.btn {
+  --btn-icon: 14px;
+  --btn-pad: 14px;
+  --btn-pad-icon: 10px;
+  gap: 6px;
+  padding-inline: var(--btn-pad);
+}
+
+.btn.primary { --btn-pad: 16px; --btn-pad-icon: 12px; padding-inline: var(--btn-pad); }
+
+.head-actions .btn { --btn-pad: 10px; --btn-pad-icon: 8px; padding-inline: var(--btn-pad); }
+
 .btn > span,
 .btn > b,
 .settings-actions button > span {
@@ -5612,6 +5635,35 @@ kbd {
   flex: none;
   display: block;
   margin: 0;
+}
+
+/* Контур выровнен до экранной толщины 16px-иконки: 2 × 16 / 14. */
+.btn > svg {
+  width: var(--btn-icon);
+  height: var(--btn-icon);
+  stroke-width: 2.2857;
+}
+
+/* Сторона с иконкой получает меньший отступ — иконка визуально легче буквы.
+   :last-child / :only-child не используются: CSS не видит текстовые узлы,
+   и кнопка «иконка + текст» без обёртки превращалась в квадрат. */
+.btn:has(> svg:first-child) { padding-inline-start: var(--btn-pad-icon); }
+.btn:has(> span:first-child + svg:last-child) { padding-inline-end: var(--btn-pad-icon); }
+.btn.icon-only { padding-inline: 0; aspect-ratio: 1; }
+
+.btn { min-width: max-content; }
+
+@supports (text-box: trim-both cap alphabetic) {
+  .btn > span,
+  .btn > b {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+/* Без text-box (старый Chromium) строка line-height: 1 визуально выше центра. */
+@supports not (text-box: trim-both cap alphabetic) {
+  .btn > span,
+  .btn > b { padding-top: 0.1em; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -5785,8 +5837,9 @@ kbd {
 
   /* Появление и скрытие трека и тоста выполняются без анимации. */
   .track-item.track-in,
-  .track-item.track-out,
-  .toast:not(.out):not(.leaving):not([data-state='closed']) { animation: none; }
+  .track-item.track-out { animation: none; }
+
+  .toast { transform: none; transition: opacity 120ms linear; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -5951,71 +6004,228 @@ kbd {
 }
 
 /* ════════════════════════════════════════════════════════════════
-   ОКНО «ЗАПИСАТЬ ТЕГИ В N ФАЙЛОВ»
-   Три зоны: шапка (заголовок и описание), список, кнопки; пустые промежутки между ними отсутствуют.
-   В состоянии покоя линий нет: линия появляется вместе с тенью прокрутки
-   (.cmd-edge.top.on, .cmd-edge.bottom.on) и исчезает вместе с ней, как .list-edge в боковой панели.
-   Цвет линии: --save-edge-line. Значение --line (8 %) на этом фоне почти не различимо,
-   поэтому используется --field-line (14 %).
+   ОКНО «ЗАПИСАТЬ ТЕГИ В N ФАЙЛОВ» (SaveDialog в SaveBar.tsx)
+   Единственный источник стилей окна. Структура:
+     .save-dialog  →  шапка (DialogHeader) · .save-body · футер (DialogFooter)
+     .save-body    →  .save-search · .save-list > .save-scroll > .save-preview > .save-file*
+   Сверху: линия + тень от .cmd-edge (AxisScroll, shade) только при прокрутке; снизу тень там же и
+   постоянный сплошной разделитель над футером (border-top футера).
+   Раскладка диалога (отступы, ширина, шапка, футер) — в dialog.tsx.
    ════════════════════════════════════════════════════════════════ */
 
-/* У grid-диалога отключён gap: отступы задаются внутри зон. */
-
-.ask-dialog:has(.save-scroll) { gap: 0; }
-
-.ask-dialog:has(.save-scroll) [data-slot="dialog-description"] {
-  margin-top: 10px;
-  padding-bottom: 12px;
+/* Линии — тот же сплошной цвет, что в sidebar: белый 8% поверх --panel = #2a2a2a (непрозрачный).
+   Поэтому --edge-surface здесь --panel, а не фон диалога (--surface дал бы #323232). */
+.save-dialog {
+  --edge-surface: var(--panel);
+  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  --edge-shade: rgb(0 0 0 / 0.35);   /* тень краёв списка (общая — 0.55) */
 }
 
-.ask-dialog:has(.save-scroll) .ask-actions { padding-top: 12px; }
+/* Раскладка как у command: диалог без внутренних отступов, шапка / строка поиска / список / футер
+   идут встык на всю ширину, каждая зона отступает сама. Отступы p-4, gap-3 и -mx-4 из dialog.tsx сбрасываются. */
+.save-dialog {
+  padding: 0;
+  gap: 0;
+  background: var(--surface);   /* сплошной фон: без стекла и просвета между шапкой, списком и футером */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 
-.ask-dialog .save-scroll { --save-edge-line: color-mix(in srgb, var(--white) 14%, var(--edge-surface)); }
+.save-dialog [data-slot="dialog-header"] { padding: var(--sp-4) 48px var(--sp-3) var(--sp-4); }
 
-/* Линии скрыты, пока соответствующая тень не активна. */
+/* Тело без собственных отступов и прокрутки: прокручивается только .save-preview. */
+.save-dialog .save-body { gap: 0; margin: 0; padding: 0; overflow: visible; }
 
-.ask-dialog .save-scroll::before,
-.ask-dialog .save-scroll::after {
-  content: "";
+/* Футер встык со списком; нижний разделитель — сплошная линия --edge-line (непрозрачная). */
+.save-dialog [data-slot="dialog-footer"] { margin: 0; padding: 10px var(--sp-4); border-top-color: var(--edge-line); }
+
+/* ── Поиск ──
+   Те же стили, что у .settings-search в окне настроек: капсула 28px, рамка --input-line, кольцо фокуса. */
+
+.save-search {
+  display: flex;
+  align-items: center;
+  height: var(--h-ctl);
+  margin: 0 var(--sp-4) var(--sp-3);
+  padding: 0 8px 0 0;
+  border: 1px solid var(--input-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  box-sizing: border-box;
+}
+
+.save-search svg { flex: none; margin-left: 8px; }
+
+.save-search:focus-within {
+  border-color: var(--link);
+  box-shadow: var(--focus-ring);
+}
+
+.save-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.save-search input::placeholder { color: var(--faint); }
+
+.save-search input::-webkit-search-cancel-button { display: none; }
+
+.save-search-count {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+/* ── Список ──
+   .save-list на всю ширину окна (края от края до края); текст — с отступом в .save-preview.
+   Высота списка фиксирована (.save-preview), поэтому окно не меняет размер ни при загрузке, ни при поиске. */
+
+.save-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* position: relative и min-размеры уже даёт .cmd-scroll (корень AxisScroll). */
+.save-scroll { flex: 1 1 auto; }
+
+.save-preview {
+  /* Фиксированная высота = полный размер окна: оно открывается сразу такого размера и не растёт
+     при появлении спиннера и файлов. На низких экранах сжимается по высоте окна. */
+  height: clamp(120px, calc(100dvh - 18rem), 320px);
+  min-height: 0;
+  padding: 0 calc(var(--sp-4) + var(--sp-1)) 0 var(--sp-4);   /* справа запас под ползунок */
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.save-preview::-webkit-scrollbar { display: none; }
+
+.save-empty {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 var(--sp-4);
+  text-align: center;
+  color: var(--muted);
   pointer-events: none;
-  background: var(--save-edge-line);
-  opacity: 0;
-  transition: opacity 0.6s ease;
 }
 
-.ask-dialog .save-scroll::before { top: 0; }
-
-.ask-dialog .save-scroll::after { bottom: 0; }
-
-.ask-dialog .save-scroll:has(.cmd-edge.top.on)::before,
-.ask-dialog .save-scroll:has(.cmd-edge.bottom.on)::after {
-  opacity: 1;
-  transition-duration: 0.15s;
+/* Спиннер: окно уже открыто, а список ещё строится (fill) или добирается пачками (внизу списка). */
+.save-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  color: var(--muted);
 }
 
-/* Верхняя тень состоит только из градиента: встроенная линия дала бы вторую линию. */
+.save-loading.fill { height: 100%; }
 
-.ask-dialog .save-scroll .cmd-edge.top {
-  background: linear-gradient(var(--edge-shade), transparent);
+/* ── Файл ── */
+
+.save-file { padding: var(--sp-3) 0; }
+
+.save-file + .save-file { border-top: 1px solid var(--edge-line); }
+
+.save-file-head { display: flex; align-items: flex-start; gap: var(--sp-2); }
+
+.save-file-head b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: break-word;   /* переносы по _ - . задаёт SoftName через <wbr> */
 }
 
-/* В состоянии покоя линии по краям списка отсутствуют: у первого файла отключён border-top. */
+.save-file-count {
+  flex: none;
+  min-width: 20px;
+  margin-top: 1px;
+  padding: 1px 7px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  background: var(--fill-1);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 
-.ask-dialog .save-file:first-child { border-top: 0; padding-top: 10px; }
+.save-file ul {
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
 
-.ask-dialog .save-file:last-child { padding-bottom: 10px; }
+.save-line { padding: 3px 0; overflow-wrap: anywhere; }
+
+/* Строка «Поле: было → стало»: подпись слева, значения справа. */
+.save-line.diff {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+
+.save-line.diff.solo { grid-template-columns: minmax(0, 1fr); }
+
+.diff-label {
+  overflow: hidden;
+  padding: 1px 0;
+  color: var(--faint);
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.diff-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+
+.diff-old,
+.diff-new {
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: var(--r-xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* Красный — прежнее значение (удалено); зелёный — новое (добавлено или изменено). */
+.diff-old {
+  background: var(--danger-bg);
+  color: var(--danger);
+  text-decoration: line-through;
+  text-decoration-color: var(--danger-strike);
+}
+
+.diff-new { background: var(--ok-bg); color: var(--ok); }
+
+.diff-arrow { flex: none; color: var(--faint); }
+
+/* Строки без стрелки, но со знаком: «+ …» и «− …». */
+.save-line.add { color: var(--ok); }
+
+.save-line.del { color: var(--danger); }
 
 /* ── Флажок «не спрашивать снова» в окне очистки списка ──
    Подпись выровнена по заголовку и тексту (отступ 16px); нативный флажок центрируется по строке. */
 
-/* Расположен в одной строке с кнопками (.ask-actions), прижат влево. */
-
-.ask-actions:has(.ask-skip) { align-items: center; }
+/* Расположен в одной строке с кнопками футера, прижат влево; на узком экране — сверху. */
 
 .ask-skip {
   display: flex;
@@ -6024,7 +6234,7 @@ kbd {
   flex: 0 1 auto;
   min-width: 0;
   margin: 0 auto 0 0;
-  padding: 0;
+  padding: 4px 0;
   color: var(--text-2);
   font-size: var(--fs-md);
   line-height: 1.35;
@@ -6075,169 +6285,11 @@ kbd {
 
 .ask-skip input:checked:focus-visible { border-color: var(--link); }
 
-/* ── Кнопка закрытия в окнах .ask-dialog (запись тегов, сброс, закрытие) ── */
+/* ── Кнопка закрытия: Button ghost icon-sm из dialog.tsx, только цвета темы ── */
 
-.ask-dialog [data-slot="dialog-title"] { padding-right: 52px; }
+.ask-dialog [data-slot="dialog-close"] { color: var(--muted); }
 
-.ask-dialog [data-slot="dialog-close"] {
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border-radius: var(--r-btn-sm);
-}
-
-.ask-dialog [data-slot="dialog-close"] svg { width: 14px; height: 14px; }
-
-.ask-dialog [data-slot="dialog-close"]:hover {
-  color: var(--text);
-  background: var(--hover-solid);
-}
-
-.ask-dialog [data-slot="dialog-close"]:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-/* ── Строка поиска в окне записи тегов (оформление как у .settings-search) ── */
-
-.save-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  margin: 0 16px 14px;
-  padding: 0 12px;
-  box-sizing: border-box;
-  border: 1px solid var(--input-line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--muted);
-}
-
-.save-search svg { flex: none; }
-
-.save-search:focus-within {
-  border-color: var(--link);
-  box-shadow: var(--focus-ring);
-}
-
-.save-search input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  box-shadow: none;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.save-search input::placeholder { color: var(--faint); }
-
-.save-search-count {
-  flex: none;
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--faint);
-}
-
-/* Сообщение «Ничего не найдено» центрируется по горизонтали и по вертикали в области списка.
-   Позиционируется относительно .save-scroll (position: relative), а не прокручиваемого .save-preview,
-   поэтому высота списка (её удерживает .save-list) не зависит от текста сообщения. */
-
-.save-empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 0 16px;
-  text-align: center;
-  color: var(--muted);
-  pointer-events: none;
-}
-
-/* ── Окно записи тегов: список, шапка файла, цветовое различие ── */
-
-/* Контейнер сохраняет высоту при поиске (minHeight задаёт SaveBar), линии остаются на своих местах. */
-
-.save-list { display: flex; flex-direction: column; min-width: 0; }
-
-.save-list > .save-scroll { flex: 1 1 auto; }
-
-.save-file-head { display: flex; align-items: flex-start; gap: 8px; }
-
-.save-file-head b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-
-.save-file-count {
-  flex: none;
-  min-width: 20px;
-  padding: 1px 7px;
-  box-sizing: border-box;
-  border-radius: var(--r-pill);
-  background: var(--fill-1);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.save-file li.save-line { padding: 3px 0; }
-
-.save-line.diff {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: start;
-}
-
-.save-line.diff.solo { grid-template-columns: minmax(0, 1fr); }
-
-.diff-label {
-  overflow: hidden;
-  padding: 1px 0;
-  color: var(--faint);
-  text-overflow: clip;
-  white-space: nowrap;
-}
-
-.diff-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
-
-.diff-old,
-.diff-new {
-  max-width: 100%;
-  padding: 1px 7px;
-  border-radius: var(--r-xs);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-/* Красный цвет — прежнее значение (удалено); зелёный — новое значение (добавлено или изменено). */
-
-.diff-old {
-  background: var(--danger-bg);
-  color: var(--danger);
-  text-decoration: line-through;
-  text-decoration-color: var(--danger-strike);
-}
-
-.diff-new { background: var(--ok-bg); color: var(--ok); }
-
-.diff-arrow { flex: none; color: var(--faint); }
-
-/* Строки без стрелки, но со знаком: «+ …» и «− …». */
-
-.save-line.add { color: var(--ok); }
-
-.save-line.del { color: var(--danger); }
+.ask-dialog [data-slot="dialog-close"]:hover { color: var(--text); background: var(--hover-solid); }
 
 /* ════════════════════════════════════════════════════════════════
    ЗАГОЛОВОК ОКНА: особенности платформ
@@ -6790,8 +6842,7 @@ kbd {
 .settings-nav,
 .settings-window .cmd-scroll-body,
 .hist-menu [data-slot="command-list"],
-.prop-table,
-.save-preview { overscroll-behavior: contain; }
+.prop-table { overscroll-behavior: contain; }
 
 /* ── Ползунки прокрутки ──
    Полоса 6px не требует blur(40px): такой радиус на каждом ползунке заметно нагружает GPU. */
@@ -7254,11 +7305,7 @@ kbd {
 
 /* Кнопки «Загрузить пакет» и «Сохранить образец»: расстояние между иконкой и текстом. */
 
-.settings-card-tools .btn {
-  gap: 6px;
-  padding-left: 12px;
-  padding-right: 14px;
-}
+.settings-card-tools .btn { flex: none; }
 
 /* Редактирование собственного оператора: те же колонки, что у строки списка. */
 
@@ -7372,7 +7419,7 @@ kbd {
 .settings-window .settings-search {
   height: var(--sg-ctl-h);
   margin: var(--sg-gap);
-  border-radius: var(--sg-r-ctl);
+  border-radius: var(--r-pill);
 }
 
 .settings-window .settings-nav { padding: var(--sg-gap); }
