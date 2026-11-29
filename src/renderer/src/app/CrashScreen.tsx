@@ -1,11 +1,13 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useI18n } from '@/shared/i18n'
 
+/** Описание сбоя, отображаемое на экране ошибки: краткое сообщение и стек вызовов. */
 export interface CrashInfo {
   message: string
   stack: string
 }
 
+/** Приводит произвольное значение (Error, строка или иное) к структуре CrashInfo. */
 function describeError(error: unknown): CrashInfo {
   if (error instanceof Error) {
     const message = error.message.trim()
@@ -16,10 +18,15 @@ function describeError(error: unknown): CrashInfo {
   return { message: '', stack: '' }
 }
 
+/** Формирует текст для отчёта об ошибке: сообщение и стек, разделённые пустой строкой. */
 function reportText(info: CrashInfo): string {
   return [info.message, info.stack].filter(Boolean).join('\n\n')
 }
 
+/**
+ * Экран критической ошибки. Предлагает перезагрузить окно или сообщить об ошибке
+ * (текст отчёта передаётся в системный обработчик openIssues).
+ */
 export function CrashScreen({ info }: { info: CrashInfo }) {
   const { pack } = useI18n()
   const message = info.message || pack.crashUnknown
@@ -51,13 +58,17 @@ export function CrashScreen({ info }: { info: CrashInfo }) {
   )
 }
 
+/** Состояние границы ошибок: информация о сбое либо null, если сбоя не было. */
 interface BoundaryState {
   info: CrashInfo | null
 }
 
+// Сбои, возникшие до монтирования CrashBoundary (например, на старте приложения).
 const waiting: CrashInfo[] = []
+// Обработчик публикации сбоя; устанавливается смонтированной границей ошибок.
 let publish: ((info: CrashInfo) => void) | null = null
 
+/** Передаёт сбой границе ошибок, а если она ещё не смонтирована — помещает его в очередь. */
 function remember(error: unknown): void {
   const info = describeError(error)
   if (!info.message && !info.stack) return
@@ -65,6 +76,7 @@ function remember(error: unknown): void {
   else waiting.push(info)
 }
 
+/** Единожды подключает глобальные обработчики error и unhandledrejection. */
 function installCrashHooks(): void {
   const host = window as Window & { __mteCrash?: boolean }
   if (host.__mteCrash) return
@@ -78,6 +90,10 @@ function installCrashHooks(): void {
   })
 }
 
+/**
+ * Граница ошибок React: перехватывает сбои отрисовки дочерних компонентов, а также
+ * необработанные ошибки и отклонённые промисы окна, и отображает CrashScreen.
+ */
 export class CrashBoundary extends Component<{ children: ReactNode }, BoundaryState> {
   state: BoundaryState = { info: null }
 

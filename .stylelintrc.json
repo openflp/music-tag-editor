@@ -1,0 +1,112 @@
+{
+  "$comment": "Защита от расхождения дизайна: сырые значения живут только в tokens.css, остальное берёт var(--…). Нужен stylelint >= 16 (npm i -D stylelint stylelint-config-standard).",
+  "extends": [
+    "stylelint-config-standard"
+  ],
+  "rules": {
+    "no-duplicate-selectors": true,
+    "declaration-block-no-duplicate-properties": [
+      true,
+      {
+        "ignore": [
+          "consecutive-duplicates-with-different-values"
+        ]
+      }
+    ],
+    "color-no-hex": true,
+    "declaration-property-value-allowed-list": {
+      "/^(-webkit-)?(border|border-.*)-radius$/": [
+        "/var\\(/",
+        "/^(0|50%|inherit)$/",
+        "/^[123]px$/"
+      ],
+      "z-index": [
+        "/var\\(/",
+        "/^-?[0-6]$/"
+      ],
+      "font-size": [
+        "/^var\\(/",
+        "inherit",
+        "/^[0-9.]+(em|%)$/"
+      ],
+      "outline-offset": [
+        "/^var\\(/",
+        "0"
+      ]
+    },
+    "custom-property-pattern": null,
+    "selector-class-pattern": null,
+    "selector-id-pattern": null,
+    "keyframes-name-pattern": null,
+    "declaration-no-important": [
+      true,
+      {
+        "severity": "warning"
+      }
+    ],
+    "no-descending-specificity": null,
+    "alpha-value-notation": null,
+    "color-function-notation": null,
+    "value-keyword-case": null,
+    "declaration-empty-line-before": null,
+    "comment-empty-line-before": null,
+    "rule-empty-line-before": null,
+    "shorthand-property-no-redundant-values": null,
+    "property-no-vendor-prefix": null,
+    "value-no-vendor-prefix": null,
+    "media-feature-range-notation": null,
+    "at-rule-no-unknown": [
+      true,
+      {
+        "ignoreAtRules": [
+          "source",
+          "theme",
+          "apply",
+          "utility",
+          "variant",
+          "custom-variant",
+          "plugin",
+          "config",
+          "reference"
+        ]
+      }
+    ],
+    "import-notation": "string",
+    "selector-not-notation": null
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/tokens.css"
+      ],
+      "rules": {
+        "color-no-hex": null,
+        "declaration-property-value-allowed-list": null,
+        "declaration-no-important": null
+      }
+    },
+    {
+      "files": [
+        "**/cet.css",
+        "**/cet.*.css"
+      ],
+      "rules": {
+        "declaration-no-important": null,
+        "color-no-hex": null
+      }
+    },
+    {
+      "files": [
+        "**/styles.css"
+      ],
+      "rules": {
+        "no-duplicate-selectors": [
+          true,
+          {
+            "severity": "warning"
+          }
+        ]
+      }
+    }
+  ]
+}

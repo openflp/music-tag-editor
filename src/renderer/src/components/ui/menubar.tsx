@@ -65,7 +65,7 @@ function MenubarContent({
   className,
   align = "start",
   alignOffset = -6,
-  sideOffset = 8,
+  sideOffset = 4,
   collisionPadding = 8,
   ...props
 }: React.ComponentProps<typeof MenubarPrimitive.Content>) {

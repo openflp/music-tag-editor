@@ -12,7 +12,7 @@ function TooltipProvider({
       {...props}
       data-slot="tooltip-provider"
       delayDuration={delayDuration}
-      skipDelayDuration={0}
+      skipDelayDuration={300}
       disableHoverableContent
     />
   )

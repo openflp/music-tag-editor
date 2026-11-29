@@ -1,5 +1,5 @@
 import { isLinux, isMac } from '@/shared/lib/platform'
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, type TransitionEvent as ReactTransitionEvent } from 'react'
 import { NAME_TOKENS } from '@shared/filename'
 import type { Pack } from '@shared/i18n'
 import { languagePackTemplate } from '@shared/language-pack'
@@ -42,7 +42,7 @@ import {
 import { auditLanguagePacks, languagePacks, menuLocaleOf, removeLanguagePack, saveLanguagePack, useI18n, type ActiveLocale } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Collapse as SharedCollapse } from '@/shared/ui/collapse'
-import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, ExpandIcon, HelpIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
+import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, ExpandIcon, HelpIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 
 const SIDE_MIN = 148
 const SIDE_MAX = 260
@@ -186,10 +186,11 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   const [settle, setSettle] = useState(0)
   const bumpSettle = useCallback(() => setSettle((count) => count + 1), [])
   const [maximized, setMaximized] = useState(false)
-  const toggleMax = () => {
-    setMaximized((prev) => !prev)
-    // высота панелей меняется вместе с анимацией окна: после неё пересчитываем прокрутку и тени
-    window.setTimeout(bumpSettle, 340)
+  const toggleMax = () => setMaximized((prev) => !prev)
+  // высота панелей меняется вместе с анимацией окна: по её окончании пересчитываем прокрутку и тени
+  const onWindowTransitionEnd = (event: ReactTransitionEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    if (event.propertyName === 'width' || event.propertyName === 'height') bumpSettle()
   }
   const [editId, setEditId] = useState<string | null>(null)
   const [editFocus, setEditFocus] = useState<'name' | 'value'>('name')
@@ -207,6 +208,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   const [packBroken, setPackBroken] = useState<string[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
   const widthRef = useRef(176)
+  const [side, setSide] = useState(176)
   const sheetRef = useRef<CSSStyleSheet | null>(null)
   const packs = languagePacks()
 
@@ -288,15 +290,31 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
     sheetRef.current.replaceSync(`.settings-window{--settings-side:${width}px}`)
   }
 
+  const applySide = (raw: number) => {
+    const width = Math.max(SIDE_MIN, Math.min(SIDE_MAX, raw))
+    widthRef.current = width
+    setSide(width)
+    paint(width)
+  }
+
+  const onResizeKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 48 : 16
+    let next: number
+    if (event.key === 'ArrowLeft') next = widthRef.current - step
+    else if (event.key === 'ArrowRight') next = widthRef.current + step
+    else if (event.key === 'Home') next = SIDE_MIN
+    else if (event.key === 'End') next = SIDE_MAX
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+    applySide(next)
+  }
+
   const onResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const startX = event.clientX
     const start = widthRef.current
     event.currentTarget.setPointerCapture(event.pointerId)
-    const move = (next: PointerEvent) => {
-      const width = Math.max(SIDE_MIN, Math.min(SIDE_MAX, start + next.clientX - startX))
-      widthRef.current = width
-      paint(width)
-    }
+    const move = (next: PointerEvent) => applySide(start + next.clientX - startX)
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -361,6 +379,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
         showCloseButton={false}
         onPointerDownOutside={keepSelect}
         onFocusOutside={keepSelect}
+        onTransitionEnd={onWindowTransitionEnd}
       >
         <header
           className="settings-bar"
@@ -419,7 +438,18 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
               )}
             </AxisScroll>
           </aside>
-          <div className="settings-resizer" role="separator" aria-orientation="vertical" aria-label={pack.listWidth} onPointerDown={onResize} />
+          <div
+            className="settings-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={pack.listWidth}
+            aria-valuemin={SIDE_MIN}
+            aria-valuemax={SIDE_MAX}
+            aria-valuenow={side}
+            tabIndex={0}
+            onPointerDown={onResize}
+            onKeyDown={onResizeKey}
+          />
           <div className="settings-main" id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${section}`}>
             {sections.length === 0 ? (
               <div className="settings-empty">
@@ -433,9 +463,11 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                   {section === 'language' ? <HelpTip hint={pack.settingsPackHint} /> : null}
                 </span>
                 {section === 'shortcuts' ? (
-                  <button type="button" className="icon-btn" aria-label={pack.settingsShortcutReset} onClick={() => resetShortcuts()}>
-                    <TrashIcon />
-                  </button>
+                  <Hint label={pack.settingsShortcutReset}>
+                    <button type="button" className="icon-btn" aria-label={pack.settingsShortcutReset} onClick={() => resetShortcuts()}>
+                      <RestoreIcon />
+                    </button>
+                  </Hint>
                 ) : null}
               </div>
             )}

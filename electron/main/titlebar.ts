@@ -32,7 +32,8 @@ function pinTitlebarOverlayHeight(window: BrowserWindow): void {
   const native = window.setTitleBarOverlay.bind(window)
   window.setTitleBarOverlay = (options) => {
     const next = options && typeof options === 'object' ? options : {}
-    return native({ ...next, ...overlayOptions() })
+    // цвета, которые передали снаружи (например затемнение под диалогом), сохраняем; фиксируем только высоту
+    return native({ ...overlayOptions(), ...next, height: TITLEBAR_OVERLAY_HEIGHT })
   }
   try {
     window.setTitleBarOverlay(overlayOptions())

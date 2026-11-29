@@ -95,7 +95,7 @@ function applyWindowTips(bar: CustomTitlebar, locale: LocaleId): void {
   if (host.controls?.close) host.controls.close.title = tips.close
   const maximize = host.controls?.maximize
   if (!maximize) return
-  const restored = maximize.title === 'Восстановить' || maximize.title === 'Restore'
+  const restored = (['ru', 'en'] as const).some((id) => packFor(id).winRestore === maximize.title)
   maximize.title = restored ? tips.restoreDown : tips.maximize
 }
 

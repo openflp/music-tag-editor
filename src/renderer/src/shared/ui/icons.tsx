@@ -88,11 +88,18 @@ export type AppIconProps = ComponentProps<Glyph>
 
 type AppIcon = ForwardRefExoticComponent<AppIconProps & RefAttributes<SVGSVGElement>>
 
-function icon(Glyph: Glyph, size = 16, stroke = STROKE): AppIcon {
+/** Контур задан в единицах сетки 24px и масштабируется вместе с иконкой: на 14px он тоньше, чем на 16px.
+ *  Для размеров меньше 16px толщина выравнивается так, чтобы на экране она была та же, что у 16px. */
+function strokeFor(size: number): number {
+  return size < 16 ? (STROKE * 16) / size : STROKE
+}
+
+function icon(Glyph: Glyph, size = 16, stroke?: number): AppIcon {
   const AppIcon = forwardRef<SVGSVGElement, AppIconProps>(function AppIcon(
-    { size: next = size, stroke: width = stroke, ...props },
+    { size: next = size, stroke: custom = stroke, ...props },
     ref
   ) {
+    const width = custom ?? strokeFor(Number(next))
     return <Glyph ref={ref} size={next} stroke={width} aria-hidden="true" {...props} />
   })
   AppIcon.displayName = Glyph.displayName
@@ -176,14 +183,14 @@ export const MenuIcon = forwardRef<SVGSVGElement, Omit<AppIconProps, 'size' | 's
     <svg
       ref={ref}
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 12 9"
+      viewBox="0 0 12 10"
       fill="none"
       aria-hidden="true"
       {...props}
       width={12}
-      height={9}
+      height={10}
     >
-      <path d="M0 0.5h12M0 4.5h12M0 8.5h12" stroke="currentColor" strokeWidth="1" />
+      <path d="M0 1h12M0 5h12M0 9h12" stroke="currentColor" strokeWidth="1.33" />
     </svg>
   )
 })

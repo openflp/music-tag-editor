@@ -724,14 +724,38 @@ type OverlayApi = {
   removeEventListener: (type: 'geometrychange', listener: () => void) => void
 }
 
+// cet создаёт .cet-titlebar асинхронно (DOMContentLoaded), а эффекты React могут сработать раньше:
+// ждём появления панели, а не выходим молча.
+function whenTitlebar(run: (bar: HTMLElement) => (() => void) | void): () => void {
+  let cleanup: (() => void) | void
+  let observer: MutationObserver | null = null
+  const attempt = (): boolean => {
+    const bar = document.querySelector('.cet-titlebar')
+    if (!(bar instanceof HTMLElement)) return false
+    cleanup = run(bar)
+    return true
+  }
+  if (!attempt()) {
+    observer = new MutationObserver(() => {
+      if (attempt()) {
+        observer?.disconnect()
+        observer = null
+      }
+    })
+    observer.observe(document.documentElement, { childList: true, subtree: true })
+  }
+  return () => {
+    observer?.disconnect()
+    cleanup?.()
+  }
+}
+
 // Ширину системных кнопок справа считаем один раз и обновляем только при реальном изменении геометрии окна
 // (resize / geometrychange). Раньше CSS брал её из env(titlebar-area-*) на каждом пересчёте стилей, а при
 // потере и возврате фокуса Chromium на мгновение отдаёт другие значения, и правая группа
 // (sidebar / player / настройки) дёргалась. Явная --mte-overlay-width перекрывает env() в styles.css.
 function useStableOverlay(): void {
-  useEffect(() => {
-    const bar = document.querySelector('.cet-titlebar')
-    if (!(bar instanceof HTMLElement)) return
+  useEffect(() => whenTitlebar((bar) => {
     const overlay = (navigator as Navigator & { windowControlsOverlay?: OverlayApi }).windowControlsOverlay
     const floor = bar.classList.contains('cet-windows') ? OVERLAY_FLOOR_PX : 0
     let last = -1
@@ -765,7 +789,7 @@ function useStableOverlay(): void {
       window.removeEventListener('resize', schedule)
       overlay?.removeEventListener('geometrychange', schedule)
     }
-  }, [])
+  }), [])
 }
 
 // При потере фокуса окна cet-titlebar вешает на заголовок класс .inactive, а Chromium заново считает :focus-visible
@@ -773,9 +797,7 @@ function useStableOverlay(): void {
 // гасим .inactive сразу при появлении (MutationObserver срабатывает до отрисовки кадра) и снимаем фокус с
 // кнопки заголовка, когда окно его теряет.
 function useCalmTitlebar(): void {
-  useEffect(() => {
-    const bar = document.querySelector('.cet-titlebar')
-    if (!(bar instanceof HTMLElement)) return
+  useEffect(() => whenTitlebar((bar) => {
     const calm = () => {
       if (bar.classList.contains('inactive')) bar.classList.remove('inactive')
     }
@@ -791,7 +813,7 @@ function useCalmTitlebar(): void {
       observer.disconnect()
       window.removeEventListener('blur', onBlur)
     }
-  }, [])
+  }), [])
 }
 
 export function TitleBar({

@@ -22,7 +22,8 @@ import { loadAppSettings } from '@/features/settings/app-settings'
 import { shortcutMatches, syncShortcuts } from '@/features/settings/prefs'
 import { syncLocale } from '@/shared/i18n'
 
-// TODO: move to the i18n packs (needs keys in @/shared/i18n)
+// TODO: перенести сообщения в языковые пакеты (необходимы ключи в @/shared/i18n).
+// Сообщения об ошибках, возникающих при перетаскивании файлов в окно приложения.
 const MSG = {
   pickTrack: 'Сначала выберите трек',
   badCover: 'Обложка должна быть изображением',
@@ -31,6 +32,11 @@ const MSG = {
   badFormat: 'Формат файла не поддерживается'
 } as const
 
+/**
+ * Определяет по данным перетаскивания, является ли оно файловым, а также режим сброса:
+ * «library» (добавление в библиотеку), «cover» (обложка), «comment» (текст комментария).
+ * Режим выбирается по MIME-типам всех перетаскиваемых файлов; count — число файлов.
+ */
 function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; count: number } {
   if (!data) return { files: false, mode: 'library', count: 0 }
   const types = Array.from(data.types)
@@ -43,6 +49,10 @@ function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; 
   return { files, mode, count: items.length }
 }
 
+/**
+ * Корневой компонент приложения: заголовок окна, боковая панель, редактор, плеер,
+ * диалоги и командная палитра. Здесь же обрабатывается перетаскивание файлов в окно.
+ */
 export function App() {
   useEditorBindings()
   const loading = useEditor((state) => state.loading)
@@ -56,12 +66,14 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [playerOpen, setPlayerOpen] = useState(readPlayerOpen)
 
+  // Первичная инициализация: локаль, сочетания клавиш и настройки приложения.
   useEffect(() => {
     syncLocale()
     syncShortcuts()
     void loadAppSettings()
   }, [])
 
+  // Сохранение состояния интерфейса (боковая панель, плеер, ширина панели).
   useEffect(() => {
     writeSidebarOpen(sidebarOpen)
   }, [sidebarOpen])
@@ -74,11 +86,13 @@ export function App() {
     writeSidebarWidth(sidebar)
   }, [sidebar])
 
+  // Команда воспроизведения автоматически открывает плеер.
   const playCommand = useEditor((state) => state.playCommand)
   useEffect(() => {
     if (playCommand?.type === 'play') setPlayerOpen(true)
   }, [playCommand])
 
+  // Глобальное сочетание клавиш для открытия и закрытия командной палитры.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shortcutMatches('palette', event)) {
@@ -90,7 +104,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // команды нативного меню (macOS), которые меняют локальное состояние App
+  // Команды нативного меню (macOS), изменяющие локальное состояние App.
   useEffect(() => {
     const onCommand = (event: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : null
@@ -102,13 +116,15 @@ export function App() {
     return () => window.removeEventListener('mte-command', onCommand)
   }, [])
 
+  // Обработка перетаскивания: оверлей, сброс файлов и вывод собственных треков в ОС.
   useEffect(() => {
     const hide = () => {
       setDropMode(null)
       setDropCount(0)
     }
-    // Перетаскивание наших же треков наружу ведёт ОС (startDrag): dragend в рендерер не приходит,
-    // поэтому свой драг помечаем флагом и не показываем оверлей / не принимаем drop.
+    // Перетаскивание собственных треков за пределы окна выполняет ОС (startDrag), при этом событие
+    // dragend в рендерер не поступает. Поэтому такое перетаскивание помечается флагом: оверлей не
+    // отображается, а событие drop не обрабатывается.
     let selfDrag = false
     const clearSelf = () => {
       selfDrag = false
@@ -129,7 +145,8 @@ export function App() {
     const onDragOver = (event: DragEvent) => {
       if (selfDrag) return
       const info = dropInfo(event.dataTransfer)
-      // Not a file drag (text into an input, Monaco selection...): leave it to the browser.
+      // Перетаскивание не является файловым (текст в поле ввода, выделение в Monaco и т. п.):
+      // обработка остаётся за браузером.
       if (!info.files) return
       event.preventDefault()
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
@@ -137,7 +154,8 @@ export function App() {
       setDropCount((prev) => (prev === info.count ? prev : info.count))
     }
     const onLeave = (event: DragEvent) => {
-      // у dragleave на границе окна relatedTarget === null (надёжнее, чем сравнение координат)
+      // При выходе за границу окна у dragleave relatedTarget === null
+      // (этот признак надёжнее сравнения координат).
       if (event.relatedTarget !== null) return
       selfDrag = false
       hide()
@@ -166,7 +184,8 @@ export function App() {
         const state = useEditor.getState()
         return state.tracks.some((track) => state.selected.includes(track.path) && !track.error)
       }
-      // Library first, so a cover/comment dropped together with tracks lands on the freshly added selection.
+      // Сначала добавляются файлы библиотеки, чтобы обложка или комментарий, перенесённые вместе с треками,
+      // применялись к только что добавленному выделению.
       if (dropped.library.length) await useEditor.getState().addPaths(dropped.library)
       const image = dropped.images[0]
       const text = dropped.texts[0]
@@ -199,7 +218,8 @@ export function App() {
     document.addEventListener('dragover', onDragOver)
     document.addEventListener('dragleave', onLeave)
     document.addEventListener('drop', onDrop)
-    // после нативного драга страница не получает mousemove до его конца — первое движение сбрасывает флаг
+    // После нативного перетаскивания страница не получает mousemove до его завершения,
+    // поэтому первое движение мыши сбрасывает флаг собственного перетаскивания.
     document.addEventListener('mousemove', clearSelf, true)
     window.addEventListener('blur', hide)
     return () => {
