@@ -7704,3 +7704,39 @@ kbd {
 
 .settings-window .ops-list code,
 .settings-window .settings-table code { font-size: var(--fs-md); font-variant-ligatures: none; }
+/* ════════════════════════════════════════════════════════════════
+   ТЕНЬ ПО КРАЮ У INPUT
+   Текст, не помещающийся в поле, затухает у края вместо жёсткого обреза. Тень отображается
+   только с той стороны, где есть скрытая часть текста. Состояние data-fade-l / data-fade-r
+   выставляет компонент Input (input.tsx): у <input> нет scroll-timeline, поэтому, в отличие от
+   блока «ТЕНЬ ПО КРАЮ», здесь расчёт ведётся в JS.
+   Блок расположен в конце файла и переопределяет маски .fld.stepped и .fld:has(.chevron).
+   ════════════════════════════════════════════════════════════════ */
+
+/* stylelint-disable-next-line length-zero-no-unit */
+@property --il { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+/* stylelint-disable-next-line length-zero-no-unit */
+@property --ir { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+input[data-fade-l][data-fade-r] {
+  --il: 0px;
+  --ir: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--il), black calc(100% - var(--ir)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, black var(--il), black calc(100% - var(--ir)), transparent 100%);
+  transition: --il var(--dur-2) ease, --ir var(--dur-2) ease;
+}
+
+/* Поля со степперами и шевроном: постоянная тень со стороны кнопок сохраняется. */
+.fld.stepped input[data-fade-l][data-fade-r] { --il: 8px; --ir: 8px; }
+
+.fld:has(.chevron) input[data-fade-l][data-fade-r] { --ir: 18px; }
+
+input[data-fade-l="true"][data-fade-r] { --il: 20px; }
+
+input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
+
+@container fld (max-width: 51px) {
+  .fld.stepped input[data-fade-l][data-fade-r] { --il: 0px; --ir: 0px; }
+  .fld:has(.chevron) input[data-fade-l][data-fade-r] { --ir: 0px; }
+}
