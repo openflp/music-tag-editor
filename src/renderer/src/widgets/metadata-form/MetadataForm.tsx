@@ -10,7 +10,8 @@ import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { SheetTabs } from './sheet-tabs'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
-import { CloseIcon, CoverIcon, DownloadIcon, EyeIcon, FolderIcon, HelpIcon, ImageIcon, TrashIcon } from '@/shared/ui/icons'
+import { CoverIcon, DownloadIcon, EyeIcon, FolderOpenIcon, ImageIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { HelpButton, HelpTip } from '@/shared/ui/help-tip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { useCoverActions } from './cover-actions'
 import { CompositeField, FieldGroup, IndexRow, NumberField } from './fields'
@@ -361,7 +362,10 @@ export function MetadataForm() {
       <TabsContent value="file" className="groups file-pane">
         <section>
           <div className="group-head">
-            <span>{pack.forAllFiles}</span>
+            <span className="group-title">
+              <span>{pack.forAllFiles}</span>
+              <HelpTip hint={pack.forAllFilesHint} />
+            </span>
           </div>
           <div className="export-scope">
             <span id="apply-everywhere">{pack.applyEverywhere}</span>
@@ -384,9 +388,7 @@ export function MetadataForm() {
               <span>{pack.fileName}</span>
               <HoverCard.Root openDelay={200} closeDelay={160}>
                 <HoverCard.Trigger asChild>
-                  <button type="button" className="help" aria-label={pack.fileNameHelp}>
-                    <HelpIcon />
-                  </button>
+                  <HelpButton aria-label={pack.fileNameHelp} />
                 </HoverCard.Trigger>
                 <HoverCard.Portal>
                   <HoverCard.Content className="file-help" side="bottom" align="start" sideOffset={6} data-no-track-nav="">
@@ -425,11 +427,7 @@ export function MetadataForm() {
           <div className="group-head">
             <span className="group-title">
               <span>{pack.folder}</span>
-              <Hint label={pack.folderHint}>
-                <button type="button" className="help" aria-label={pack.folderHelp}>
-                  <HelpIcon />
-                </button>
-              </Hint>
+              <HelpTip hint={pack.folderHint} />
             </span>
           </div>
           <div className="group-card">
@@ -443,12 +441,12 @@ export function MetadataForm() {
               <div className="file-actions">
                 <Hint label={pack.pickFolder} align="end">
                   <button type="button" className="icon-btn" aria-label={pack.pickFolder} disabled={saving} onClick={() => void pickFileDir()}>
-                    <FolderIcon />
+                    <FolderOpenIcon />
                   </button>
                 </Hint>
                 <Hint label={pack.resetFolder} align="end">
                   <button type="button" className="icon-btn" aria-label={pack.resetFolder} disabled={saving || !fileDir} onClick={() => setFileDir('')}>
-                    <CloseIcon />
+                    <RestoreIcon />
                   </button>
                 </Hint>
               </div>

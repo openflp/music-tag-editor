@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RELEASES_API, compareVersions, hasNewer, isReleaseApiUrl, parseReleaseList, releasePageUrl, releaseResponse } from '@shared/update'
+import { RELEASES_API, RELEASES_ATOM, compareVersions, feedResponse, hasNewer, isReleaseApiUrl, isReleaseFeedUrl, parseAtomFeed, parseReleaseList, releasePageUrl, releaseResponse } from '@shared/update'
 
 describe('release list', () => {
   it('keeps published versions and skips drafts and junk', () => {
@@ -42,6 +42,37 @@ describe('release list', () => {
     expect(releaseResponse(404, '')).toBe('empty')
     expect(releaseResponse(200, 'https://evil.example/releases')).toBe('reject')
     expect(releaseResponse(403, '')).toBe('reject')
+  })
+
+  it('reads versions from the GitHub atom feed and ignores other links', () => {
+    const feed = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <updated>2026-11-27T18:21:34Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/openflp/music-tag-editor/releases/tag/0.2.0"/>
+    <title>0.2.0</title>
+  </entry>
+  <entry>
+    <updated>2026-03-01T00:00:00Z</updated>
+    <link rel="alternate" href="https://github.com/openflp/music-tag-editor/releases/tag/v0.3.0-beta"/>
+    <title>beta</title>
+  </entry>
+  <entry>
+    <link rel="alternate" href="https://evil.example/releases/tag/v9.9.9"/>
+    <title>v9.9.9</title>
+  </entry>
+</feed>`
+    const list = parseAtomFeed(feed)
+    expect(list?.map((item) => item.version)).toEqual(['0.3.0-beta', '0.2.0'])
+    expect(list?.[0]?.prerelease).toBe(true)
+    expect(list?.[1]?.prerelease).toBe(false)
+    expect(list?.[1]?.publishedAt.startsWith('2026-11-27')).toBe(true)
+    expect(parseAtomFeed('<html>not a feed</html>')).toBeNull()
+    expect(isReleaseFeedUrl(RELEASES_ATOM)).toBe(true)
+    expect(isReleaseFeedUrl('https://github.com/other/music-tag-editor/releases.atom')).toBe(false)
+    expect(feedResponse(200, '')).toBe('xml')
+    expect(feedResponse(200, 'https://evil.example/feed')).toBe('reject')
+    expect(feedResponse(404, RELEASES_ATOM)).toBe('empty')
   })
 
   it('builds a release page only for a real tag', () => {

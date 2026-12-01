@@ -6,10 +6,10 @@ import { Hint } from "@/components/ui/tooltip"
 import { XIcon } from "@/shared/ui/icons"
 
 const dialogSizes = {
-  sm: "sm:max-w-sm",
-  md: "sm:max-w-md",
-  lg: "sm:max-w-lg",
-  xl: "sm:max-w-2xl",
+  sm: "sm:max-w-md",
+  md: "sm:max-w-lg",
+  lg: "sm:max-w-xl",
+  xl: "sm:max-w-3xl",
   full: "sm:max-w-[calc(100%-4rem)]",
 } as const
 

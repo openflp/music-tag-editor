@@ -81,6 +81,67 @@ export function releaseResponse(status: number, finalUrl: string): 'empty' | 'js
 export const RELEASES_API = `${RELEASE_API}releases?per_page=20`
 export const TAGS_API = `${RELEASE_API}tags?per_page=20`
 
+const FEED_ORIGIN = 'https://github.com'
+const FEED_ROOT = '/openflp/music-tag-editor/'
+
+export const RELEASES_ATOM = `${FEED_ORIGIN}${FEED_ROOT}releases.atom`
+export const TAGS_ATOM = `${FEED_ORIGIN}${FEED_ROOT}tags.atom`
+
+export function isReleaseFeedUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.origin === FEED_ORIGIN && (url.pathname === `${FEED_ROOT}releases.atom` || url.pathname === `${FEED_ROOT}tags.atom`)
+  } catch {
+    return false
+  }
+}
+
+export function feedResponse(status: number, finalUrl: string): 'empty' | 'xml' | 'reject' {
+  if (finalUrl !== '' && !isReleaseFeedUrl(finalUrl)) return 'reject'
+  if (status === 404) return 'empty'
+  if (status >= 200 && status < 300) return 'xml'
+  return 'reject'
+}
+
+const ATOM_LIMIT = 500_000
+const RELEASE_HREF = /^https:\/\/github\.com\/openflp\/music-tag-editor\/releases\/tag\/([^/?#]+)$/
+const STABLE_TAG = /^v?\d+(?:\.\d+){0,3}$/i
+
+/** Список из Atom-ленты релизов или тегов. null — это не лента GitHub. */
+export function parseAtomFeed(xml: string): ReleaseInfo[] | null {
+  if (typeof xml !== 'string' || xml.length === 0 || xml.length > ATOM_LIMIT) return null
+  if (!xml.includes('<feed') || !xml.includes('http://www.w3.org/2005/Atom')) return null
+  const rows: { tag_name: string; published_at: string; prerelease: boolean; draft: boolean }[] = []
+  for (const match of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const block = match[1] ?? ''
+    const href = decodeXml(/<link\b[^>]*\bhref="([^"]+)"/i.exec(block)?.[1] ?? '')
+    const tag = tagFromHref(href)
+    if (!tag) continue
+    const published = /<updated>([^<]*)<\/updated>/i.exec(block)?.[1]?.trim() ?? ''
+    rows.push({ tag_name: tag, published_at: published, prerelease: !STABLE_TAG.test(tag), draft: false })
+  }
+  return parseReleaseList(rows)
+}
+
+function tagFromHref(href: string): string {
+  const match = RELEASE_HREF.exec(href)
+  if (!match?.[1]) return ''
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return ''
+  }
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+}
+
 /** Страница одного релиза. Чужой адрес и не-тег сюда не проходят. */
 export function releasePageUrl(tag: string): string | null {
   const clean = tag.trim()

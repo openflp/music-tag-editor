@@ -614,6 +614,15 @@ textarea {
   padding: var(--sp-1);
 }
 
+/* Подписи и сочетания клавиш в одной строке: 280px не хватает на «…» в сайдбаре. */
+:is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"]
+) {
+  max-width: min(480px, calc(100vw - 16px));
+}
+
 .mte-menubar-content {
   --menu-min: 260px;
   max-width: calc(100vw - 16px);
@@ -713,6 +722,19 @@ textarea {
   outline: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+:is(
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"]
+) {
+  white-space: nowrap;
 }
 
 :is(
@@ -1571,7 +1593,7 @@ label.menu-item { cursor: pointer; }
 
 .track-list.defer-in .track-item.track-in { animation-delay: 220ms; }
 
-.track-list.bulk .track-item {
+.track-list.bulk .track-item:not(.track-in):not(.track-out) {
   height: 44px;
   margin-bottom: 2px;
   animation: none;
@@ -1844,12 +1866,379 @@ label.menu-item { cursor: pointer; }
 
 .empty-stage strong { font-size: var(--fs-lg); font-weight: 600; margin-top: 6px; }
 
-.empty-stage > span { font-size: var(--fs-sm); color: var(--muted); }
+.empty-mark {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-card);
+  background: var(--card);
+  color: var(--text);
+}
 
 .empty-actions {
   display: flex;
   gap: 8px;
   margin-top: 8px;
+}
+
+.empty-recent {
+  width: min(440px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  /* Блок сжимается вместе с окном: по высоте ужимается список (прокрутка с тенью), по ширине — содержимое строк. */
+  min-height: 0;
+  flex: 0 1 auto;
+  container: recent / inline-size;
+  margin-top: 18px;
+  display: grid;
+  grid-template-rows: 1fr;
+  text-align: left;
+  animation: recent-section-in var(--dur-3) var(--ease-panel) both;
+}
+
+/* Блок схлопывается тем же движением и за то же время, что и последняя строка (recent-out),
+   поэтому заголовок «Недавние папки» исчезает ровно вместе с ней. */
+.empty-recent.is-leaving {
+  pointer-events: none;
+  animation: recent-section-out var(--dur-2) var(--ease-panel) forwards;
+}
+
+.empty-recent-body {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+@keyframes recent-section-in {
+  from {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+    filter: blur(5px);
+  }
+
+  to {
+    grid-template-rows: 1fr;
+    margin-top: 18px;
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes recent-section-out {
+  from {
+    grid-template-rows: 1fr;
+    margin-top: 18px;
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  to {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+.empty-recent-title {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 8px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Список прокручивается, когда не помещается по высоте. Тень сверху и снизу показывает, что за краем есть ещё строки:
+   краевые градиенты маски анимируются через зарегистрированные свойства. */
+@property --recent-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --recent-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.recent-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--recent-fade-top), black calc(100% - var(--recent-fade-bottom)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--recent-fade-top), black calc(100% - var(--recent-fade-bottom)), transparent 100%);
+  transition: --recent-fade-top var(--dur-2) var(--ease-std), --recent-fade-bottom var(--dur-2) var(--ease-std);
+}
+
+.recent-list::-webkit-scrollbar { display: none; }
+
+.recent-list[data-top='true'] { --recent-fade-top: 20px; }
+
+.recent-list[data-bottom='true'] { --recent-fade-bottom: 20px; }
+
+/* Строка сворачивается анимацией grid-template-rows: 1fr → 0fr. */
+.recent-item {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.recent-clip {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Обрезка нужна только на время появления и ухода: в покое она съела бы кольцо фокуса. */
+.recent-item.recent-in .recent-clip,
+.recent-item.recent-out .recent-clip { overflow: hidden; }
+
+.recent-item.recent-in { animation: recent-in var(--dur-3) var(--ease-panel) both; }
+
+.recent-item.recent-out {
+  pointer-events: none;
+  animation: recent-out var(--dur-2) var(--ease-panel) forwards;
+}
+
+.recent-item.recent-move .recent-row { animation: recent-flash 420ms ease; }
+
+@keyframes recent-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    filter: blur(5px);
+  }
+
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes recent-out {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+@keyframes recent-flash {
+  from { background: var(--fill-2); }
+  to { background: transparent; }
+}
+
+@keyframes recent-text {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+.recent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 32px 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: min-height var(--dur-2) var(--ease-panel), padding var(--dur-2) var(--ease-panel), gap var(--dur-2) var(--ease-panel);
+}
+
+/* Крестик лежит поверх строки и не является её потомком: подсветку держим на контейнере,
+   иначе при наведении на крестик строка «гасла». */
+.recent-clip:hover .recent-row:not(:disabled) { background: var(--fill-1); }
+
+.recent-row:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+}
+
+.recent-row svg { flex: none; color: var(--muted); }
+
+.recent-row > svg:first-child {
+  width: 16px;
+  transition: width var(--dur-2) var(--ease-panel), margin var(--dur-2) var(--ease-panel), opacity var(--dur-2) var(--ease-panel);
+}
+
+.recent-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.recent-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.recent-path {
+  font-size: var(--fs-2xs);
+  line-height: 1.3;
+  color: var(--muted);
+  max-height: 1.4em;
+  animation: recent-text var(--dur-3) var(--ease-panel) backwards;
+  transition: max-height var(--dur-2) var(--ease-panel), opacity var(--dur-2) var(--ease-panel), filter var(--dur-2) var(--ease-panel);
+}
+
+/* Сжатие по ширине блока (контейнер recent). Порог 240px дублируется в COMPACT_PX компонента.
+   1) уже 300px — плотнее отступы; 2) уже 240px — путь растворяется, строка становится ниже, полный путь в подсказке;
+   3) уже 170px — исчезает иконка папки, остаётся имя с затуханием по краю (FadeText). */
+@container recent (max-width: 300px) {
+  .recent-row {
+    gap: 8px;
+    padding-left: 6px;
+  }
+}
+
+@container recent (max-width: 240px) {
+  .recent-path {
+    max-height: 0;
+    opacity: 0;
+    filter: blur(5px);
+  }
+
+  .recent-row { min-height: var(--h-item); }
+}
+
+@container recent (max-width: 170px) {
+  .recent-row > svg:first-child {
+    width: 0;
+    margin-right: -8px;
+    opacity: 0;
+  }
+}
+
+/* Подсказка с полным путём: показывается только у строк, где что-то обрезано или скрыто. */
+.recent-tip.is-off { display: none; }
+
+.recent-tip .tip-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Кнопка справа. Обычная папка: при наведении появляется «×» (убрать).
+   Закреплённая: всегда видна булавка, при наведении она меняется на «открепить».
+   Убрать закреплённую можно только после открепления. */
+.recent-action {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--dur-1) var(--ease-std), background var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
+}
+
+.recent-action.is-unpin { opacity: 1; }
+
+/* :focus-visible, а не :focus-within: после клика мышью фокус остаётся на кнопке, и «×» не исчезал бы. */
+.recent-item:hover .recent-action,
+.recent-item:has(:focus-visible) .recent-action { opacity: 1; }
+
+.recent-action:hover { background: var(--fill-2); color: var(--text); }
+
+.recent-action:focus-visible {
+  opacity: 1;
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+}
+
+.recent-glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  animation: recent-glyph var(--dur-2) var(--ease-panel) both;
+}
+
+.recent-glyph svg { display: block; }
+
+/* Закреплённая: булавка и «открепить» лежат друг на друге и перетекают при наведении или фокусе. */
+.recent-glyph.is-stack svg {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
+}
+
+.recent-glyph.is-stack .glyph-unpin {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+}
+
+.recent-action.is-unpin:hover .glyph-pin,
+.recent-action.is-unpin:focus-visible .glyph-pin {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+}
+
+.recent-action.is-unpin:hover .glyph-unpin,
+.recent-action.is-unpin:focus-visible .glyph-unpin {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+@keyframes recent-glyph {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -3013,6 +3402,8 @@ label.menu-item { cursor: pointer; }
   overflow: hidden;
 }
 
+.group-title .hint-host { display: inline-flex; }
+
 .group-hint {
   display: flex;
   align-items: center;
@@ -3021,24 +3412,6 @@ label.menu-item { cursor: pointer; }
   font-weight: 500;
   color: var(--muted);
 }
-
-.help {
-  position: relative;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border: 0;
-  border-radius: var(--r-ctl);
-  background: none;
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  cursor: help;
-  padding: 0;
-}
-
-.help:hover,
-.help:focus-visible { color: var(--text); }
 
 .group-card {
   display: grid;
@@ -3597,7 +3970,7 @@ label.menu-item { cursor: pointer; }
   background: var(--link);
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 280ms var(--ease-panel);
+  will-change: transform;
 }
 
 .status-scroll {
@@ -3684,95 +4057,92 @@ label.menu-item { cursor: pointer; }
    Контейнер и оформление уведомлений.
    ════════════════════════════════════════════════════════════════ */
 
-.toasts {
+/* Вьюпорт shadcn/base-ui. Стопка, свайп и таймер живут в компоненте;
+   здесь только место на экране. Полоса ниже синхронизирована с TOAST_MS (3.2 с)
+   и UPDATE_TOAST_MS (10 с) в сторе. */
+[data-slot="toast-viewport"] {
   position: fixed;
   right: 8px;
   bottom: 8px;
+  left: auto;
   z-index: var(--z-toast);
-  display: flex;
   width: min(360px, calc(100% - 16px));
+  max-width: none;
+  margin: 0;
   pointer-events: none;
+  outline: none;
   transition: bottom 240ms var(--ease-panel);
 }
 
-body:has(.player:not(.player-off)) .toasts {
+body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   bottom: calc(8px + 54px + 8px);
 }
 
-/* Жизненный цикл управляется стором (hold/resume/dismiss), CSS отвечает только за
-   вход/выход по классу .on. --toast-life синхронизирует полосу с таймером стора. */
-.toast {
+[data-slot="toast"] {
   --toast-accent: var(--link);
   --toast-tint: rgb(var(--link-rgb) / 0.14);
-  --toast-life: 3.2s;
-  --toast-ico: 32px;
 
-  position: relative;
-  width: 100%;
-  pointer-events: auto;
-  display: grid;
-  grid-template-columns: var(--toast-ico) minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 12px;
-  padding: 12px 10px 14px 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline-strong);
   border-radius: var(--r-card);
-  box-shadow: var(--shadow-lift);
-  overflow: hidden;
+  background: var(--status-glass-bg);
   color: var(--text);
-
-  opacity: 0;
-  transform: translateY(12px) scale(0.98);
-  transition:
-    opacity 200ms var(--ease),
-    transform 240ms var(--ease);
+  box-shadow: var(--highlight);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  font-size: var(--fs-md);
 }
 
-.toast.on { opacity: 1; transform: none; }
+[data-slot="toast"][data-type="success"] { --toast-accent: var(--ok); --toast-tint: var(--ok-bg); }
 
-.toast:not(.on) { pointer-events: none; }
+[data-slot="toast"][data-type="error"] { --toast-accent: var(--danger); --toast-tint: var(--danger-bg); }
 
-.toast.ok { --toast-accent: var(--ok); --toast-tint: var(--ok-bg); }
-
-.toast.err { --toast-accent: var(--danger); --toast-tint: var(--danger-bg); }
-
-/* Тост обновления: без иконки; справа рядом с крестиком кнопка «Открыть релиз». --toast-life (полоса)
-   должен совпадать с таймером в сторе (dismiss для kind 'update'). */
-.toast.update {
-  --toast-life: 7s;
-  grid-template-columns: minmax(0, 1fr) auto;
+[data-slot="toast-content"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  overflow: hidden;
+  position: relative;
+  border-radius: calc(var(--r-card) - 1px);  /* внутренний радиус карточки: обрезает полосу таймера */
+  padding: 12px;
 }
 
-.toast-ico {
-  width: var(--toast-ico);
-  height: var(--toast-ico);
+/* В стопке текст задних карточек скрыт, пока список не развернут наведением. */
+[data-slot="toast-content"][data-behind] { opacity: 0; }
+
+[data-slot="toast-content"][data-behind][data-expanded] { opacity: 1; }
+
+[data-slot="toast-icon"] {
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
+  flex: none;
   border-radius: 50%;
   background: var(--toast-tint);
   color: var(--toast-accent);
 }
 
-.toast-ico svg { display: block; }
+[data-slot="toast-icon"] svg { display: block; }
 
-/* Заголовок 20px + отступ 6px: центр первой строки совпадает с центрами
-   иконки (32px) и кнопки закрытия (28px + 2px сверху). */
 .toast-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
-  padding-top: 6px;
+  flex: 1;
 }
 
-.toast-copy strong {
-  display: block;
+[data-slot="toast-title"] {
   font-weight: 600;
   line-height: 20px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.toast-copy p {
+[data-slot="toast-description"] {
   margin: 0;
   color: var(--muted);
   font-size: var(--fs-sm);
@@ -3785,15 +4155,39 @@ body:has(.player:not(.player-off)) .toasts {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-top: 2px;
+  flex: none;
 }
 
-.toast-close:focus-visible {
+.toast-tools .icon-btn,
+[data-slot="toast-action"],
+[data-slot="toast-close"] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+[data-slot="toast-action"]:hover,
+[data-slot="toast-close"]:hover {
+  background: var(--line);
+  color: var(--text);
+}
+
+[data-slot="toast"]:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+[data-slot="toast-close"]:focus-visible {
   outline: 2px solid var(--toast-accent);
   outline-offset: 1px;
 }
 
-.toast-bar {
+[data-slot="toast-bar"] {
   position: absolute;
   left: 0;
   right: 0;
@@ -3802,13 +4196,20 @@ body:has(.player:not(.player-off)) .toasts {
   background: var(--toast-accent);
   opacity: 0.7;
   transform-origin: left center;
-  animation: toast-life var(--toast-life) linear forwards;
+  animation: toast-life 3.2s linear forwards;
   transition: opacity 160ms ease;
+  pointer-events: none;
 }
 
-/* Пауза по наведению или фокусу — полоса замирает и приглушается. */
-.toast:hover .toast-bar,
-.toast:focus-within .toast-bar {
+[data-slot="toast"][data-type="update"] [data-slot="toast-bar"] { animation-duration: 10s; }
+
+/* В стопке видна полоса только переднего тоста; в развёрнутом виде — у каждого. */
+[data-slot="toast-viewport"]:not([data-expanded]) [data-slot="toast"] ~ [data-slot="toast"] [data-slot="toast-bar"] {
+  opacity: 0;
+}
+
+/* Пауза вместе с таймером base-ui: наведение, фокус и уход окна на задний план. */
+[data-slot="toast-viewport"]:is(:hover, :focus-within, [data-hold]) [data-slot="toast-bar"] {
   opacity: 0.25;
   animation-play-state: paused;
 }
@@ -4322,8 +4723,19 @@ body:has(.player:not(.player-off)) .toasts {
 
 .ask-dialog [data-slot="dialog-description"] { color: var(--muted); }
 
+/* Одна линия 1px над кнопками: сплошная (не полупрозрачная), только border-top футера.
+   Прежние линии у соседних блоков и тени футера отключены, чтобы разделитель не удваивался. */
+.ask-dialog { --edge-surface: var(--surface); }
+
 .ask-dialog [data-slot="dialog-footer"] {
-  border-top-color: var(--line);
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  box-shadow: none;
+}
+
+.ask-dialog :is([data-slot="dialog-header"], [data-slot="dialog-body"]):has(+ [data-slot="dialog-footer"]) {
+  border-bottom: 0;
+  box-shadow: none;
 }
 
 .ask-dialog [data-slot="dialog-close"] { width: 28px; height: 28px; }
@@ -4954,7 +5366,7 @@ body:has(.player:not(.player-off)) .toasts {
 }
 
 @container app (max-width: 760px) {
-  .toasts { width: calc(100% - 16px); right: 8px; }
+  [data-slot="toast-viewport"] { width: calc(100% - 16px); right: 8px; }
   .empty-actions { flex-wrap: wrap; justify-content: center; }
 }
 
@@ -5065,7 +5477,7 @@ body:has(.player:not(.player-off)) .toasts {
 
 /* ── Меню и выпадающие списки: стекло ── */
 
-.toast,
+[data-slot="toast"],
 .side-status { border-color: var(--hairline-strong); }
 
 [data-slot="select-scroll-up-button"],
@@ -5073,12 +5485,21 @@ body:has(.player:not(.player-off)) .toasts {
 
 /* Тост и статус-бар: более прозрачное стекло и светлая кромка. */
 
-.toast,
 .side-status {
   background: var(--status-glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(1.7);
   backdrop-filter: blur(22px) saturate(1.7);
   box-shadow: var(--highlight);
+}
+
+/* Непросвечивающая подложка: полупрозрачное стекло иначе показывает текст тоста под ним. */
+[data-slot="toast"] {
+  background:
+    linear-gradient(var(--status-glass-bg), var(--status-glass-bg)),
+    var(--panel);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: var(--highlight), var(--shadow-lift);
 }
 
 /* ── Режим «уменьшить прозрачность»: сплошные поверхности ── */
@@ -5366,8 +5787,8 @@ kbd {
    ════════════════════════════════════════════════════════════════ */
 
 @keyframes sheet-tab-on {
-  from { background-color: rgb(var(--accent-rgb) / 0); transform: scale(0.94); }
-  to   { background-color: var(--accent); transform: none; }
+  from { background-color: rgb(var(--accent-rgb) / 0); }
+  to   { background-color: var(--accent); }
 }
 
 /* Вкладки внутри command используют ту же анимацию, что и .sheet-tab. */
@@ -5839,7 +6260,8 @@ kbd {
   .track-item.track-in,
   .track-item.track-out { animation: none; }
 
-  .toast { transform: none; transition: opacity 120ms linear; }
+  [data-slot="toast-bar"] { animation: none; }
+
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -5994,6 +6416,19 @@ kbd {
 }
 
 /* Свободное место в menubar: контейнер занимает всю ширину без внутренних отступов, прерывающих область перетаскивания. */
+
+/* Иконку и другие картинки заголовка нельзя «вытащить» зажатием: нативный drag изображения отключён.
+   pointer-events: none отдаёт нажатие контейнеру с drag, поэтому за иконку окно тоже тянется. */
+
+.cet-titlebar img,
+.cet-titlebar svg,
+.cet-titlebar a {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#mte-titlebar-left .cet-icon img { pointer-events: none; }
 
 .mte-titlebar-menubar.is-icon { width: auto; }
 
@@ -6326,9 +6761,12 @@ kbd {
 
 /* ════════════════════════════════════════════════════════════════
    ЭФФЕКТ НАЖАТИЯ
-   Кнопка слегка уменьшается и смещается вниз на 1px, при отпускании пружинисто возвращается.
-   Реализовано через отдельные свойства scale и translate, поэтому не затрагивает transform
-   элементов (иконки, анимации вкладок). Параметры настраиваются токенами --press-*.
+   Текст не масштабируется: сжатие букв смазывает их и сдвигает строку к центру.
+   У кнопок с подписью смещается вниз вся кнопка на 1px, а сжимается только иконка.
+   Целиком сжимаются кнопки без текста (иконка, переключатель, плеер).
+   Свойства scale и translate не трогают transform (анимации иконок и вкладок).
+   Кривая без вылета за 1: пружина увеличивала текст крупнее покоя.
+   Параметры — токены --press-*.
    ════════════════════════════════════════════════════════════════ */
 
 /* Базовая анимация возврата (:where — нулевая специфичность): элементы с собственным transition ниже
@@ -6343,7 +6781,6 @@ kbd {
   .text-btn,
   .lnk,
   .list-clear,
-  .help,
   .chevron,
   .year-step,
   .settings-step-btn,
@@ -6388,43 +6825,89 @@ kbd {
   --press-scale: var(--press-scale-wide);
 }
 
-/* Собственно нажатие: быстрое смещение вниз. */
+/* Кнопки с текстом: вниз на 1px, без scale. Вкладки с overflow: hidden не смещаем — строка обрезалась бы. */
 
 :where(
   .btn,
-  .icon-btn,
-  .icon-check,
-  .seg-check,
   .mask-token,
   .text-btn,
   .lnk,
   .list-clear,
-  .help,
-  .chevron,
-  .year-step,
-  .settings-step-btn,
   .settings-key,
-  .settings-switch,
   .settings-nav-item,
   .cmd-tab,
-  .cmd-tab-arrow,
-  .sheet-tabs > .sheet-tab,
-  .player-skip,
-  .player-play,
-  .player-aux,
-  .info-grip,
   .info-section-toggle,
   .title-search-query,
   .track-row,
   .mte-titlebar-menubar [data-slot="menubar-trigger"],
-  .mte-titlebar-menubar .mte-menu-overflow,
-  [data-slot="dialog-close"]
+  .mte-titlebar-menubar .mte-menu-overflow
 ):not(:disabled):active,
 :where(.command-glass [cmdk-item], .command-glass .cmd-row):not([data-disabled="true"]):not([aria-disabled="true"]):active {
   --press-dur: 0.05s;
   --press-delay: 0s;
+  translate: 0 var(--press-shift);
+}
+
+:where(
+  .btn,
+  .text-btn,
+  .lnk,
+  .list-clear,
+  .cmd-tab,
+  .info-section-toggle,
+  .title-search-query,
+  .settings-nav-item
+) svg {
+  transition: scale var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+:where(
+  .btn,
+  .text-btn,
+  .lnk,
+  .list-clear,
+  .cmd-tab,
+  .info-section-toggle,
+  .title-search-query,
+  .settings-nav-item
+):not(:disabled):active svg {
+  --press-dur: 0.05s;
+  --press-delay: 0s;
+  scale: var(--press-glyph);
+}
+
+/* Кнопки без текста сжимаются целиком. */
+
+:where(
+  .icon-btn,
+  .icon-check,
+  .seg-check,
+  .chevron,
+  .year-step,
+  .settings-step-btn,
+  .settings-switch,
+  .cmd-tab-arrow,
+  .player-skip,
+  .player-play,
+  .player-aux,
+  .info-grip,
+  [data-slot="dialog-close"]
+):not(:disabled):active {
+  --press-dur: 0.05s;
+  --press-delay: 0s;
   scale: var(--press-scale);
   translate: 0 var(--press-shift);
+}
+
+/* Вкладка редактора обрезает подпись. Нажатие — только фон, геометрия не меняется. */
+
+.sheet-tabs > .sheet-tab:not(:disabled):active {
+  background: var(--fill-2);
+}
+
+.sheet-tabs > .sheet-tab[data-active]:active,
+.sheet-tabs > .sheet-tab[data-state='active']:active {
+  background: var(--accent-hover);
 }
 
 /* Кнопки, открывающие меню (menubar, dropdown, popover): Radix открывает меню по pointerdown
@@ -6478,7 +6961,6 @@ kbd {
 .info-pane .prop-row:active:not(:has(button:active)) {
   --press-dur: 0.05s;
   --press-delay: 0s;
-  scale: var(--press-scale);
   translate: 0 var(--press-shift);
 }
 
@@ -7334,7 +7816,6 @@ kbd {
 .settings-acc-head:active .settings-acc-label {
   --press-dur: 0.05s;
   --press-delay: 0s;
-  scale: var(--press-scale);
   translate: 0 var(--press-shift);
 }
 
@@ -7590,6 +8071,7 @@ kbd {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 20px;   /* высота .settings-tag: при появлении тега блок не растёт и текст не сдвигается */
 }
 
 .settings-window .lang-name,

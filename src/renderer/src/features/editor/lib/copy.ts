@@ -33,6 +33,19 @@ export async function copyTracks(kind: 'files' | 'paths', anchor?: string): Prom
   }
 }
 
+export async function copySourceDir(): Promise<void> {
+  const dir = useEditor.getState().sourceDir
+  if (!dir) return
+  await copyPlain(dir, 'Путь скопирован', 'Не удалось скопировать путь')
+}
+
+export async function copyAllPaths(): Promise<void> {
+  const state = useEditor.getState()
+  const paths = state.listOrder.length ? state.listOrder : state.tracks.map((track) => track.path)
+  if (!paths.length) return
+  await copyPlain(paths.join('\n'), paths.length > 1 ? 'Пути скопированы' : 'Путь скопирован', 'Не удалось скопировать пути')
+}
+
 export async function copyPlain(text: string, ok: string, fail: string): Promise<void> {
   const api = window.musicTagEditor
   if (!text || !api || busy) return

@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@fontsource/inter": "^5.2.5",
     "@tabler/icons-react": "^3.50.0",
     "@tailwindcss/vite": "^4.3.4",

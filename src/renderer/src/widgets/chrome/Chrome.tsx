@@ -7,7 +7,8 @@ import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
-import { ArrowLeftIcon, ArrowRightIcon, CoverIcon, NoteIcon, UploadIcon } from '@/shared/ui/icons'
+import { ArrowLeftIcon, ArrowRightIcon, CoverIcon, DiscIcon, UploadIcon } from '@/shared/ui/icons'
+import { RecentFolders } from './recent-folders'
 import { shownTrackArtist, shownTrackTitle, trackDirty } from '@shared/plan'
 import { fileWord, useI18n } from '@/shared/i18n'
 import { usePaletteCommands } from './palette-commands'
@@ -574,13 +575,22 @@ export function DragOverlay({ mode, count }: { mode: DropMode | null; count: num
   )
 }
 
-export function EmptyStage({ onOpenFiles, onOpenFolder }: { onOpenFiles: () => void; onOpenFolder: () => void }) {
+export function EmptyStage({
+  onOpenFiles,
+  onOpenFolder,
+  onOpenRecent
+}: {
+  onOpenFiles: () => void
+  onOpenFolder: () => void
+  onOpenRecent: (path: string) => void
+}) {
   const { pack } = useI18n()
   return (
     <div className="empty-stage">
-      <NoteIcon size={40} />
+      <span className="empty-mark">
+        <DiscIcon size={28} />
+      </span>
       <strong>{pack.dropHere}</strong>
-      <span>{pack.formats}</span>
       <div className="empty-actions">
         <button type="button" className="btn primary" onClick={onOpenFiles}>
           {pack.openFilesShort}
@@ -589,6 +599,7 @@ export function EmptyStage({ onOpenFiles, onOpenFolder }: { onOpenFiles: () => v
           {pack.openFolderShort}
         </button>
       </div>
+      <RecentFolders onOpen={onOpenRecent} />
     </div>
   )
 }

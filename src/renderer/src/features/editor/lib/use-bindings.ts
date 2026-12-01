@@ -5,7 +5,7 @@ import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
 import { compareVersions, hasNewer } from '@shared/update'
 import { isMac } from '@/shared/lib/platform'
-import { copyTracks } from './copy'
+import { copyAllPaths, copySourceDir, copyTracks } from './copy'
 import { useEditor } from '../model/store'
 
 function stepZoom(dir: 1 | -1): void {
@@ -143,6 +143,10 @@ function appShortcut(event: KeyboardEvent): MenuCommand | null {
   return null
 }
 
+// Проверка при запуске живёт в эффекте. В StrictMode он вызывается дважды,
+// и без этого флага одна и та же новая версия показывалась двумя тостами.
+let updateAnnounced = false
+
 export function useEditorBindings(): void {
   const selectDelta = useEditor((state) => state.selectDelta)
 
@@ -150,11 +154,12 @@ export function useEditorBindings(): void {
     const api = window.musicTagEditor
     if (!api) return
     void api.getHistory().then((history) => useEditor.setState({ history })).catch(() => undefined)
-    if (getPrefs().checkUpdates) {
+    if (getPrefs().checkUpdates && !updateAnnounced) {
       void api.checkUpdates().then((result) => {
-        if (!hasNewer(result.current, result.versions)) return
+        if (updateAnnounced || !hasNewer(result.current, result.versions)) return
         const newer = result.versions.find((item) => !item.prerelease && compareVersions(item.version, result.current) > 0)
         if (!newer) return
+        updateAnnounced = true
         useEditor.getState().notify({ kind: 'update', text: newer.version, tag: newer.tag })
       }).catch(() => undefined)
     }
@@ -207,6 +212,24 @@ export function useEditorBindings(): void {
         if (event.repeat || document.querySelector('[role="dialog"][data-state="open"]')) return
         event.preventDefault()
         runMenuCommand('play')
+        return
+      }
+      if (shortcutMatches('openSource', event)) {
+        if (event.repeat) return
+        event.preventDefault()
+        void useEditor.getState().openSource()
+        return
+      }
+      if (shortcutMatches('copySource', event)) {
+        if (event.repeat) return
+        event.preventDefault()
+        void copySourceDir()
+        return
+      }
+      if (shortcutMatches('copyList', event)) {
+        if (event.repeat) return
+        event.preventDefault()
+        void copyAllPaths()
         return
       }
       if (shortcutMatches('copyFiles', event)) {

@@ -7,7 +7,9 @@ import { buildJobs, coverSame, numberingActive, preparePlan, previewJobs, sameVa
 import { hasNumberToken, orderWrites } from '@shared/filename'
 import { getPrefs, planTokens, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
 import type { PreviewWords } from '@shared/plan'
+import { rememberFolder } from '@/features/editor/lib/recent-folders'
 import { getLocale, getPack, tr } from '@/shared/i18n'
+import { toast as pushToast } from '@/components/ui/toast'
 import { create } from 'zustand'
 
 export interface TrackVm {
@@ -53,6 +55,7 @@ interface EditorState {
   filePast: string[]
   fileFuture: string[]
   listOrder: string[]
+  hideBroken: boolean
   nowPlaying: string | null
   playCommand: { id: number; type: 'play' | 'pause'; path: string } | null
   applyAll: PlanState['applyAll']
@@ -63,7 +66,6 @@ interface EditorState {
   loading: boolean
   saving: boolean
   progress: { current: number; total: number; path: string } | null
-  toast: Toast | null
   writeErrors: { path: string; error: string; code?: string }[]
   undo: UndoSnap[]
   redo: UndoSnap[]
@@ -80,6 +82,7 @@ interface EditorState {
   addPaths: (paths: string[]) => Promise<void>
   openDialog: () => Promise<void>
   openFolder: () => Promise<void>
+  openRecentFolder: (path: string) => Promise<void>
   refresh: () => Promise<void>
   loadDetails: (paths: string[]) => Promise<void>
   refreshSource: () => Promise<void>
@@ -102,6 +105,7 @@ interface EditorState {
   selectDelta: (direction: 1 | -1, extend?: boolean) => void
   goFileHistory: (direction: 1 | -1) => void
   setListOrder: (paths: string[]) => void
+  setHideBroken: (on: boolean) => void
   setTrackOrder: (paths: string[]) => void
   setField: (field: TagField, value: TrackTags[TagField]) => void
   setApply: (field: (typeof APPLY_FIELDS)[number], on: boolean) => void
@@ -134,9 +138,6 @@ interface EditorState {
   notify: (toast: Toast) => void
   noteRhythm: (path: string, bpm: number, key: string) => void
   requestPlay: (path: string) => void
-  dismissToast: () => void
-  holdToast: () => void
-  resumeToast: () => void
 }
 
 const applyOff = (): PlanState['applyAll'] => ({
@@ -312,10 +313,15 @@ function samePaths(left: readonly string[], right: readonly string[]): boolean {
   return true
 }
 
+function shownTracks(state: EditorState): TrackVm[] {
+  return state.hideBroken ? state.tracks.filter((track) => !track.error) : state.tracks
+}
+
 function viewOrder(state: EditorState): string[] {
-  const known = new Set(state.tracks.map((track) => track.path))
+  const pool = shownTracks(state)
+  const known = new Set(pool.map((track) => track.path))
   const listed = state.listOrder.filter((path) => known.has(path))
-  return listed.length === state.tracks.length && state.tracks.length ? listed : state.tracks.map((track) => track.path)
+  return listed.length === pool.length && pool.length ? listed : pool.map((track) => track.path)
 }
 
 // Порядок сайдбара совпадает с порядком открытия — новые пути можно дописать, не сортируя всё заново.
@@ -504,8 +510,6 @@ function loadMiss(errors: string[], sawTracks: boolean): string {
   return sawTracks ? 'Файлы уже в списке' : 'В папке нет аудиофайлов'
 }
 
-const TOAST_MS = 3200
-const UPDATE_TOAST_MS = 10000
 // Пачки треков от main идут часто; каждая в сторе — копия массива плюс перерисовка списка.
 // Первую пачку показываем сразу, дальше копим и сбрасываем реже, чтобы список не дрожал.
 const LOAD_FLUSH_MS = 320
@@ -513,31 +517,37 @@ const LOAD_FLUSH_ROWS = 240
 // сведения «Информации» подгружаем кусками, чтобы не слать тысячи фактов одним сообщением
 const DETAILS_CHUNK = 100
 const detailsPending = new Set<string>()
-let toastTimer: ReturnType<typeof setTimeout> | undefined
-let toastLeft = TOAST_MS
-let toastAt = 0
-let toastSeq = 0
 let playSeq = 0
+// Длительности совпадают с анимацией [data-slot="toast-bar"] в styles.css.
+const TOAST_MS = 3200
+const UPDATE_TOAST_MS = 10000
 
-function clearToastTimer(): void {
-  if (!toastTimer) return
-  clearTimeout(toastTimer)
-  toastTimer = undefined
-}
-
-function armToast(set: (partial: Partial<EditorState>) => void, ms: number): void {
-  clearToastTimer()
-  toastLeft = ms
-  toastAt = Date.now()
-  toastTimer = setTimeout(() => {
-    toastTimer = undefined
-    set({ toast: null })
-  }, ms)
-}
-
-function showToast(set: (partial: Partial<EditorState>) => void, toast: Toast): void {
-  armToast(set, toast.kind === 'update' ? UPDATE_TOAST_MS : TOAST_MS)
-  set({ toast: { ...toast, text: tr(toast.text), id: ++toastSeq } })
+function showToast(item: Toast): void {
+  const pack = getPack()
+  const description = tr(item.text)
+  if (item.kind === 'update') {
+    pushToast.add({
+      title: pack.settingsUpdateNewer,
+      description,
+      type: 'update',
+      timeout: UPDATE_TOAST_MS,
+      actionProps: item.tag
+        ? {
+            onClick() {
+              if (item.tag) void window.musicTagEditor?.openRelease(item.tag)
+            }
+          }
+        : undefined
+    })
+    return
+  }
+  pushToast.add({
+    title: item.kind === 'ok' ? pack.done : pack.failed,
+    description,
+    type: item.kind === 'ok' ? 'success' : 'error',
+    priority: item.kind === 'err' ? 'high' : 'low',
+    timeout: TOAST_MS
+  })
 }
 
 // Чтения (addPaths / refresh / refreshSource) могут идти одновременно. loading гаснет только когда
@@ -581,6 +591,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   filePast: [],
   fileFuture: [],
   listOrder: [],
+  hideBroken: false,
   nowPlaying: null,
   playCommand: null,
   applyAll: applyOff(),
@@ -591,7 +602,6 @@ export const useEditor = create<EditorState>((set, get) => ({
   loading: false,
   saving: false,
   progress: null,
-  toast: null,
   writeErrors: [],
   undo: [],
   redo: [],
@@ -611,7 +621,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const fresh = paths.map((item) => item.trim()).filter((item) => item && !known.has(pathKey(item)))
     if (!window.musicTagEditor) return
     if (!fresh.length) {
-      if (paths.some((item) => item.trim())) showToast(set, { kind: 'err', text: 'Файлы уже в списке' })
+      if (paths.some((item) => item.trim())) showToast({ kind: 'err', text: 'Файлы уже в списке' })
       return
     }
     const have = new Set(known)
@@ -704,13 +714,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (alive()) accept(snapshots)
     } catch (error) {
       failed = true
-      if (alive()) showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать файлы' })
+      if (alive()) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать файлы' })
     } finally {
       stop()
       flush()
       loadFlushers.delete(flush)
       endLoad(set, epoch)
-      if (alive() && !failed && addedOk === 0) showToast(set, { kind: 'err', text: loadMiss(freshErrors, sawTracks) })
+      if (alive() && !failed && addedOk === 0) showToast({ kind: 'err', text: loadMiss(freshErrors, sawTracks) })
     }
   },
 
@@ -723,9 +733,19 @@ export const useEditor = create<EditorState>((set, get) => ({
   openFolder: async () => {
     if (!window.musicTagEditor) return
     const paths = await window.musicTagEditor.openFolder()
-    if (!paths.length) return
-    set({ sourceDir: paths[0] })
+    const dir = paths[0]
+    if (!dir) return
+    rememberFolder(dir)
+    set({ sourceDir: dir })
     await get().addPaths(paths)
+  },
+
+  openRecentFolder: async (path) => {
+    const dir = path.trim()
+    if (!dir || !window.musicTagEditor) return
+    rememberFolder(dir)
+    set({ sourceDir: dir })
+    await get().addPaths([dir])
   },
 
   loadDetails: async (paths) => {
@@ -797,7 +817,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         }
       })
     } catch (error) {
-      if (epoch === readEpoch) showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить файлы' })
+      if (epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить файлы' })
     } finally {
       endLoad(set, epoch)
     }
@@ -811,8 +831,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const snapshots = await window.musicTagEditor.readTags([dir])
       if (epoch !== readEpoch) return
-      if (!snapshots.length) showToast(set, { kind: 'err', text: 'В папке нет аудиофайлов' })
-      else if (snapshots.every((item) => item.error)) showToast(set, { kind: 'err', text: loadMiss(snapshots.flatMap((item) => item.error ? [item.error] : []), true) })
+      if (!snapshots.length) showToast({ kind: 'err', text: 'В папке нет аудиофайлов' })
+      else if (snapshots.every((item) => item.error)) showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => item.error ? [item.error] : []), true) })
       set((state) => {
         const fresh = new Map(snapshots.map((snapshot) => [pathKey(snapshot.path), snapshot]))
         const kept = state.tracks
@@ -834,7 +854,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         return { tracks: kept, selected: selected.length ? selected : anchor ? [anchor] : [], anchor }
       })
     } catch (error) {
-      if (epoch === readEpoch) showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить папку' })
+      if (epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить папку' })
     } finally {
       endLoad(set, epoch)
     }
@@ -846,7 +866,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       await window.musicTagEditor.revealDir(dir)
     } catch (error) {
-      showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось показать папку' })
+      showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось показать папку' })
     }
   },
 
@@ -856,7 +876,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       await window.musicTagEditor.openDir(dir)
     } catch (error) {
-      showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось открыть папку' })
+      showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось открыть папку' })
     }
   },
 
@@ -865,7 +885,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       await window.musicTagEditor.revealPath(path)
     } catch (error) {
-      showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось показать файл' })
+      showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось показать файл' })
     }
   },
 
@@ -879,7 +899,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       await window.musicTagEditor.openPath(path)
     } catch (error) {
-      showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось открыть файл' })
+      showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось открыть файл' })
     }
   },
 
@@ -1064,6 +1084,27 @@ export const useEditor = create<EditorState>((set, get) => ({
     const current = get().listOrder
     if (current.length === paths.length && current.every((path, index) => path === paths[index])) return
     set({ listOrder: paths })
+  },
+
+  setHideBroken: (on) => {
+    const state = get()
+    if (!on) {
+      set({ hideBroken: false })
+      return
+    }
+    const order = viewOrder({ ...state, hideBroken: true })
+    if (!order.length) {
+      set({ hideBroken: true, selected: [], anchor: null, focus: null })
+      return
+    }
+    const selected = state.selected.filter((path) => order.includes(path))
+    const focus = state.focus && order.includes(state.focus) ? state.focus : (selected.at(-1) ?? order[0])
+    set({
+      hideBroken: true,
+      selected: selected.length ? selected : [focus],
+      anchor: state.anchor && order.includes(state.anchor) ? state.anchor : focus,
+      focus
+    })
   },
 
   setTrackOrder: (paths) => {
@@ -1322,11 +1363,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     const plan = planState(state)
     const jobs = buildJobs(state.tracks.map(planOf), plan)
     if (!jobs.length) {
-      showToast(set, { kind: 'ok', text: 'Нет изменений' })
+      showToast({ kind: 'ok', text: 'Нет изменений' })
       return
     }
     if (orderWrites(jobs, plan.fileName?.platform).blocked.length) {
-      showToast(set, { kind: 'err', text: 'Несколько файлов получают одно имя' })
+      showToast({ kind: 'err', text: 'Несколько файлов получают одно имя' })
       return
     }
     if (jobs.length > 1 && getPrefs().confirmWrite) {
@@ -1349,18 +1390,27 @@ export const useEditor = create<EditorState>((set, get) => ({
     const plan = planState(state)
     const jobs = buildJobs(state.tracks.map(planOf), plan)
     if (!jobs.length) {
-      showToast(set, { kind: 'ok', text: 'Нет изменений' })
+      showToast({ kind: 'ok', text: 'Нет изменений' })
       return
     }
     const planned = orderWrites(jobs, plan.fileName?.platform)
     if (planned.blocked.length) {
-      showToast(set, { kind: 'err', text: 'Несколько файлов получают одно имя' })
+      showToast({ kind: 'err', text: 'Несколько файлов получают одно имя' })
       return
     }
     const ready = planned.ready
     set({ saving: true, writeErrors: [], savePreview: null, progress: { current: 0, total: ready.length, path: '' } })
+    let stopProgress: (() => void) | undefined
     try {
       const withCovers = await withFullCovers(ready, state.tracks)
+      // main шлёт tags:progress по мере записи; счётчик только растёт, чтобы запоздавшее событие не откатывало полосу
+      stopProgress = window.musicTagEditor.onProgress((event) =>
+        set((current) =>
+          current.saving
+            ? { progress: { current: Math.max(current.progress?.current ?? 0, event.current), total: event.total, path: event.path } }
+            : {}
+        )
+      )
       const results = await window.musicTagEditor.writeTags(withCovers.send)
       if (results.length !== ready.length) throw new Error('Запись вернула неполный результат')
       const byPath = new Map(ready.map((job) => [job.path, job]))
@@ -1414,10 +1464,11 @@ export const useEditor = create<EditorState>((set, get) => ({
           code: item.code
         }))
       })
-      showToast(set, failed.length ? { kind: 'err', text: 'Часть файлов не сохранена' } : { kind: 'ok', text: 'Сохранено' })
+      showToast(failed.length ? { kind: 'err', text: 'Часть файлов не сохранена' } : { kind: 'ok', text: 'Сохранено' })
     } catch (error) {
-      showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось сохранить' })
+      showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось сохранить' })
     } finally {
+      stopProgress?.()
       set({ saving: false, progress: null })
     }
   },
@@ -1431,12 +1482,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       sendJob = (await withFullCovers([job], state.tracks)).send[0]
     } catch (error) {
-      showToast(set, { kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать обложку' })
+      showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать обложку' })
       return
     }
     const result = await window.musicTagEditor.saveCopy(sendJob)
     if (result.code === 'cancelled') return
-    showToast(set, result.ok ? { kind: 'ok', text: 'Копия сохранена' } : { kind: 'err', text: result.error ?? 'Не удалось сохранить копию' })
+    showToast(result.ok ? { kind: 'ok', text: 'Копия сохранена' } : { kind: 'err', text: result.error ?? 'Не удалось сохранить копию' })
     if (result.ok) {
       set((current) => ({
         writeErrors: current.writeErrors.filter((item) => item.path !== path)
@@ -1453,7 +1504,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  notify: (toast) => showToast(set, toast),
+  notify: (item) => showToast(item),
 
   noteRhythm: (path, bpm, key) => {
     set((state) => ({
@@ -1478,21 +1529,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     })
   },
 
-  dismissToast: () => {
-    clearToastTimer()
-    set({ toast: null })
-  },
-
-  holdToast: () => {
-    if (!toastTimer) return
-    toastLeft = Math.max(0, toastLeft - (Date.now() - toastAt))
-    clearToastTimer()
-  },
-
-  resumeToast: () => {
-    if (!get().toast || toastTimer) return
-    armToast(set, toastLeft)
-  }
 }))
 
 // Перед записью/копией заглушки обложек (lazy) заменяются полными байтами из файлов.

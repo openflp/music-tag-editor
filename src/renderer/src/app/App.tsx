@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { commentFromFile, coverFromFile, takeDrop, type DropMode } from '@/features/editor/lib/drop'
+import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
 import { useEditorBindings } from '@/features/editor/lib/use-bindings'
 import { useEditor } from '@/features/editor/model/store'
 import { MetadataForm } from '@/widgets/metadata-form/MetadataForm'
 import { Player } from '@/widgets/player/Player'
 import { TrackHeader, SaveDialogs } from '@/widgets/save-bar/SaveBar'
-import { Toast } from '@/widgets/toast/Toast'
+import { Toaster } from '@/components/ui/toast'
 import { TrackSidebar } from '@/widgets/track-sidebar/TrackSidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { CommandPalette, DragOverlay, EmptyStage, SidebarResizer, TitleBar } from '@/widgets/chrome/Chrome'
@@ -59,6 +60,7 @@ export function App() {
   const hasTracks = useEditor((state) => state.tracks.length > 0)
   const openDialog = useEditor((state) => state.openDialog)
   const openFolder = useEditor((state) => state.openFolder)
+  const openRecentFolder = useEditor((state) => state.openRecentFolder)
   const [dropMode, setDropMode] = useState<DropMode | null>(null)
   const [dropCount, setDropCount] = useState(0)
   const [palette, setPalette] = useState(false)
@@ -187,7 +189,11 @@ export function App() {
       // Сначала добавляются файлы библиотеки, чтобы обложка или комментарий, перенесённые вместе с треками,
       // применялись к только что добавленному выделению.
       const before = useEditor.getState().tracks.length
-      if (dropped.library.length) await useEditor.getState().addPaths(dropped.library)
+      if (dropped.library.length) {
+        const folders = dropped.library.filter((item) => isFolderDrop(item))
+        for (let index = folders.length - 1; index >= 0; index -= 1) rememberFolder(folders[index] ?? '')
+        await useEditor.getState().addPaths(dropped.library)
+      }
       const gainedOk = useEditor.getState().tracks.slice(before).some((track) => !track.error)
       const image = dropped.images[0]
       const text = dropped.texts[0]
@@ -256,11 +262,15 @@ export function App() {
                 <MetadataForm />
               </>
             ) : (
-              <EmptyStage onOpenFiles={() => void openDialog()} onOpenFolder={() => void openFolder()} />
+              <EmptyStage
+                onOpenFiles={() => void openDialog()}
+                onOpenFolder={() => void openFolder()}
+                onOpenRecent={(path) => void openRecentFolder(path)}
+              />
             )}
             <Player hidden={!playerOpen} />
             <SaveDialogs />
-            <Toast />
+            <Toaster />
           </div>
         </div>
         <DragOverlay mode={dropMode} count={dropCount} />

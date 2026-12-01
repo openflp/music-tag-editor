@@ -14,18 +14,19 @@ import {
 import { flushSync } from 'react-dom'
 import { CoverImg } from '@/entities/track/cover-thumb'
 import { formatBadge } from '@/entities/track/lib'
-import { copyPlain, copyTracks } from '@/features/editor/lib/copy'
+import { copyAllPaths, copySourceDir, copyTracks } from '@/features/editor/lib/copy'
 import { currentReadEpoch, editorPlan, useEditor, type TrackVm } from '@/features/editor/model/store'
-import { usePrefs } from '@/features/settings/prefs'
+import { ariaChord, formatChord, usePrefs, useShortcut, type ShortcutId } from '@/features/settings/prefs'
 import { SidebarStatus } from '@/widgets/save-bar/SaveBar'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
 import {
@@ -34,6 +35,7 @@ import {
   CopyIcon,
   CreatedIcon,
   DurationIcon,
+  EyeOffIcon,
   FileIcon,
   FilePlusIcon,
   FilterIcon,
@@ -164,12 +166,16 @@ function isDirty(track: TrackVm, plan: ReturnType<typeof editorPlan>): boolean {
 
 // TODO: move to the i18n packs (needs keys in @/shared/i18n)
 const MSG = {
-  pathCopied: 'Путь скопирован',
-  pathCopyFailed: 'Не удалось скопировать путь',
-  pathsCopied: 'Пути скопированы',
-  pathsCopyFailed: 'Не удалось скопировать пути',
   refreshFailed: 'Не удалось обновить список'
 } as const
+
+function MenuChord({ id, menu }: { id: ShortcutId; menu: 'context' | 'drop' }) {
+  const chord = useShortcut(id)
+  if (!chord) return null
+  const label = formatChord(chord)
+  if (menu === 'context') return <ContextMenuShortcut>{label}</ContextMenuShortcut>
+  return <DropdownMenuShortcut>{label}</DropdownMenuShortcut>
+}
 
 // Tracks without an artist go last instead of first.
 function compareArtist(a: string, b: string, text: (a: string, b: string) => number): number {
@@ -310,27 +316,33 @@ function TrackMenuContent({ path, group, broken }: { path: string | null; group:
       <ContextMenuItem disabled={broken} onSelect={() => requestPlay(path)}>
         {playing ? <PauseIcon /> : <PlayIcon />}
         {playing ? pack.pause : pack.play}
+        <MenuChord id="play" menu="context" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => void revealFile(path)}>
         <FolderOutIcon />
         {pack.revealFile}
+        <MenuChord id="reveal" menu="context" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => void openFile(path)}>
         <FileIcon />
         {pack.openFile}
+        <MenuChord id="openFile" menu="context" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => void copyTracks('files', path)}>
         <CopyIcon />
         {group ? pack.copyFiles : pack.copyFile}
+        <MenuChord id="copyFiles" menu="context" />
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => void copyTracks('paths', path)}>
         <CopyIcon />
         {group ? pack.copyPaths : pack.copyPath}
+        <MenuChord id="copyPath" menu="context" />
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" onSelect={() => (group ? removeSelected() : remove(path))}>
         <TrashIcon />
         {group ? pack.removeMany : pack.removeOne}
+        <MenuChord id="remove" menu="context" />
       </ContextMenuItem>
     </ContextMenuContent>
   )
@@ -346,12 +358,12 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   const refreshSource = useEditor((state) => state.refreshSource)
   const openSource = useEditor((state) => state.openSource)
   const sourceDir = useEditor((state) => state.sourceDir)
-  const revealCurrent = useEditor((state) => state.revealCurrent)
-  const openCurrent = useEditor((state) => state.openCurrent)
   const openDialog = useEditor((state) => state.openDialog)
   const openFolder = useEditor((state) => state.openFolder)
   const select = useEditor((state) => state.select)
   const setListOrder = useEditor((state) => state.setListOrder)
+  const hideBroken = useEditor((state) => state.hideBroken)
+  const setHideBroken = useEditor((state) => state.setHideBroken)
   const focus = useEditor((state) => state.focus)
   const saving = useEditor((state) => state.saving)
   const [refreshing, setRefreshing] = useState(false)
@@ -360,6 +372,8 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   const menuPathRef = useRef<string | null>(null)
   const [menuPath, setMenuPath] = useState<string | null>(null)
   const { pack } = useI18n()
+  const refreshKey = useShortcut('refresh')
+  const clearKey = useShortcut('clear')
   const showFormat = usePrefs().showFormatBadges
   const sorts: { id: SideSort; label: string; icon: ReactNode }[] = [
     { id: 'open', label: pack.sortOpen, icon: SORT_ICON.open },
@@ -422,7 +436,7 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     [menuPath, tracks]
   )
 
-  const visible = useMemo(() => {
+  const ordered = useMemo(() => {
     if (sort === 'open') return tracks
     const collator = new Intl.Collator(getLocale(), { sensitivity: 'base' })
     return tracks
@@ -430,6 +444,18 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       .sort((left, right) => compareKeys(left.key, right.key, sort, collator.compare) || left.index - right.index)
       .map((item) => item.track)
   }, [tracks, sort])
+  const visible = useMemo(
+    () => (hideBroken ? ordered.filter((track) => !track.error) : ordered),
+    [ordered, hideBroken]
+  )
+  // Полный порядок (включая скрытые) остаётся в listOrder: копирование и плеер видят все файлы.
+  const orderPathsRef = useRef<string[]>([])
+  const orderPaths = useMemo(() => {
+    const paths = ordered.map((track) => track.path)
+    if (samePaths(orderPathsRef.current, paths)) return orderPathsRef.current
+    orderPathsRef.current = paths
+    return paths
+  }, [ordered])
   // Массив путей: пока порядок не изменился, возвращается ТА ЖЕ ссылка. Не нужно join/split
   // огромной строки, а сравнения ниже (samePaths, deps эффектов) становятся O(1).
   const pathsRef = useRef<string[]>([])
@@ -440,10 +466,6 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     return paths
   }, [visible])
   orderRef.current = visible
-
-  useEffect(() => {
-    if (!tracks.length) setSort('open')
-  }, [tracks.length])
 
   // Окно строк двигается transform'ом, а полная высота задаётся одному контейнеру.
   // Раньше отступы шли через CSS-переменные в adoptedStyleSheets: каждый сдвиг окна инвалидировал стили
@@ -604,7 +626,7 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   useLayoutEffect(() => {
     syncWindow(false)
     scheduleThumb()
-  }, [tracks.length, sort, loading])
+  }, [tracks.length, sort, hideBroken, loading])
 
   useLayoutEffect(() => {
     if (scrollGen.current === motion.generation) return
@@ -772,10 +794,13 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     // «Стоп» меняет токен и эпоху чтения: цепочка refreshSource -> refresh дальше не идёт
     const cancelled = () => token !== reloadToken.current || epoch !== currentReadEpoch()
     const started = performance.now()
+    // Список уже пуст: хватает перечитывания папки. Второй проход вставлял строку и сразу
+    // перерисовывал её, из-за этого удалённый файл мигал в списке.
+    const hadTracks = useEditor.getState().tracks.length > 0
     void (async () => {
       try {
         if (useEditor.getState().sourceDir) await refreshSource()
-        if (!cancelled() && useEditor.getState().tracks.length) await refresh()
+        if (!cancelled() && hadTracks && useEditor.getState().tracks.length) await refresh()
       } catch (error: unknown) {
         if (!cancelled()) useEditor.getState().notify({ kind: 'err', text: error instanceof Error && error.message ? error.message : MSG.refreshFailed })
       } finally {
@@ -796,8 +821,13 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   }
 
   useEffect(() => {
-    setListOrder(nextPaths)
-  }, [nextPaths, setListOrder])
+    setListOrder(orderPaths)
+  }, [orderPaths, setListOrder])
+
+  const refreshLabel = reading ? pack.stopLoad : pack.refresh
+  const refreshTip = !reading && refreshKey ? `${pack.refresh} · ${formatChord(refreshKey)}` : refreshLabel
+  const clearTip = clearKey ? `${pack.clearList} · ${formatChord(clearKey)}` : pack.clearList
+  const hasBroken = tracks.some((track) => track.error)
 
   return (
     <aside className="sidebar" aria-hidden={collapsed} inert={collapsed ? true : undefined}>
@@ -806,17 +836,20 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
           <DropdownMenuItem onSelect={() => void openDialog()}>
             <FilePlusIcon />
             {pack.files}
+            <MenuChord id="open" menu="drop" />
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void openFolder()}>
             <FolderIcon />
             {pack.folder}
+            <MenuChord id="folder" menu="drop" />
           </DropdownMenuItem>
         </ToolMenu>
-        <Hint label={reading ? pack.stopLoad : pack.refresh} align="start">
+        <Hint label={refreshTip} align="start">
           <button
             type="button"
             className="icon-btn"
-            aria-label={reading ? pack.stopLoad : pack.refresh}
+            aria-label={refreshLabel}
+            aria-keyshortcuts={!reading && refreshKey ? ariaChord(refreshKey) : undefined}
             disabled={!reading && ((!tracks.length && !sourceDir) || saving)}
             onClick={reading ? stopReading : reload}
           >
@@ -833,39 +866,27 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
           ))}
         </ToolMenu>
         <span className="toolbar-gap" />
-        <ToolMenu label={pack.more} align="end" disabled={!sourceDir && !tracks.length} icon={<MoreIcon />}>
-          <DropdownMenuItem disabled={!selected.length} onSelect={() => void revealCurrent()}>
-            <FolderOutIcon />
-            {pack.revealFile}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!selected.length} onSelect={() => void openCurrent()}>
-            <FileIcon />
-            {pack.openFile}
+        <ToolMenu label={pack.more} align="end" disabled={!sourceDir && !tracks.length} pressed={hideBroken} icon={<MoreIcon />}>
+          <DropdownMenuItem disabled={!hasBroken && !hideBroken} onSelect={() => setHideBroken(!hideBroken)}>
+            <EyeOffIcon />
+            {pack.hideBroken}
+            <CheckIcon className={hideBroken ? 'menu-check' : 'menu-check-off'} />
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!sourceDir} onSelect={() => void openSource()}>
             <FolderIcon />
             {pack.folderInExplorer}
+            <MenuChord id="openSource" menu="drop" />
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!sourceDir}
-            onSelect={() => {
-              if (!sourceDir) return
-              void copyPlain(sourceDir, MSG.pathCopied, MSG.pathCopyFailed)
-            }}
-          >
+          <DropdownMenuItem disabled={!sourceDir} onSelect={() => void copySourceDir()}>
             <CopyIcon />
             {pack.copyFolderPath}
+            <MenuChord id="copySource" menu="drop" />
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!tracks.length}
-            onSelect={() => {
-              const text = visible.map((track) => track.path).join('\n')
-              void copyPlain(text, MSG.pathsCopied, MSG.pathsCopyFailed)
-            }}
-          >
+          <DropdownMenuItem disabled={!tracks.length} onSelect={() => void copyAllPaths()}>
             <FileIcon />
             {pack.copyFilePaths}
+            <MenuChord id="copyList" menu="drop" />
           </DropdownMenuItem>
         </ToolMenu>
       </div>
@@ -873,10 +894,12 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       <div className={headOpen ? 'list-head on' : 'list-head'}>
         <div>
           <span className="list-head-label">
-            <span>{pack.files} · <span className="list-count">{tracks.length}</span></span>
+            <span>{pack.files} · <span className="list-count">{hideBroken ? visible.length : tracks.length}</span></span>
             {spinning ? <span className="list-spinner" role="status" aria-label={pack.refreshing} /> : null}
           </span>
-          <button type="button" className="list-clear" onClick={requestClear}>{pack.clear}</button>
+          <Hint label={clearTip} align="end">
+            <button type="button" className="list-clear" aria-keyshortcuts={clearKey ? ariaChord(clearKey) : undefined} onClick={requestClear}>{pack.clear}</button>
+          </Hint>
         </div>
       </div>
       <div
@@ -893,7 +916,7 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       >
       <div className="list-scroll">
       <div className={edges.top ? 'list-edge top on' : 'list-edge top'} />
-      {!tracks.length && !motion.exits.length ? <div className="list-empty">{loading ? pack.reading : pack.emptyList}</div> : null}
+      {!visible.length && !motion.exits.length ? <div className="list-empty">{loading ? pack.reading : tracks.length ? pack.brokenHidden : pack.emptyList}</div> : null}
       <ContextMenu
         onOpenChange={(open) => {
           const path = menuPathRef.current

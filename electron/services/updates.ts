@@ -1,5 +1,5 @@
 import { net } from 'electron'
-import { RELEASES_API, TAGS_API, isReleaseApiUrl, parseReleaseList, releaseResponse, type ReleaseInfo } from '@shared/update'
+import { RELEASES_API, RELEASES_ATOM, TAGS_API, TAGS_ATOM, feedResponse, isReleaseApiUrl, isReleaseFeedUrl, parseAtomFeed, parseReleaseList, releaseResponse, type ReleaseInfo } from '@shared/update'
 
 const HEADERS = {
   Accept: 'application/vnd.github+json',
@@ -7,6 +7,10 @@ const HEADERS = {
 }
 
 const FAIL = 'Не удалось проверить обновления'
+const CACHE_MS = 5 * 60 * 1000
+
+let cached: { at: number; versions: ReleaseInfo[] } | null = null
+let pending: Promise<ReleaseInfo[]> | null = null
 
 async function readJson(url: string): Promise<unknown> {
   if (!isReleaseApiUrl(url)) throw new Error(FAIL)
@@ -17,8 +21,50 @@ async function readJson(url: string): Promise<unknown> {
   return response.json() as Promise<unknown>
 }
 
-export async function fetchVersions(): Promise<ReleaseInfo[]> {
-  const releases = parseReleaseList(await readJson(RELEASES_API))
-  if (releases.length) return releases
-  return parseReleaseList(await readJson(TAGS_API))
+async function readApi(url: string): Promise<ReleaseInfo[] | null> {
+  try {
+    return parseReleaseList(await readJson(url))
+  } catch {
+    return null
+  }
+}
+
+async function readFeed(url: string): Promise<ReleaseInfo[] | null> {
+  if (!isReleaseFeedUrl(url)) return null
+  try {
+    const response = await net.fetch(url, { headers: { 'User-Agent': 'MusicTagEditor' }, redirect: 'error', signal: AbortSignal.timeout(12000) })
+    const gate = feedResponse(response.status, response.url)
+    if (gate === 'empty') return []
+    if (gate === 'reject') return null
+    return parseAtomFeed(await response.text())
+  } catch {
+    return null
+  }
+}
+
+async function loadVersions(): Promise<ReleaseInfo[]> {
+  const releases = await readApi(RELEASES_API)
+  if (releases?.length) return releases
+  if (releases) {
+    const tags = await readApi(TAGS_API)
+    if (tags) return tags
+  }
+  const feed = (await readFeed(RELEASES_ATOM)) ?? (await readFeed(TAGS_ATOM))
+  if (feed) return feed
+  throw new Error(FAIL)
+}
+
+export function fetchVersions(): Promise<ReleaseInfo[]> {
+  if (cached && Date.now() - cached.at < CACHE_MS) return Promise.resolve(cached.versions)
+  if (!pending) {
+    pending = loadVersions()
+      .then((versions) => {
+        cached = { at: Date.now(), versions }
+        return versions
+      })
+      .finally(() => {
+        pending = null
+      })
+  }
+  return pending
 }

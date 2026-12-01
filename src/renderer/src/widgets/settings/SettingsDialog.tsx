@@ -5,7 +5,7 @@ import type { Pack } from '@shared/i18n'
 import { languagePackTemplate } from '@shared/language-pack'
 import { ZOOM_STEPS, type ZoomStep } from '@shared/types'
 import { compareVersions, hasNewer, type ReleaseInfo } from '@shared/update'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Hint } from '@/components/ui/tooltip'
@@ -32,6 +32,7 @@ import {
   chordFromEvent,
   formatChord,
   setShortcut,
+  shortcutConflicts,
   shortcutOf,
   tokenNameError,
   updateToken,
@@ -42,7 +43,8 @@ import {
 import { auditLanguagePacks, languagePacks, menuLocaleOf, removeLanguagePack, saveLanguagePack, useI18n, type ActiveLocale } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Collapse as SharedCollapse } from '@/shared/ui/collapse'
-import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, ExpandIcon, HelpIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
+import { HelpTip } from '@/shared/ui/help-tip'
+import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 
 const SIDE_MIN = 148
 const SIDE_MAX = 260
@@ -73,6 +75,9 @@ const LABEL: Record<ShortcutId, keyof Pack> = {
   selectAll: 'selectAll',
   copyFiles: 'copyFile',
   copyPath: 'copyPath',
+  copyList: 'copyFilePaths',
+  openSource: 'folderInExplorer',
+  copySource: 'copyFolderPath',
   remove: 'removeMany',
   sidebar: 'shortcutList',
   player: 'player',
@@ -156,18 +161,6 @@ function Hl({ text }: { text: string }) {
   return <>{parts}</>
 }
 
-/** Подсказка спрятана за (?): текст виден только при наведении. */
-function HelpTip({ hint }: { hint?: string }) {
-  if (!hint) return null
-  return (
-    <Hint label={hint} side="top">
-      <button type="button" className="icon-btn settings-help" aria-label={hint}>
-        <HelpIcon />
-      </button>
-    </Hint>
-  )
-}
-
 function RowTitle({ title, hint, htmlFor }: { title: string; hint?: string; htmlFor?: string }) {
   const text = <b><Hl text={title} /></b>
   return (
@@ -186,6 +179,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   const [query, setQuery] = useState('')
   const [section, setSection] = useState<SectionId>(requested)
   const [capture, setCapture] = useState<ShortcutId | null>(null)
+  const [conflict, setConflict] = useState<{ id: ShortcutId; chord: string; others: ShortcutId[] } | null>(null)
   const [name, setName] = useState('')
   const [value, setValue] = useState('')
   const [settle, setSettle] = useState(0)
@@ -236,7 +230,11 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   }, [needle, pack, packs, shortcutWords, tokenWords])
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setCapture(null)
+      setConflict(null)
+      return
+    }
     setQuery('')
     setSection(requested)
   }, [open, requested])
@@ -256,8 +254,15 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
         return
       }
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) return
-      setShortcut(capture, chordFromEvent(event))
+      const chord = chordFromEvent(event)
+      if (!chord) return
+      const others = shortcutConflicts(capture, chord)
       setCapture(null)
+      if (others.length) {
+        setConflict({ id: capture, chord, others })
+        return
+      }
+      setShortcut(capture, chord)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -377,7 +382,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   return (
     <FindContext.Provider value={needle}>
     <SettleContext.Provider value={bumpSettle}>
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next && !conflict) onClose() }}>
       <DialogContent
         className={maximized ? 'settings-window is-max' : 'settings-window'}
         data-no-track-nav=""
@@ -729,6 +734,37 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
             ) : null}
           </div>
         </div>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={conflict !== null} onOpenChange={(next) => { if (!next) setConflict(null) }}>
+      <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+        <DialogHeader>
+          <DialogTitle>{pack.settingsShortcutConflict}</DialogTitle>
+          <DialogDescription>
+            {conflict
+              ? pack.settingsShortcutConflictBody(
+                  formatChord(conflict.chord),
+                  conflict.others.map((id) => String(pack[LABEL[id]])).join(', ')
+                )
+              : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <button type="button" className="btn" autoFocus onClick={() => setConflict(null)}>
+            <span>{pack.cancel}</span>
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              if (!conflict) return
+              setShortcut(conflict.id, conflict.chord)
+              setConflict(null)
+            }}
+          >
+            <span>{pack.settingsShortcutReplace}</span>
+          </button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
     </SettleContext.Provider>
@@ -1231,4 +1267,3 @@ function ShortcutRow({ id, label, capture, onCapture }: { id: ShortcutId; label:
     </li>
   )
 }
-

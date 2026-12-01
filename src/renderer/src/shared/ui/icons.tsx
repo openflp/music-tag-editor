@@ -22,16 +22,19 @@ import {
   IconClock,
   IconCopy,
   IconCut,
+  IconDisc,
   IconDots,
   IconDownload,
   IconExternalLink,
   IconEye,
+  IconEyeOff,
   IconFile,
   IconFilePlus,
   IconFilter,
   IconBrandGithub,
   IconBug,
   IconFolder,
+  IconFolderOpen,
   IconFolderShare,
   IconHash,
   IconHelp,
@@ -50,6 +53,7 @@ import {
   IconNotes,
   IconPhoto,
   IconPin,
+  IconPinnedOff,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconPlayerStopFilled,
@@ -108,6 +112,7 @@ function icon(Glyph: Glyph, size = 16, stroke?: number): AppIcon {
 }
 
 export const NoteIcon = icon(IconMusic)
+export const DiscIcon = icon(IconDisc)
 export const SettingsIcon = icon(IconSettings)
 export const SearchIcon = icon(IconSearch)
 export const GithubIcon = icon(IconBrandGithub, 14)
@@ -118,6 +123,7 @@ export const FileIcon = icon(IconFile)
 export const PlusIcon = icon(IconPlus)
 export const FolderOutIcon = icon(IconFolderShare)
 export const FolderIcon = icon(IconFolder)
+export const FolderOpenIcon = icon(IconFolderOpen)
 export const NumberIcon = icon(IconHash)
 export const FilePlusIcon = icon(IconFilePlus)
 export const FilterIcon = icon(IconFilter)
@@ -139,6 +145,7 @@ export const XIcon = CloseIcon
 export const HelpIcon = icon(IconHelp, 14)
 export const DownloadIcon = icon(IconDownload)
 export const EyeIcon = icon(IconEye)
+export const EyeOffIcon = icon(IconEyeOff)
 export const ImageIcon = icon(IconPhoto)
 export const TrashIcon = icon(IconTrash)
 export const CopyIcon = icon(IconCopy)
@@ -198,6 +205,7 @@ export const MenuIcon = forwardRef<SVGSVGElement, Omit<AppIconProps, 'size' | 's
 export const ClearListIcon = icon(IconPlaylistX)
 export const QuitIcon = icon(IconLogout)
 export const PinIcon = icon(IconPin)
+export const UnpinIcon = icon(IconPinnedOff)
 export const ZoomInIcon = icon(IconZoomIn)
 export const ZoomOutIcon = icon(IconZoomOut)
 export const ZoomResetIcon = icon(IconZoomReset)

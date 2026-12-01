@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
-import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { FadeText } from '@/shared/ui/fade-text'
-import { CheckIcon, ChevronDownIcon, HelpIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
+import { HelpTip } from '@/shared/ui/help-tip'
+import { CheckIcon, ChevronDownIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 import { historyChoices } from '@shared/history'
 import { useI18n } from '@/shared/i18n'
 
@@ -300,7 +300,6 @@ export function IndexRow({
 }
 
 export function FieldGroup({ title, aside, asideTitle, asideHint, children }: { title: string; aside?: ReactNode; asideTitle?: string; asideHint?: string; children: ReactNode }) {
-  const { pack } = useI18n()
   const head = (
     <div className="group-head">
       <span>{title}</span>
@@ -320,13 +319,7 @@ export function FieldGroup({ title, aside, asideTitle, asideHint, children }: { 
         <div className="group-head">
           <span className="group-title">
             <span>{asideTitle}</span>
-            {asideHint ? (
-              <Hint label={asideHint} side="top" align="start">
-                <button type="button" className="help" aria-label={pack.hintCover}>
-                  <HelpIcon />
-                </button>
-              </Hint>
-            ) : null}
+            <HelpTip hint={asideHint} align="start" />
           </span>
         </div>
         {head}

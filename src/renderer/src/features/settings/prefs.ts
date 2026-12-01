@@ -28,6 +28,9 @@ export const SHORTCUTS = [
   { id: 'selectAll', def: 'Ctrl+A' },
   { id: 'copyFiles', def: 'Ctrl+C' },
   { id: 'copyPath', def: 'Ctrl+Shift+C' },
+  { id: 'copyList', def: 'Ctrl+Alt+Shift+C' },
+  { id: 'openSource', def: 'Ctrl+Shift+L' },
+  { id: 'copySource', def: 'Ctrl+Alt+C' },
   { id: 'remove', def: isMac ? 'Ctrl+Backspace' : 'Delete' },
   { id: 'sidebar', def: 'Ctrl+B' },
   { id: 'player', def: 'Ctrl+Shift+B' },
@@ -275,10 +278,27 @@ export function ariaChord(chord: string): string {
     .join('+')
 }
 
+function sameChord(left: string, right: string): boolean {
+  if (left === right) return true
+  const pair = (chord: string) => {
+    if (chord === 'Ctrl++' || chord === 'Ctrl+=') return 'plus'
+    if (chord === 'Ctrl+Shift++' || chord === 'Ctrl+Shift+=') return 'plus-shift'
+    return ''
+  }
+  const kind = pair(left)
+  return kind !== '' && kind === pair(right)
+}
+
+/** Другие команды, у которых уже стоит это сочетание (включая «+» и «=»). */
+export function shortcutConflicts(id: ShortcutId, chord: string): ShortcutId[] {
+  if (!chord) return []
+  return SHORTCUTS.filter((item) => item.id !== id && sameChord(shortcutOf(item.id), chord)).map((item) => item.id)
+}
+
 export function setShortcut(id: ShortcutId, chord: string): void {
   const shortcuts = { ...current.shortcuts }
   for (const item of SHORTCUTS) {
-    if (item.id !== id && shortcutOf(item.id) === chord) shortcuts[item.id] = ''
+    if (item.id !== id && sameChord(shortcutOf(item.id), chord)) shortcuts[item.id] = ''
   }
   const def = SHORTCUTS.find((item) => item.id === id)?.def ?? ''
   if (chord === def) delete shortcuts[id]

@@ -36,4 +36,10 @@ function ContextMenuSeparator({
   return <ContextMenuPrimitive.Separator data-slot="context-menu-separator" {...props} />
 }
 
-export { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger }
+function ContextMenuShortcut({
+  ...props
+}: React.ComponentProps<"span">) {
+  return <span data-slot="context-menu-shortcut" {...props} />
+}
+
+export { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger }

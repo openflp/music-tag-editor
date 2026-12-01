@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { useEditor } from '@/features/editor/model/store'
 import { runMenuCommand } from '@/features/editor/lib/use-bindings'
-import { copyTracks } from '@/features/editor/lib/copy'
+import { copyAllPaths, copySourceDir, copyTracks } from '@/features/editor/lib/copy'
 import { formatChord, shortcutOf, usePrefs, type ShortcutId } from '@/features/settings/prefs'
 import { useI18n } from '@/shared/i18n'
 import {
@@ -122,6 +122,9 @@ export function usePaletteCommands(active: boolean, sidebarOpen: boolean, player
         icon: <CopyIcon />,
         run: () => runMenuCommand('copyPath')
       },
+      { id: 'copyList', label: pack.copyFilePaths, shortcut: key('copyList'), icon: <FileIcon />, run: () => void copyAllPaths() },
+      { id: 'openSource', label: pack.folderInExplorer, shortcut: key('openSource'), icon: <FolderIcon />, run: () => void useEditor.getState().openSource() },
+      { id: 'copySource', label: pack.copyFolderPath, shortcut: key('copySource'), icon: <CopyIcon />, run: () => void copySourceDir() },
       { id: 'palette', label: pack.searchCommands, shortcut: key('palette'), icon: <SearchIcon />, run: () => runMenuCommand('palette') },
       { id: 'settings', label: pack.settings, shortcut: key('settings'), icon: <SettingsIcon />, run: () => runMenuCommand('settings') },
       {
