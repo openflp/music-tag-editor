@@ -563,14 +563,18 @@ export function DragOverlay({ mode, count }: { mode: DropMode | null; count: num
     shown.mode === 'cover' || shown.mode === 'comment' ? '' : shown.count > 0 ? `${shown.count} ${fileWord(shown.count, pack)}` : pack.filesOrFolder
   // В body, а не внутри .shell: у .shell стоит container-type: size, и position: fixed внутри него
   // считается от самой оболочки. Из body оверлей накрывает всё окно, включая titlebar.
+  const shownClass = mode ? 'on' : undefined
   return createPortal(
-    <div className={mode ? 'drag-overlay on' : 'drag-overlay'} aria-hidden="true">
-      <div className="drag-card">
-        <UploadIcon />
-        <strong>{title}</strong>
-        {detail ? <span>{detail}</span> : null}
+    <>
+      <div className={shownClass ? 'drag-overlay on' : 'drag-overlay'} aria-hidden="true">
+        <div className="drag-card">
+          <UploadIcon />
+          <strong>{title}</strong>
+          {detail ? <span>{detail}</span> : null}
+        </div>
       </div>
-    </div>,
+      <div className={shownClass ? 'drag-catch on' : 'drag-catch'} />
+    </>,
     document.body
   )
 }

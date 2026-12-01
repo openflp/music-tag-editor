@@ -861,7 +861,6 @@ textarea {
 
 :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"]:is(:focus, [data-highlighted]) {
   background: var(--danger-bg-strong);
-  box-shadow: inset 0 0 0 1px var(--danger-line);
 }
 
 /* ── Сочетания клавиш ── */
@@ -1882,82 +1881,72 @@ label.menu-item { cursor: pointer; }
   margin-top: 8px;
 }
 
-.empty-recent {
-  width: min(440px, 100%);
-  max-width: 100%;
-  min-width: 0;
-  /* Блок сжимается вместе с окном: по высоте ужимается список (прокрутка с тенью), по ширине — содержимое строк. */
-  min-height: 0;
-  flex: 0 1 auto;
+/* ════════════════════════════════════════════════════════════════
+   НЕДАВНИЕ ПАПКИ (пустое состояние)
+   Структура:
+     .recent > .recent-body > .recent-title + .recent-list > .recent-item > .recent-clip > .recent-row + .recent-action
+   Состояния задаются data-атрибутами: .recent[data-leaving], .recent-item[data-phase="in|idle|out"][data-moved],
+   .recent-action[data-pinned]. Размеры — локальные переменные .recent.
+   Блок — контейнер (@container recent): раскладка строк зависит от его ширины, а ширина зависит от окна и от sidebar.
+   Во время перетаскивания sidebar (.workspace.sb-drag) переходы отключены: размер меняется каждый кадр.
+   ════════════════════════════════════════════════════════════════ */
+
+.recent {
+  --recent-gutter: var(--sp-4);       /* поля от краёв области, когда окно уже 440px */
+  --recent-row-h: 40px;
+  --recent-pad: var(--sp-2);
+  --recent-gap: var(--sp-3);
+  --recent-icon: 16px;
+  --recent-action: 22px;
+  --recent-action-inset: var(--sp-1);
+  --recent-fade: 20px;                /* тень у края прокручиваемого списка */
+  --recent-dur: var(--dur-2);
+  --recent-ease: var(--ease-panel);
+
   container: recent / inline-size;
-  margin-top: 18px;
+  flex: 0 1 auto;                     /* по высоте блок сжимается первым, список внутри прокручивается */
   display: grid;
   grid-template-rows: 1fr;
+  width: min(440px, calc(100% - 2 * var(--recent-gutter)));
+  min-width: 0;
+  min-height: 0;
+  margin-top: var(--sp-4);
   text-align: left;
-  animation: recent-section-in var(--dur-3) var(--ease-panel) both;
+  /* backwards, не both: конечный filter из кадров не должен оставаться.
+     В Chromium сброс файлов не приходит на элемент, у которого (или у предка) есть filter, даже blur(0). */
+  animation: recent-section-in var(--dur-3) var(--recent-ease) backwards;
 }
 
-/* Блок схлопывается тем же движением и за то же время, что и последняя строка (recent-out),
-   поэтому заголовок «Недавние папки» исчезает ровно вместе с ней. */
-.empty-recent.is-leaving {
+/* Блок схлопывается тем же движением и за то же время, что и последняя строка (recent-out):
+   заголовок исчезает ровно вместе с ней. */
+.recent[data-leaving] {
   pointer-events: none;
-  animation: recent-section-out var(--dur-2) var(--ease-panel) forwards;
+  animation: recent-section-out var(--recent-dur) var(--recent-ease) forwards;
 }
 
-.empty-recent-body {
+.recent-body {
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
   overflow: hidden;
 }
 
-@keyframes recent-section-in {
-  from {
-    grid-template-rows: 0fr;
-    margin-top: 0;
-    opacity: 0;
-    filter: blur(5px);
-  }
-
-  to {
-    grid-template-rows: 1fr;
-    margin-top: 18px;
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-
-@keyframes recent-section-out {
-  from {
-    grid-template-rows: 1fr;
-    margin-top: 18px;
-    opacity: 1;
-    filter: blur(0);
-  }
-
-  to {
-    grid-template-rows: 0fr;
-    margin-top: 0;
-    opacity: 0;
-    filter: blur(5px);
-  }
-}
-
-.empty-recent-title {
+.recent-title {
   flex: none;
+  margin: 0 var(--sp-2) var(--sp-1);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin: 0 8px 4px;
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Список прокручивается, когда не помещается по высоте. Тень сверху и снизу показывает, что за краем есть ещё строки:
-   краевые градиенты маски анимируются через зарегистрированные свойства. */
+/* ── Список ──
+   Прокручивается, когда не помещается по высоте. Тень сверху и снизу (маска) показывает, что за краем есть ещё строки;
+   её размер анимируется через зарегистрированные свойства. data-top / data-bottom выставляет компонент. */
+
 @property --recent-fade-top {
   syntax: '<length>';
   inherits: false;
@@ -1976,21 +1965,23 @@ label.menu-item { cursor: pointer; }
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--recent-fade-top), black calc(100% - var(--recent-fade-bottom)), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, black var(--recent-fade-top), black calc(100% - var(--recent-fade-bottom)), transparent 100%);
-  transition: --recent-fade-top var(--dur-2) var(--ease-std), --recent-fade-bottom var(--dur-2) var(--ease-std);
+  transition: --recent-fade-top var(--recent-dur) var(--ease-std), --recent-fade-bottom var(--recent-dur) var(--ease-std);
 }
 
 .recent-list::-webkit-scrollbar { display: none; }
 
-.recent-list[data-top='true'] { --recent-fade-top: 20px; }
+.recent-list[data-top='true'] { --recent-fade-top: var(--recent-fade); }
 
-.recent-list[data-bottom='true'] { --recent-fade-bottom: 20px; }
+.recent-list[data-bottom='true'] { --recent-fade-bottom: var(--recent-fade); }
 
-/* Строка сворачивается анимацией grid-template-rows: 1fr → 0fr. */
+/* ── Элемент списка: появление, уход, перемещение ──
+   Строка сворачивается анимацией grid-template-rows: 1fr ↔ 0fr. Обрезка нужна только на время анимации:
+   в покое она съела бы кольцо фокуса. */
+
 .recent-item {
   display: grid;
   grid-template-rows: 1fr;
@@ -2002,18 +1993,220 @@ label.menu-item { cursor: pointer; }
   min-height: 0;
 }
 
-/* Обрезка нужна только на время появления и ухода: в покое она съела бы кольцо фокуса. */
-.recent-item.recent-in .recent-clip,
-.recent-item.recent-out .recent-clip { overflow: hidden; }
+.recent-item:is([data-phase='in'], [data-phase='out']) .recent-clip { overflow: hidden; }
 
-.recent-item.recent-in { animation: recent-in var(--dur-3) var(--ease-panel) both; }
+.recent-item[data-phase='in'] { animation: recent-in var(--dur-3) var(--recent-ease) backwards; }
 
-.recent-item.recent-out {
+.recent-item[data-phase='out'] {
   pointer-events: none;
-  animation: recent-out var(--dur-2) var(--ease-panel) forwards;
+  animation: recent-out var(--recent-dur) var(--recent-ease) forwards;
 }
 
-.recent-item.recent-move .recent-row { animation: recent-flash 420ms ease; }
+.recent-item[data-moved='true'] .recent-row { animation: recent-flash 420ms ease; }
+
+/* ── Строка ── */
+
+.recent-row {
+  display: flex;
+  align-items: center;
+  gap: var(--recent-gap);
+  width: 100%;
+  min-height: var(--recent-row-h);
+  margin: 0;
+  padding: var(--sp-1) calc(var(--recent-action) + var(--recent-action-inset) + var(--sp-2)) var(--sp-1) var(--recent-pad);
+  border: 0;
+  border-radius: var(--r-item);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: min-height var(--recent-dur) var(--recent-ease), padding var(--recent-dur) var(--recent-ease), gap var(--recent-dur) var(--recent-ease);
+}
+
+/* Кнопка справа лежит поверх строки и не является её потомком: подсветка держится на контейнере,
+   иначе при наведении на кнопку строка «гасла». */
+.recent-clip:hover .recent-row:not(:disabled) { background: var(--fill-1); }
+
+.recent-row:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+}
+
+.recent-icon {
+  flex: none;
+  width: var(--recent-icon);
+  height: var(--recent-icon);
+  color: var(--muted);
+  transition: width var(--recent-dur) var(--recent-ease), margin var(--recent-dur) var(--recent-ease), opacity var(--recent-dur) var(--recent-ease);
+}
+
+.recent-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.recent-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Путь после появления подчиняется обычным стилям (fill-mode backwards), поэтому его можно растворить при сжатии. */
+.recent-path {
+  max-height: 1.4em;
+  font-size: var(--fs-2xs);
+  line-height: 1.3;
+  color: var(--muted);
+  animation: recent-text var(--dur-3) var(--recent-ease) backwards;
+  transition: max-height var(--recent-dur) var(--recent-ease), opacity var(--recent-dur) var(--recent-ease), filter var(--recent-dur) var(--recent-ease);
+}
+
+/* ── Кнопка справа ──
+   Обычная папка: при наведении или фокусе с клавиатуры появляется «×» (убрать).
+   Закреплённая: всегда видна булавка, при наведении она плавно меняется на «открепить».
+   Убрать закреплённую можно только после открепления. */
+
+.recent-action {
+  position: absolute;
+  top: 50%;
+  right: var(--recent-action-inset);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--recent-action);
+  height: var(--recent-action);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--dur-1) var(--ease-std), background var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
+}
+
+.recent-action[data-pinned='true'] { opacity: 1; }
+
+/* :focus-visible, а не :focus-within: после клика мышью фокус остаётся на кнопке, и «×» не исчезал бы. */
+.recent-item:hover .recent-action,
+.recent-item:has(:focus-visible) .recent-action { opacity: 1; }
+
+.recent-action:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+
+.recent-action:focus-visible {
+  opacity: 1;
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+}
+
+.recent-glyph {
+  display: grid;
+  place-items: center;
+  animation: recent-glyph var(--recent-dur) var(--recent-ease) backwards;
+}
+
+.recent-glyph > svg {
+  grid-area: 1 / 1;
+  display: block;
+  transition: opacity var(--recent-dur) var(--ease), transform var(--recent-dur) var(--ease), filter var(--recent-dur) var(--ease);
+}
+
+/* Булавка и «открепить» лежат друг на друге и перетекают при наведении или фокусе. */
+.recent-glyph-unpin,
+.recent-action[data-pinned='true']:is(:hover, :focus-visible) .recent-glyph-pin {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+  pointer-events: none;
+}
+
+.recent-action[data-pinned='true']:is(:hover, :focus-visible) .recent-glyph-unpin {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+/* ── Подсказка с полным путём: только у строк, где что-то обрезано или скрыто ── */
+
+.tip-bubble.recent-tip-off { display: none; }
+
+.tip-bubble.recent-tip .tip-label { overflow-wrap: anywhere; }
+
+/* ── Сжатие по ширине блока (контейнер recent) ──
+   Ширина блока зависит от окна и от sidebar (в том числе при его перетаскивании).
+   1) ≤ 300px: плотнее отступы.
+   2) ≤ 240px: путь растворяется, строка ниже; полный путь — в подсказке. Порог дублируется в COMPACT_PX компонента.
+   3) ≤ 170px: исчезает иконка папки, остаётся название с затуханием по краю (FadeText). */
+
+@container recent (max-width: 300px) {
+  .recent-row {
+    --recent-gap: var(--sp-2);
+    --recent-pad: var(--sp-1);
+  }
+}
+
+@container recent (max-width: 240px) {
+  .recent-row { --recent-row-h: var(--h-item); }
+
+  .recent-path {
+    max-height: 0;
+    opacity: 0;
+    filter: blur(5px);
+    pointer-events: none;
+  }
+}
+
+@container recent (max-width: 170px) {
+  .recent-icon {
+    width: 0;
+    margin-right: calc(var(--recent-gap) * -1);
+    opacity: 0;
+  }
+}
+
+/* Перетаскивание sidebar меняет ширину каждый кадр: переходы внутри блока не нужны. */
+.workspace.sb-drag .recent :is(.recent-list, .recent-row, .recent-icon, .recent-path) { transition: none; }
+
+/* ── Ключевые кадры ── */
+
+@keyframes recent-section-in {
+  from {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+    filter: blur(5px);
+  }
+
+  to {
+    grid-template-rows: 1fr;
+    margin-top: var(--sp-4);
+    opacity: 1;
+  }
+}
+
+@keyframes recent-section-out {
+  from {
+    grid-template-rows: 1fr;
+    margin-top: var(--sp-4);
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  to {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
 
 @keyframes recent-in {
   from {
@@ -2025,7 +2218,6 @@ label.menu-item { cursor: pointer; }
   to {
     grid-template-rows: 1fr;
     opacity: 1;
-    filter: blur(0);
   }
 }
 
@@ -2060,171 +2252,6 @@ label.menu-item { cursor: pointer; }
     filter: none;
     transform: none;
   }
-}
-
-.recent-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 40px;
-  margin: 0;
-  padding: 6px 32px 6px 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-  transition: min-height var(--dur-2) var(--ease-panel), padding var(--dur-2) var(--ease-panel), gap var(--dur-2) var(--ease-panel);
-}
-
-/* Крестик лежит поверх строки и не является её потомком: подсветку держим на контейнере,
-   иначе при наведении на крестик строка «гасла». */
-.recent-clip:hover .recent-row:not(:disabled) { background: var(--fill-1); }
-
-.recent-row:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset-in);
-}
-
-.recent-row svg { flex: none; color: var(--muted); }
-
-.recent-row > svg:first-child {
-  width: 16px;
-  transition: width var(--dur-2) var(--ease-panel), margin var(--dur-2) var(--ease-panel), opacity var(--dur-2) var(--ease-panel);
-}
-
-.recent-copy {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.recent-name {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.recent-path {
-  font-size: var(--fs-2xs);
-  line-height: 1.3;
-  color: var(--muted);
-  max-height: 1.4em;
-  animation: recent-text var(--dur-3) var(--ease-panel) backwards;
-  transition: max-height var(--dur-2) var(--ease-panel), opacity var(--dur-2) var(--ease-panel), filter var(--dur-2) var(--ease-panel);
-}
-
-/* Сжатие по ширине блока (контейнер recent). Порог 240px дублируется в COMPACT_PX компонента.
-   1) уже 300px — плотнее отступы; 2) уже 240px — путь растворяется, строка становится ниже, полный путь в подсказке;
-   3) уже 170px — исчезает иконка папки, остаётся имя с затуханием по краю (FadeText). */
-@container recent (max-width: 300px) {
-  .recent-row {
-    gap: 8px;
-    padding-left: 6px;
-  }
-}
-
-@container recent (max-width: 240px) {
-  .recent-path {
-    max-height: 0;
-    opacity: 0;
-    filter: blur(5px);
-  }
-
-  .recent-row { min-height: var(--h-item); }
-}
-
-@container recent (max-width: 170px) {
-  .recent-row > svg:first-child {
-    width: 0;
-    margin-right: -8px;
-    opacity: 0;
-  }
-}
-
-/* Подсказка с полным путём: показывается только у строк, где что-то обрезано или скрыто. */
-.recent-tip.is-off { display: none; }
-
-.recent-tip .tip-label {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* Кнопка справа. Обычная папка: при наведении появляется «×» (убрать).
-   Закреплённая: всегда видна булавка, при наведении она меняется на «открепить».
-   Убрать закреплённую можно только после открепления. */
-.recent-action {
-  position: absolute;
-  top: 50%;
-  right: 5px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  opacity: 0;
-  transform: translateY(-50%);
-  transition: opacity var(--dur-1) var(--ease-std), background var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
-}
-
-.recent-action.is-unpin { opacity: 1; }
-
-/* :focus-visible, а не :focus-within: после клика мышью фокус остаётся на кнопке, и «×» не исчезал бы. */
-.recent-item:hover .recent-action,
-.recent-item:has(:focus-visible) .recent-action { opacity: 1; }
-
-.recent-action:hover { background: var(--fill-2); color: var(--text); }
-
-.recent-action:focus-visible {
-  opacity: 1;
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset-in);
-}
-
-.recent-glyph {
-  position: relative;
-  display: grid;
-  place-items: center;
-  animation: recent-glyph var(--dur-2) var(--ease-panel) both;
-}
-
-.recent-glyph svg { display: block; }
-
-/* Закреплённая: булавка и «открепить» лежат друг на друге и перетекают при наведении или фокусе. */
-.recent-glyph.is-stack svg {
-  grid-area: 1 / 1;
-  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
-}
-
-.recent-glyph.is-stack .glyph-unpin {
-  opacity: 0;
-  filter: blur(3px);
-  transform: scale(0.6);
-}
-
-.recent-action.is-unpin:hover .glyph-pin,
-.recent-action.is-unpin:focus-visible .glyph-pin {
-  opacity: 0;
-  filter: blur(3px);
-  transform: scale(0.6);
-}
-
-.recent-action.is-unpin:hover .glyph-unpin,
-.recent-action.is-unpin:focus-visible .glyph-unpin {
-  opacity: 1;
-  filter: none;
-  transform: none;
 }
 
 @keyframes recent-glyph {
@@ -2262,13 +2289,24 @@ label.menu-item { cursor: pointer; }
   text-align: center;
   border: 0;
   border-radius: 0;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.3);
-  backdrop-filter: blur(20px) saturate(1.3);
+  background: transparent;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 140ms ease, visibility 0s linear 140ms;
+}
+
+/* Стекло на псевдоэлементе: у самого оверлея нет filter и backdrop-filter.
+   Иначе Chromium не отдаёт FileList, если отпустить файлы над «Недавними папками» или над кнопкой. */
+.drag-overlay::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  backdrop-filter: blur(20px) saturate(1.3);
+  pointer-events: none;
 }
 
 .drag-overlay.on {
@@ -2277,13 +2315,31 @@ label.menu-item { cursor: pointer; }
   transition: opacity 180ms ease, visibility 0s;
 }
 
+/* Приёмник сброса: пустой слой без filter, кнопок и картинок.
+   Событие всплывает до document, а FileList не теряется на строках «Недавних папок». */
+.drag-catch {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay, 2147483000) + 1);
+  background: transparent;
+  pointer-events: none;
+}
+
+.drag-catch.on {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
 .drag-card {
+  position: relative;
+  z-index: 1;
   display: grid;
   justify-items: center;
   gap: 6px;
   max-width: 360px;
   padding: 16px;
   transform: scale(0.98);
+  pointer-events: none;
   transition: transform 220ms var(--ease);
 }
 
@@ -6737,7 +6793,8 @@ kbd {
 [data-slot="dialog-content"],
 .command-glass,
 .settings-window,
-.drag-overlay.on {
+.drag-overlay.on,
+.drag-catch.on {
   -webkit-app-region: no-drag;
 }
 
