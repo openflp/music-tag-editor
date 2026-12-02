@@ -38,9 +38,6 @@ export const SHORTCUTS = [
   { id: 'clear', def: 'Ctrl+Shift+W' },
   { id: 'quit', def: 'Ctrl+Q' },
   { id: 'onTop', def: 'Ctrl+Shift+T' },
-  { id: 'zoomIn', def: 'Ctrl++' },
-  { id: 'zoomOut', def: 'Ctrl+-' },
-  { id: 'zoomReset', def: 'Ctrl+0' },
   { id: 'reload', def: 'Ctrl+R' },
   { id: 'helpShortcuts', def: 'F1' },
   { id: 'github', def: 'Ctrl+Shift+G' },
@@ -232,15 +229,10 @@ export function chordFromEvent(event: KeyboardEvent): string {
   return parts.join('+')
 }
 
-const PLUS_CHORDS = new Set(['Ctrl+=', 'Ctrl++', 'Ctrl+Shift+=', 'Ctrl+Shift++'])
-
 export function shortcutMatches(id: ShortcutId, event: KeyboardEvent): boolean {
   const chord = shortcutOf(id)
   if (!chord) return false
-  const got = chordFromEvent(event)
-  if (got === chord) return true
-  // «+» на основной клавиатуре — это Shift+=, на цифровой — «+». Оба увеличивают масштаб.
-  return id === 'zoomIn' && PLUS_CHORDS.has(chord) && PLUS_CHORDS.has(got)
+  return chordFromEvent(event) === chord
 }
 
 const MAC_KEYS: Record<string, string> = {

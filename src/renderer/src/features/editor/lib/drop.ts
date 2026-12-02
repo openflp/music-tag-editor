@@ -1,11 +1,23 @@
-import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_COVER_BYTES, type CoverArt } from '@shared/types'
+import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_COVER_BYTES, MAX_LYRICS_CHARS, type CoverArt, type SheetTab } from '@shared/types'
 
 const AUDIO = new Set<string>(AUDIO_EXTENSIONS)
 const IMAGES = new Set<string>(IMAGE_EXTENSIONS)
 const COMMENT_LIMIT = 4000
 
 export type FileKind = 'audio' | 'folder' | 'image' | 'text' | 'other'
-export type DropMode = 'library' | 'cover' | 'comment'
+export type DropMode = 'library' | 'cover' | 'comment' | 'lyrics'
+export type TextDropField = 'comment' | 'lyrics'
+
+// Вкладка листа тегов: текстовый файл пишется в поле открытой вкладки.
+let sheetTab: SheetTab = 'main'
+
+export function setTextDropTab(tab: SheetTab): void {
+  sheetTab = tab
+}
+
+export function textDropField(): TextDropField {
+  return sheetTab === 'lyrics' ? 'lyrics' : 'comment'
+}
 
 export interface OsDrop {
   library: string[]
@@ -98,8 +110,12 @@ export async function coverFromFile(file: File): Promise<CoverArt> {
   return { mime, bytes: bytes.byteLength, dataBase64: encodeBase64(bytes), key: await coverKeyOf(bytes) }
 }
 
-export async function commentFromFile(file: File): Promise<string> {
+export async function plainTextFromFile(file: File, field: TextDropField): Promise<string> {
   const text = (await file.text()).replace(/^\uFEFF/, '')
+  if (field === 'lyrics') {
+    if (text.length > MAX_LYRICS_CHARS) throw new Error('Текст длиннее 8000 символов')
+    return text
+  }
   if (text.length > COMMENT_LIMIT) throw new Error('Комментарий длиннее 4000 символов')
   return text
 }

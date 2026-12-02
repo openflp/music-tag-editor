@@ -78,6 +78,7 @@
   --focus-outline: 2px solid var(--link);
   --focus-offset: 2px;
   --focus-offset-in: -2px;
+  --focus-offset-tight: 1px;
 
   /* ── Статусные цвета ── */
   --danger: #fb8181;

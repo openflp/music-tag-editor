@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { commentFromFile, coverFromFile, takeDrop, type DropMode } from '@/features/editor/lib/drop'
+import { coverFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode } from '@/features/editor/lib/drop'
 import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
 import { useEditorBindings } from '@/features/editor/lib/use-bindings'
 import { useEditor } from '@/features/editor/model/store'
@@ -35,7 +35,8 @@ const MSG = {
 
 /**
  * Определяет по данным перетаскивания, является ли оно файловым, а также режим сброса:
- * «library» (добавление в библиотеку), «cover» (обложка), «comment» (текст комментария).
+ * «library» (добавление в библиотеку), «cover» (обложка), «comment» или «lyrics»
+ * (текстовый файл в поле открытой вкладки).
  * Режим выбирается по MIME-типам всех перетаскиваемых файлов; count — число файлов.
  */
 function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; count: number } {
@@ -46,7 +47,7 @@ function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; 
   const mime = items.map((item) => item.type)
   let mode: DropMode = 'library'
   if (mime.length && mime.every((type) => type.startsWith('image/'))) mode = 'cover'
-  else if (mime.length && mime.every((type) => type === 'text/plain')) mode = 'comment'
+  else if (mime.length && mime.every((type) => type === 'text/plain')) mode = textDropField()
   return { files, mode, count: items.length }
 }
 
@@ -208,8 +209,9 @@ export function App() {
             }
           }
           if (text) {
+            const field = textDropField()
             try {
-              useEditor.getState().setField('comment', await commentFromFile(text))
+              useEditor.getState().setField(field, await plainTextFromFile(text, field))
             } catch (error: unknown) {
               notify(error instanceof Error ? error.message : MSG.badText)
             }

@@ -40,10 +40,7 @@ import {
   SettingsIcon,
   SidebarIcon,
   TrashIcon,
-  UndoIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
-  ZoomResetIcon
+  UndoIcon
 } from '@/shared/ui/icons'
 
 export type PaletteCommand = {
@@ -167,9 +164,6 @@ export function usePaletteCommands(active: boolean, sidebarOpen: boolean, player
         run: () => runMenuCommand('play')
       },
       { id: 'onTop', label: pack.settingsOnTop, shortcut: key('onTop'), icon: <PinIcon />, run: () => runMenuCommand('alwaysOnTop') },
-      { id: 'zoomOut', label: pack.nativeZoomOut, shortcut: key('zoomOut'), icon: <ZoomOutIcon />, run: () => runMenuCommand('zoomOut') },
-      { id: 'zoomIn', label: pack.nativeZoomIn, shortcut: key('zoomIn'), icon: <ZoomInIcon />, run: () => runMenuCommand('zoomIn') },
-      { id: 'zoomReset', label: pack.nativeZoom, shortcut: key('zoomReset'), icon: <ZoomResetIcon />, run: () => runMenuCommand('zoomReset') },
       { id: 'reload', label: pack.nativeReload, shortcut: key('reload'), icon: <ReloadIcon />, run: () => runMenuCommand('reload') },
       { id: 'helpShortcuts', label: pack.settingsShortcuts, shortcut: key('helpShortcuts'), icon: <KeyboardIcon />, run: () => runMenuCommand('helpShortcuts') },
       { id: 'github', label: pack.github, shortcut: key('github'), icon: <GithubIcon />, run: () => runMenuCommand('github') },

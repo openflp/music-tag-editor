@@ -20,8 +20,11 @@ import { ariaChord, formatChord, usePrefs, useShortcut, type ShortcutId } from '
 import { SidebarStatus } from '@/widgets/save-bar/SaveBar'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger
@@ -31,7 +34,6 @@ import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
 import {
   ArtistIcon,
-  CheckIcon,
   CopyIcon,
   CreatedIcon,
   DurationIcon,
@@ -857,36 +859,37 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
           </button>
         </Hint>
         <ToolMenu label={pack.sort} disabled={!tracks.length} align="start" pressed={sort !== 'open'} icon={<FilterIcon />}>
-          {sorts.map((item) => (
-            <DropdownMenuItem key={item.id} onSelect={() => setSort(item.id)}>
-              {item.icon}
-              {item.label}
-              <CheckIcon className={sort === item.id ? 'menu-check' : 'menu-check-off'} />
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SideSort)}>
+            {sorts.map((item) => (
+              <DropdownMenuRadioItem key={item.id} value={item.id}>
+                {item.icon}
+                {item.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </ToolMenu>
         <span className="toolbar-gap" />
         <ToolMenu label={pack.more} align="end" disabled={!sourceDir && !tracks.length} pressed={hideBroken} icon={<MoreIcon />}>
-          <DropdownMenuItem disabled={!hasBroken && !hideBroken} onSelect={() => setHideBroken(!hideBroken)}>
+          <DropdownMenuCheckboxItem
+            checked={hideBroken}
+            disabled={!hasBroken && !hideBroken}
+            onCheckedChange={(next) => setHideBroken(next)}
+          >
             <EyeOffIcon />
             {pack.hideBroken}
-            <CheckIcon className={hideBroken ? 'menu-check' : 'menu-check-off'} />
-          </DropdownMenuItem>
+          </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!sourceDir} onSelect={() => void openSource()}>
             <FolderIcon />
             {pack.folderInExplorer}
-            <MenuChord id="openSource" menu="drop" />
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!sourceDir} onSelect={() => void copySourceDir()}>
             <CopyIcon />
             {pack.copyFolderPath}
-            <MenuChord id="copySource" menu="drop" />
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!tracks.length} onSelect={() => void copyAllPaths()}>
             <FileIcon />
             {pack.copyFilePaths}
-            <MenuChord id="copyList" menu="drop" />
           </DropdownMenuItem>
         </ToolMenu>
       </div>

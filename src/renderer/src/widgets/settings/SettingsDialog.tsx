@@ -1,9 +1,9 @@
-import { isLinux, isMac } from '@/shared/lib/platform'
+import { isMac } from '@/shared/lib/platform'
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, type TransitionEvent as ReactTransitionEvent } from 'react'
 import { NAME_TOKENS } from '@shared/filename'
 import type { Pack } from '@shared/i18n'
 import { languagePackTemplate } from '@shared/language-pack'
-import { ZOOM_STEPS, type ZoomStep } from '@shared/types'
+import { MAX_FILES_CAP } from '@shared/types'
 import { compareVersions, hasNewer, type ReleaseInfo } from '@shared/update'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -85,9 +85,6 @@ const LABEL: Record<ShortcutId, keyof Pack> = {
   clear: 'clearList',
   quit: 'nativeQuit',
   onTop: 'settingsOnTop',
-  zoomIn: 'nativeZoomIn',
-  zoomOut: 'nativeZoomOut',
-  zoomReset: 'nativeZoom',
   reload: 'shortcutReload',
   helpShortcuts: 'settingsShortcuts',
   github: 'github',
@@ -130,11 +127,9 @@ function sectionItems(id: SectionId, pack: Pack, extra: string[]): string[] {
     ...(isMac ? [] : [`${pack.settingsMenu} ${pack.settingsMenuIcon} ${pack.settingsMenuBar}`]),
     pack.settingsFormatBadges,
     pack.settingsHardware,
-    pack.settingsSpellcheck,
-    ...(isLinux ? [] : [pack.settingsLogin]),
     pack.settingsOnTop,
     pack.settingsRestore,
-    pack.settingsZoom
+    pack.settingsMaxFiles
   ]
 }
 
@@ -185,7 +180,12 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   const [settle, setSettle] = useState(0)
   const bumpSettle = useCallback(() => setSettle((count) => count + 1), [])
   const [maximized, setMaximized] = useState(false)
-  const toggleMax = () => setMaximized((prev) => !prev)
+  // иконка «развернуть/вернуть» анимируется только после первого переключения, а не при открытии окна
+  const [toggled, setToggled] = useState(false)
+  const toggleMax = () => {
+    setToggled(true)
+    setMaximized((prev) => !prev)
+  }
   // высота панелей меняется вместе с анимацией окна: по её окончании пересчитываем прокрутку и тени
   const onWindowTransitionEnd = (event: ReactTransitionEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return
@@ -204,6 +204,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
   }
   const [loadingPack, setLoadingPack] = useState(false)
   const [packMarks, setPackMarks] = useState<Record<string, boolean> | null>(null)
+  const [packStamp, setPackStamp] = useState(0)
   const [packBroken, setPackBroken] = useState<string[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
   const widthRef = useRef(176)
@@ -357,6 +358,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
       if (!row.ok) broken.push(row.name)
     }
     setPackMarks(marks)
+    setPackStamp((stamp) => stamp + 1)
     setPackBroken(broken)
     if (result.failed && broken.length === 0) notify({ kind: 'err', text: pack.settingsPackBroken })
   }
@@ -409,6 +411,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
               className="icon-btn settings-max"
               aria-label={maximized ? pack.settingsMaximizeBack : pack.settingsMaximize}
               aria-pressed={maximized}
+              data-toggled={toggled || undefined}
               onClick={toggleMax}
             >
               {maximized ? <ShrinkIcon key="back" /> : <ExpandIcon key="max" />}
@@ -513,7 +516,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                     </>
                   }
                 >
-                  <LanguageTable locale={locale} marks={packMarks} onSelect={setLocale} />
+                  <LanguageTable locale={locale} marks={packMarks} stamp={packStamp} onSelect={setLocale} />
                 </ListCard>
                 {packBroken.length > 0 ? <p className="settings-hint" role="alert">{pack.settingsPackBroken}: {packBroken.join(', ')}</p> : null}
               </section>
@@ -529,7 +532,7 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
             ) : null}
             {section === 'operators' ? (
               <section className="settings-page settings-ops">
-                <SettingSwitch title={pack.settingsOperators} hint={pack.fileNameBody} tip on={operatorsOn} onChange={setAllOperators} />
+                <SettingSwitch title={pack.settingsOperators} hint={pack.fileNameBody} on={operatorsOn} onChange={setAllOperators} />
                 <Collapse open={operatorsOn} page>
                     <Accordion
                       title={pack.settingsCustom}
@@ -659,6 +662,15 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
             ) : null}
             {section === 'system' ? (
               <section className="settings-page">
+                <NumberStep
+                  label={pack.settingsMaxFiles}
+                  hint={pack.settingsMaxFilesHint}
+                  hintInline
+                  value={app.settings.maxFiles}
+                  min={1}
+                  max={MAX_FILES_CAP}
+                  onChange={(next) => setAppSetting('maxFiles', next)}
+                />
                 {isMac ? null : (
                 <div className="settings-row">
                   <span className="settings-row-copy">
@@ -689,20 +701,6 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                   onChange={(next) => setAppSetting('hardwareAcceleration', next)}
                 />
                 <SettingSwitch
-                  title={pack.settingsSpellcheck}
-                  hint={pack.settingsSpellcheckHint}
-                  on={app.settings.spellcheck}
-                  onChange={(next) => setAppSetting('spellcheck', next)}
-                />
-                {isLinux ? null : (
-                <SettingSwitch
-                  title={pack.settingsLogin}
-                  hint={pack.settingsLoginHint}
-                  on={app.settings.openAtLogin}
-                  onChange={(next) => setAppSetting('openAtLogin', next)}
-                />
-                )}
-                <SettingSwitch
                   title={pack.settingsOnTop}
                   hint={pack.settingsOnTopHint}
                   on={app.settings.alwaysOnTop}
@@ -714,17 +712,6 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                   on={app.settings.restoreBounds}
                   onChange={(next) => setAppSetting('restoreBounds', next)}
                 />
-                <div className="settings-row">
-                  <span className="settings-row-copy">
-                    <RowTitle title={pack.settingsZoom} />
-                  </span>
-                  <SettingSelect
-                    label={pack.settingsZoom}
-                    value={String(app.settings.zoom)}
-                    options={ZOOM_STEPS.map((step) => ({ value: String(step), label: String(Math.round(step * 100)) }))}
-                    onChange={(step) => setAppSetting('zoom', Number(step) as ZoomStep)}
-                  />
-                </div>
               </section>
             ) : null}
             {section === 'updates' ? <UpdatePage /> : null}
@@ -788,13 +775,15 @@ function SettingSelect<T extends string>({ label, value, options, onChange }: { 
   )
 }
 
-function NumberStep({ label, hint, value, min, max, onChange }: { label: string; hint?: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+function NumberStep({ label, hint, hintInline = false, value, min, max, onChange }: { label: string; hint?: string; hintInline?: boolean; value: number; min: number; max: number; onChange: (value: number) => void }) {
   const { pack } = useI18n()
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
   const valueRef = useRef(value)
   valueRef.current = value
   const timer = useRef<number | null>(null)
+  const digits = String(max).length
+  const draftOk = new RegExp(`^\\d{0,${digits}}$`)
   const limit = (raw: number) => Math.max(min, Math.min(max, raw))
   const clamp = (raw: string) => limit(Number(raw))
   const apply = (next: number) => {
@@ -836,7 +825,8 @@ function NumberStep({ label, hint, value, min, max, onChange }: { label: string;
   return (
     <div className="settings-row">
       <span className="settings-row-copy">
-        <RowTitle title={label} hint={hint} htmlFor={id} />
+        <RowTitle title={label} hint={hintInline ? undefined : hint} htmlFor={id} />
+        {hintInline && hint ? <span><Hl text={hint} /></span> : null}
       </span>
       <div className="settings-step">
         <button
@@ -859,7 +849,7 @@ function NumberStep({ label, hint, value, min, max, onChange }: { label: string;
           autoComplete="off"
           value={draft ?? String(value)}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => { if (/^\d{0,4}$/.test(event.target.value)) setDraft(event.target.value) }}
+          onChange={(event) => { if (draftOk.test(event.target.value)) setDraft(event.target.value) }}
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit()
@@ -947,21 +937,23 @@ function RowMenu({ label, children, onCloseAutoFocus }: { label: string; childre
   )
 }
 
-/** Ручка-подсказка: за строку можно тянуть в любом месте (две колонки точек). */
+/** Ручка-подсказка: за строку можно тянуть в любом месте (две колонки точек).
+ *  Сетка 16×16, центры и радиус целые: края точек попадают на границы пикселей,
+ *  поэтому при смене слоя после анимации открытия окна иконка не пересчитывается и не «ёжится». */
 function GripIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      {[7, 12, 17].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" shapeRendering="geometricPrecision">
+      {[5, 8, 11].flatMap((y) => [6, 9].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" />))}
     </svg>
   )
 }
 
-function SettingSwitch({ title, hint, tip = false, on, onChange }: { title: string; hint: string; tip?: boolean; on: boolean; onChange: (next: boolean) => void }) {
+function SettingSwitch({ title, hint, on, onChange }: { title: string; hint: string; on: boolean; onChange: (next: boolean) => void }) {
   return (
     <div className="settings-row">
       <span className="settings-row-copy">
-        <RowTitle title={title} hint={tip ? hint : undefined} />
-        {tip ? null : <span>{hint}</span>}
+        <RowTitle title={title} />
+        <span><Hl text={hint} /></span>
       </span>
       <button type="button" role="switch" aria-checked={on} aria-label={title} className={on ? 'settings-switch on' : 'settings-switch'} onClick={() => onChange(!on)}>
         <span />
@@ -973,7 +965,7 @@ function SettingSwitch({ title, hint, tip = false, on, onChange }: { title: stri
 type LangDrag = { id: string; from: number; to: number; dy: number; h: number; settling: boolean }
 
 /** Язык приложения — строка на первом месте: перетащили пакет наверх, он и выбран. Тянуть можно за любое свободное место строки. */
-function LanguageTable({ locale, marks, onSelect }: { locale: ActiveLocale; marks: Record<string, boolean> | null; onSelect: (next: ActiveLocale) => void }) {
+function LanguageTable({ locale, marks, stamp, onSelect }: { locale: ActiveLocale; marks: Record<string, boolean> | null; stamp: number; onSelect: (next: ActiveLocale) => void }) {
   const { pack } = useI18n()
   const prefs = usePrefs()
   const dropped = useRef('')
@@ -1102,8 +1094,8 @@ function LanguageTable({ locale, marks, onSelect }: { locale: ActiveLocale; mark
             <span className="lang-text">
               <span className="lang-title">
                 <span className="lang-name"><Hl text={row.name} /></span>
-                {marks && marks[row.id] === true ? <span className="settings-tag">{pack.settingsPackIntact}</span> : null}
-                {marks && marks[row.id] === false ? <span className="settings-tag bad">{pack.settingsPackDamaged}</span> : null}
+                {marks && marks[row.id] === true ? <span key={`ok-${stamp}`} className="settings-tag settings-tag-in">{pack.settingsPackIntact}</span> : null}
+                {marks && marks[row.id] === false ? <span key={`bad-${stamp}`} className="settings-tag bad settings-tag-in">{pack.settingsPackDamaged}</span> : null}
               </span>
               <span className="lang-base"><Hl text={row.base} /></span>
             </span>

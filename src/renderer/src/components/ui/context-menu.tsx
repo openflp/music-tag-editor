@@ -1,5 +1,6 @@
 import * as React from "react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
+import { CheckIcon } from "@/shared/ui/icons"
 
 function ContextMenu({
   ...props
@@ -30,6 +31,44 @@ function ContextMenuItem({
   return <ContextMenuPrimitive.Item data-slot="context-menu-item" data-variant={variant} {...props} />
 }
 
+function ContextMenuCheckboxItem({
+  children,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
+  return (
+    <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item" {...props}>
+      <span className="menu-tick" data-slot="context-menu-checkbox-item-indicator">
+        <ContextMenuPrimitive.ItemIndicator>
+          <CheckIcon />
+        </ContextMenuPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </ContextMenuPrimitive.CheckboxItem>
+  )
+}
+
+function ContextMenuRadioGroup({
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>) {
+  return <ContextMenuPrimitive.RadioGroup data-slot="context-menu-radio-group" {...props} />
+}
+
+function ContextMenuRadioItem({
+  children,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>) {
+  return (
+    <ContextMenuPrimitive.RadioItem data-slot="context-menu-radio-item" {...props}>
+      <span className="menu-tick" data-slot="context-menu-radio-item-indicator">
+        <ContextMenuPrimitive.ItemIndicator>
+          <CheckIcon />
+        </ContextMenuPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </ContextMenuPrimitive.RadioItem>
+  )
+}
+
 function ContextMenuSeparator({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>) {
@@ -42,4 +81,14 @@ function ContextMenuShortcut({
   return <span data-slot="context-menu-shortcut" {...props} />
 }
 
-export { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger }
+export {
+  ContextMenu,
+  ContextMenuCheckboxItem,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger
+}

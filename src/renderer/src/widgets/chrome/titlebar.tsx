@@ -16,14 +16,13 @@ import {
 import { useEditor } from '@/features/editor/model/store'
 import { copyTracks } from '@/features/editor/lib/copy'
 import { Hint } from '@/components/ui/tooltip'
-import { ArrowLeftIcon, ArrowRightIcon, BadgeIcon, BugIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ClearListIcon, CopyIcon, FileIcon, FilePlusIcon, FolderIcon, FolderOutIcon, GithubIcon, InfoIcon, KeyboardIcon, LyricsIcon, MenuIcon, MoreIcon, NoteIcon, NotesIcon, PauseIcon, PinIcon, PlayIcon, PlayerToggleIcon, QuitIcon, RefreshStopIcon, ReloadIcon, RestoreIcon, SearchIcon, SectionsIcon, SelectAllIcon, SettingsIcon, SidebarIcon, TrashIcon, UndoIcon, RedoIcon, ZoomInIcon, ZoomOutIcon, ZoomResetIcon } from '@/shared/ui/icons'
+import { ArrowLeftIcon, ArrowRightIcon, BadgeIcon, BugIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ClearListIcon, CopyIcon, FileIcon, FilePlusIcon, FolderIcon, FolderOutIcon, GithubIcon, InfoIcon, KeyboardIcon, LyricsIcon, MenuIcon, MoreIcon, NoteIcon, NotesIcon, PauseIcon, PinIcon, PlayIcon, PlayerToggleIcon, QuitIcon, RefreshStopIcon, ReloadIcon, RestoreIcon, SearchIcon, SectionsIcon, SelectAllIcon, SettingsIcon, SidebarIcon, TrashIcon, UndoIcon, RedoIcon } from '@/shared/ui/icons'
 import { TITLEBAR_CENTER_ID, TITLEBAR_LEFT_ID, TITLEBAR_RIGHT_ID, ensureTitlebarRegions } from '@shared/titlebar'
 import { packTitlebarMenuOverflow } from '@/widgets/chrome/menu-overflow'
 import { setAppSetting, useAppSettings } from '@/features/settings/app-settings'
 import { ariaChord, formatChord, setShowFormatBadges, shortcutMatches, usePrefs, useShortcut, type ShortcutId } from '@/features/settings/prefs'
 import { isMac } from '@/shared/lib/platform'
 import { SettingsDialog, type SettingsSection } from '@/widgets/settings/SettingsDialog'
-import { ZOOM_STEPS, type ZoomStep } from '@shared/types'
 import { useI18n } from '@/shared/i18n'
 
 type Placement = 'after-icon' | 'center' | 'before-controls'
@@ -183,9 +182,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
     return path !== null && state.nowPlaying === path
   })
   const showFormat = usePrefs().showFormatBadges
-  const zoom = useAppSettings().settings.zoom
   const onTop = useAppSettings().settings.alwaysOnTop
-  const zoomIndex = ZOOM_STEPS.indexOf(zoom)
   const noTracks = trackCount === 0
   const noSelection = selectedCount === 0
 
@@ -336,10 +333,6 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
     )
   }
   if (id === 'window') {
-    const stepZoom = (dir: 1 | -1) => {
-      const next = ZOOM_STEPS[zoomIndex + dir]
-      if (next !== undefined) setAppSetting('zoom', next)
-    }
     return (
       <>
         <MenubarItem disabled={noTracks} onSelect={() => selectDelta(-1)}>
@@ -374,21 +367,6 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           {pack.settingsOnTop}
           <MenuKey id="onTop" />
         </MenubarCheckboxItem>
-        <MenubarItem disabled={zoomIndex <= 0} onSelect={() => stepZoom(-1)}>
-          <ZoomOutIcon />
-          {pack.nativeZoomOut}
-          <MenuKey id="zoomOut" />
-        </MenubarItem>
-        <MenubarItem disabled={zoomIndex < 0 || zoomIndex >= ZOOM_STEPS.length - 1} onSelect={() => stepZoom(1)}>
-          <ZoomInIcon />
-          {pack.nativeZoomIn}
-          <MenuKey id="zoomIn" />
-        </MenubarItem>
-        <MenubarItem disabled={zoom === 1} onSelect={() => setAppSetting('zoom', 1 satisfies ZoomStep)}>
-          <ZoomResetIcon />
-          {pack.nativeZoom}
-          <MenuKey id="zoomReset" />
-        </MenubarItem>
         <MenubarSeparator />
         <MenubarItem onSelect={() => void window.musicTagEditor?.reloadWindow()}>
           <ReloadIcon />
@@ -488,18 +466,33 @@ function BarMenu(chrome: MenuChrome) {
   useLayoutEffect(() => {
     const host = document.getElementById('mte-titlebar-menu-host')
     if (!(host instanceof HTMLElement)) return
+    let frame = 0
+    let queued = false
+    let misses = 0
     const update = () => {
-      if (calculating.current) return
+      frame = 0
+      if (calculating.current) {
+        queued = true
+        return
+      }
       calculating.current = true
+      let retry = false
       try {
         const widths = menus.map((_, index) => itemRefs.current[index]?.offsetWidth ?? 0)
-        if (widths.some((width) => width <= 0)) return
+        if (widths.some((width) => width <= 0)) {
+          retry = misses < 10
+          if (retry) misses += 1
+          return
+        }
+        misses = 0
         // Кнопки истории лежат absolute слева от поиска и вылезают в левую колонку, где живёт меню.
-        // Они не занимают место в раскладке, поэтому доступную ширину считаем сами: до левого края кнопок.
+        // Ширина якоря поиска меняется без ресайза этой колонки, поэтому слушаем и якорь, и сами кнопки.
+        const hostRect = host.getBoundingClientRect()
+        const scale = hostRect.width > 0 ? host.offsetWidth / hostRect.width : 1
         let available = host.offsetWidth
         const nav = document.querySelector('.title-file-nav')
-        if (nav instanceof HTMLElement && getComputedStyle(nav).visibility !== 'hidden') {
-          const room = nav.getBoundingClientRect().left - host.getBoundingClientRect().left - NAV_GAP_PX
+        if (nav instanceof HTMLElement && getComputedStyle(nav).visibility !== 'hidden' && nav.getClientRects().length > 0) {
+          const room = (nav.getBoundingClientRect().left - hostRect.left) * scale - NAV_GAP_PX
           available = Math.max(0, Math.min(available, Math.floor(room)))
         }
         const next = packTitlebarMenuOverflow({
@@ -512,16 +505,34 @@ function BarMenu(chrome: MenuChrome) {
       } finally {
         calculating.current = false
       }
+      if (queued || retry) {
+        queued = false
+        schedule()
+      }
     }
+    const schedule = () => {
+      if (frame) return
+      frame = requestAnimationFrame(update)
+    }
+    const observer = new ResizeObserver(schedule)
+    const watch = () => {
+      observer.observe(host)
+      const bar = document.querySelector('.cet-titlebar')
+      const center = document.getElementById(TITLEBAR_CENTER_ID)
+      const anchor = document.querySelector('.title-search-anchor')
+      const nav = document.querySelector('.title-file-nav')
+      if (bar instanceof HTMLElement) observer.observe(bar)
+      if (center instanceof HTMLElement) observer.observe(center)
+      if (anchor instanceof HTMLElement) observer.observe(anchor)
+      if (nav instanceof HTMLElement) observer.observe(nav)
+    }
+    watch()
     update()
-    // кнопки истории монтируются позже меню (отдельный портал), поэтому пересчитываем и на следующем кадре
-    const frame = requestAnimationFrame(update)
-    const observer = new ResizeObserver(update)
-    observer.observe(host)
-    // позиция кнопок зависит от ширины окна и центральной колонки, а не только от самого host
     const bar = document.querySelector('.cet-titlebar')
-    if (bar instanceof HTMLElement) observer.observe(bar)
-    const mutations = bar instanceof HTMLElement ? new MutationObserver(update) : null
+    const mutations = bar instanceof HTMLElement ? new MutationObserver(() => {
+      watch()
+      schedule()
+    }) : null
     if (bar instanceof HTMLElement) mutations?.observe(bar, { childList: true, subtree: true })
     return () => {
       cancelAnimationFrame(frame)
@@ -543,16 +554,6 @@ function BarMenu(chrome: MenuChrome) {
               data-menu={menu.id}
               aria-hidden={collapsed || undefined}
               tabIndex={collapsed ? -1 : undefined}
-              style={{
-                visibility: collapsed ? 'hidden' : undefined,
-                pointerEvents: collapsed ? 'none' : undefined,
-                // Скрытые пункты нужны только для замера ширины. Раньше они лежали в (0,0) меню и, раз они идут
-                // в DOM после видимых, их drag-область перекрывала no-drag первых пунктов и сидела поверх меню.
-                // Уводим их за верхний край окна: ни на что не влияют, ширина по-прежнему измеряется.
-                position: collapsed ? 'absolute' : undefined,
-                left: collapsed ? 0 : undefined,
-                top: collapsed ? -100 : undefined
-              }}
             >
               {menu.label}
             </MenubarTrigger>
@@ -766,7 +767,6 @@ function whenTitlebar(run: (bar: HTMLElement) => (() => void) | void): () => voi
 function useStableOverlay(): void {
   useEffect(() => whenTitlebar((bar) => {
     const overlay = (navigator as Navigator & { windowControlsOverlay?: OverlayApi }).windowControlsOverlay
-    const floor = bar.classList.contains('cet-windows') ? OVERLAY_FLOOR_PX : 0
     let last = -1
     let frame = 0
     const apply = (value: number) => {
@@ -777,6 +777,7 @@ function useStableOverlay(): void {
     const measure = (force: boolean) => {
       // во время смены фокуса значения ненадёжны: пропускаем, пока окно не в фокусе
       if (!force && !document.hasFocus()) return
+      const floor = bar.classList.contains('cet-windows') ? OVERLAY_FLOOR_PX : 0
       let value = floor
       if (overlay?.visible) {
         const rect = overlay.getTitlebarAreaRect()

@@ -1,6 +1,6 @@
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MAX_FILES, emptyTags, emptyTech, type TrackSnapshot } from '@shared/types'
+import { MAX_FILES, clampMaxFiles, emptyTags, emptyTech, type TrackSnapshot } from '@shared/types'
 import { readTrack } from './tag-io'
 import { isAudioPath } from './validate'
 
@@ -14,6 +14,7 @@ const FLUSH_MS = 100
 export interface ReadOptions {
   lite?: boolean
   cancelled?: () => boolean
+  limit?: number
 }
 
 function breathe(): Promise<void> {
@@ -61,6 +62,7 @@ export async function readTracks(
   options: ReadOptions = {}
 ): Promise<TrackSnapshot[]> {
   const lite = options.lite === true
+  const cap = clampMaxFiles(options.limit ?? MAX_FILES)
   let lastFlush = Date.now()
   const snapshots: TrackSnapshot[] = []
   const seen = new Set<string>()
@@ -75,12 +77,12 @@ export async function readTracks(
     await breathe()
   }
 
-  const stop = () => snapshots.length >= MAX_FILES || options.cancelled?.() === true
+  const stop = () => snapshots.length >= cap || options.cancelled?.() === true
 
   const pushFile = async (filePath: string) => {
     if (stop()) return
     const key = process.platform === 'linux' ? filePath : filePath.toLowerCase()
-    if (seen.has(key) || snapshots.length >= MAX_FILES) return
+    if (seen.has(key) || snapshots.length >= cap) return
     seen.add(key)
     const snapshot = readTrack(filePath, lite)
     snapshots.push(snapshot)

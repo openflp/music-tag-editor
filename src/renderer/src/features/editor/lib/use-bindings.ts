@@ -1,18 +1,11 @@
 import { useEffect } from 'react'
-import type { MenuCommand, ZoomStep } from '@shared/types'
-import { ZOOM_STEPS } from '@shared/types'
+import type { MenuCommand } from '@shared/types'
 import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
 import { compareVersions, hasNewer } from '@shared/update'
 import { isMac } from '@/shared/lib/platform'
 import { copyAllPaths, copySourceDir, copyTracks } from './copy'
 import { useEditor } from '../model/store'
-
-function stepZoom(dir: 1 | -1): void {
-  const zoom = getAppSettings().settings.zoom
-  const next = ZOOM_STEPS[ZOOM_STEPS.indexOf(zoom) + dir]
-  if (next !== undefined) setAppSetting('zoom', next)
-}
 
 export function runMenuCommand(command: MenuCommand): void {
   const state = useEditor.getState()
@@ -87,15 +80,6 @@ export function runMenuCommand(command: MenuCommand): void {
     case 'togglePlayer':
       window.dispatchEvent(new CustomEvent('mte-command', { detail: command }))
       break
-    case 'zoomIn':
-      stepZoom(1)
-      break
-    case 'zoomOut':
-      stepZoom(-1)
-      break
-    case 'zoomReset':
-      if (getAppSettings().settings.zoom !== 1) setAppSetting('zoom', 1 satisfies ZoomStep)
-      break
     case 'reload':
       void window.musicTagEditor?.reloadWindow()
       break
@@ -130,7 +114,6 @@ function appShortcut(event: KeyboardEvent): MenuCommand | null {
   if (shortcutMatches('refresh', event)) return 'refresh'
   if (shortcutMatches('clear', event)) return 'clear'
   if (shortcutMatches('onTop', event)) return 'alwaysOnTop'
-  if (shortcutMatches('zoomReset', event)) return 'zoomReset'
   if (shortcutMatches('reload', event)) return 'reload'
   if (shortcutMatches('helpShortcuts', event)) return 'helpShortcuts'
   if (shortcutMatches('github', event)) return 'github'
@@ -183,11 +166,6 @@ export function useEditorBindings(): void {
       if (!menuOwnsShortcut('folder') && shortcutMatches('folder', event)) {
         event.preventDefault()
         void useEditor.getState().openFolder()
-        return
-      }
-      if (shortcutMatches('zoomIn', event) || shortcutMatches('zoomOut', event)) {
-        event.preventDefault()
-        stepZoom(shortcutMatches('zoomIn', event) ? 1 : -1)
         return
       }
       const command = appShortcut(event)

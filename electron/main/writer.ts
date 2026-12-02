@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads'
-import type { WriteJob, WriteResult } from '@shared/types'
+import { clampMaxFiles, type WriteJob, type WriteResult } from '@shared/types'
 import { orderWrites } from '@shared/filename'
 import { writeTrack, readTrack, readCoverOnly } from '../services/tag-io'
 import { readTracks } from '../services/library'
@@ -39,9 +39,9 @@ async function run(jobs: WriteJob[]): Promise<void> {
 }
 
 // Чтение тегов — в этом же процессе, что и запись: синхронный taglib не блокирует main/окно.
-async function runRead(inputs: string[]): Promise<void> {
+async function runRead(inputs: string[], limit: number): Promise<void> {
   try {
-    await readTracks(inputs, (tracks) => emit({ type: 'batch', tracks }), { lite: true })
+    await readTracks(inputs, (tracks) => emit({ type: 'batch', tracks }), { lite: true, limit })
     emit({ type: 'done' })
   } catch (error) {
     emit({ type: 'error', message: error instanceof Error ? error.message : 'Не удалось прочитать файлы' })
@@ -83,7 +83,8 @@ function unwrap(payload: unknown): unknown {
 function accept(payload: unknown): void {
   const data = unwrap(payload) as { jobs?: WriteJob[]; kind?: string; inputs?: unknown; paths?: unknown } | null
   if (data?.kind === 'read' && Array.isArray(data.inputs)) {
-    void runRead(data.inputs.filter((item): item is string => typeof item === 'string'))
+    const limit = clampMaxFiles((data as { limit?: unknown }).limit)
+    void runRead(data.inputs.filter((item): item is string => typeof item === 'string'), limit)
     return
   }
   if (data?.kind === 'details' && Array.isArray(data.paths)) {

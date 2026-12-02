@@ -5,19 +5,18 @@ import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, utilityProcess, type UtilityProcess } from 'electron'
 import { packFor, type LocaleId } from '@shared/i18n'
 import { parseLanguagePack } from '@shared/language-pack'
-import { IPC, REPOSITORY_URL, type AppSettings, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult } from '@shared/types'
+import { IPC, MAX_COVER_BYTES, MAX_FILES_CAP, REPOSITORY_URL, type AppSettings, type CoverArt, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult } from '@shared/types'
 import { readStoredRhythm } from '../services/rhythm'
 import { TITLEBAR_BACKGROUND, TITLEBAR_FOREGROUND, TITLEBAR_OVERLAY_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from '@shared/titlebar'
 import { installMediaProtocol, registerMediaScheme } from './media'
 import { attachTitlebar } from './titlebar'
 import { copyFileList, copyPlainText } from '../services/clipboard'
 import { readTracks } from '../services/library'
-import { readAppSettings, readBounds, readHistory, pushHistory, writeAppSettings, writeBounds } from '../services/settings'
+import { readAppSettings, readBounds, readFileLimit, readHistory, pushHistory, writeAppSettings, writeBounds } from '../services/settings'
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
 import { orderWrites } from '@shared/filename'
 import { fetchVersions } from '../services/updates'
 import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
-import { MAX_COVER_BYTES, type CoverArt } from '@shared/types'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -92,15 +91,36 @@ function rememberBounds(): void {
 
 function applyLiveSettings(settings: AppSettings): void {
   try {
-    app.setLoginItemSettings({ openAtLogin: settings.openAtLogin })
+    app.setLoginItemSettings({ openAtLogin: false })
   } catch (error) {
     console.error(error)
   }
-  session.defaultSession.setSpellCheckerEnabled(settings.spellcheck)
+  session.defaultSession.setSpellCheckerEnabled(false)
   if (!win) return
   win.setAlwaysOnTop(settings.alwaysOnTop)
   win.webContents.setBackgroundThrottling(settings.backgroundThrottling)
-  win.webContents.setZoomFactor(settings.zoom)
+}
+
+function lockPageZoom(contents: Electron.WebContents): void {
+  const reset = () => {
+    if (contents.isDestroyed() || contents.getZoomFactor() === 1) return
+    contents.setZoomFactor(1)
+  }
+  reset()
+  void contents.setVisualZoomLevelLimits(1, 1).catch(() => undefined)
+  contents.on('zoom-changed', reset)
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    if (!(input.control || input.meta) || input.alt) return
+    const zoomKey =
+      input.key === '+' ||
+      input.key === '-' ||
+      input.key === '=' ||
+      input.key === '0' ||
+      input.code === 'NumpadAdd' ||
+      input.code === 'NumpadSubtract'
+    if (zoomKey) event.preventDefault()
+  })
 }
 
 function L() {
@@ -197,9 +217,6 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
           ]
         },
         sep,
-        cmd(text.nativeZoomIn, 'zoomIn'),
-        cmd(text.nativeZoomOut, 'zoomOut'),
-        cmd(text.nativeZoom, 'zoomReset'),
         { role: 'togglefullscreen' },
         sep,
         cmd(text.nativeReload, 'reload'),
@@ -253,11 +270,7 @@ function buildMenu(): void {
       label: text.view,
       submenu: [
         { label: text.nativeReload, click: () => sendMenu('reload') },
-        { role: 'toggleDevTools', label: text.nativeDevtools },
-        { type: 'separator' },
-        { label: text.nativeZoom, click: () => sendMenu('zoomReset') },
-        { label: text.nativeZoomIn, click: () => sendMenu('zoomIn') },
-        { label: text.nativeZoomOut, click: () => sendMenu('zoomOut') }
+        { role: 'toggleDevTools', label: text.nativeDevtools }
       ]
     }
   ]
@@ -325,10 +338,11 @@ async function createWindow(): Promise<void> {
       sandbox: true,
       webSecurity: true,
       backgroundThrottling: appSettings.backgroundThrottling,
-      spellcheck: appSettings.spellcheck
+      spellcheck: false
     }
   })
   win.setAlwaysOnTop(appSettings.alwaysOnTop)
+  lockPageZoom(win.webContents)
   if (saved?.maximized) win.maximize()
   try {
     await attachTitlebar(win)
@@ -353,9 +367,6 @@ async function createWindow(): Promise<void> {
     win.show()
     win.focus()
     win.webContents.send(IPC.closeQuery)
-  })
-  win.webContents.on('did-finish-load', () => {
-    win?.webContents.setZoomFactor(readAppSettings().zoom)
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (event) => event.preventDefault())
@@ -446,7 +457,7 @@ async function writeAll(jobs: WriteJob[]): Promise<WriteResult[]> {
   }
 }
 
-type ReaderRequest = { kind: 'read'; inputs: string[] } | { kind: 'details'; paths: string[] } | { kind: 'covers'; paths: string[] }
+type ReaderRequest = { kind: 'read'; inputs: string[]; limit: number } | { kind: 'details'; paths: string[] } | { kind: 'covers'; paths: string[] }
 type CoverItem = { path: string; cover: CoverArt | null }
 
 class ReadCancelled extends Error {
@@ -519,7 +530,7 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
   const cancelled = () => epoch !== readEpoch
   let started = false
   try {
-    await readWithUtility({ kind: 'read', inputs }, (tracks) => {
+    await readWithUtility({ kind: 'read', inputs, limit: readFileLimit() }, (tracks) => {
       if (cancelled()) return
       started = true
       onBatch(tracks)
@@ -531,7 +542,7 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
     console.error('Utility reader unavailable, reading in main', error)
     await readTracks(inputs, (tracks) => {
       if (!cancelled()) onBatch(tracks)
-    }, { lite: true, cancelled })
+    }, { lite: true, cancelled, limit: readFileLimit() })
   }
 }
 
@@ -610,7 +621,7 @@ function registerIpc(): void {
 
   // полные обложки по требованию: для миниатюр видимых строк и для показа выбранного трека
   ipcMain.handle(IPC.readCovers, async (_event, payload: unknown): Promise<CoverItem[]> => {
-    const paths = assertPathList(payload)
+    const paths = assertPathList(payload, MAX_FILES_CAP)
     if (paths.length <= COVERS_INLINE) return paths.map((path) => ({ path, cover: readCoverOnly(path) }))
     const collected: CoverItem[] = []
     try {
@@ -631,7 +642,7 @@ function registerIpc(): void {
 
   // полные сведения (facts, encoder, tagTypes…) — только для выбранных треков, по запросу
   ipcMain.handle(IPC.readDetails, async (_event, payload: unknown) => {
-    const paths = assertPathList(payload)
+    const paths = assertPathList(payload, MAX_FILES_CAP)
     if (paths.length <= DETAILS_INLINE) return paths.map((filePath) => readTrack(filePath, false, 'none'))
     const collected: TrackSnapshot[] = []
     try {

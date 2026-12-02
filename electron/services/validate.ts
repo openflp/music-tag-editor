@@ -1,7 +1,8 @@
 import { statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { releasePageUrl } from '@shared/update'
-import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, ISSUES_URL, MAX_COVER_BYTES, MAX_FILES, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, ZOOM_STEPS, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob, type ZoomStep } from '@shared/types'
+import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob } from '@shared/types'
+import { readFileLimit } from './settings'
 
 const AUDIO = new Set<string>(AUDIO_EXTENSIONS)
 const IMAGES = new Set<string>(IMAGE_EXTENSIONS)
@@ -82,15 +83,16 @@ export function assertAudioFilePath(value: unknown): string {
   return filePath
 }
 
-export function assertPathList(value: unknown): string[] {
+export function assertPathList(value: unknown, limit = readFileLimit()): string[] {
   if (!Array.isArray(value)) throw new InputError('Ожидался список путей')
-  if (value.length > MAX_FILES) throw new InputError(`Не больше ${MAX_FILES} файлов за раз`)
+  const cap = clampMaxFiles(limit)
+  if (value.length > cap) throw new InputError(`Не больше ${cap} файлов за раз`)
   return value.map((item) => assertStringPath(item))
 }
 
 const ACCELERATOR = /^(CmdOrCtrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Delete|Backspace|Enter|Space|Home|End|Up|Down|Left|Right|F([1-9]|1[0-2]))$/
 
-const APP_FLAGS = ['hardwareAcceleration', 'backgroundThrottling', 'spellcheck', 'openAtLogin', 'alwaysOnTop', 'restoreBounds'] as const
+const APP_FLAGS = ['hardwareAcceleration', 'backgroundThrottling', 'alwaysOnTop', 'restoreBounds'] as const
 
 export function assertAppSettings(value: unknown): Partial<AppSettings> {
   if (!value || typeof value !== 'object') throw new InputError('Некорректные настройки')
@@ -101,17 +103,15 @@ export function assertAppSettings(value: unknown): Partial<AppSettings> {
     if (typeof item[key] !== 'boolean') throw new InputError('Некорректные настройки')
     next[key] = item[key]
   }
-  if ('zoom' in item) {
-    if (typeof item.zoom !== 'number' || !(ZOOM_STEPS as readonly number[]).includes(item.zoom)) {
-      throw new InputError('Некорректные настройки')
-    }
-    next.zoom = item.zoom as ZoomStep
-  }
   if ('menuBar' in item) {
     if (typeof item.menuBar !== 'string' || !(MENU_BAR_MODES as readonly string[]).includes(item.menuBar)) {
       throw new InputError('Некорректные настройки')
     }
     next.menuBar = item.menuBar as MenuBarMode
+  }
+  if ('maxFiles' in item) {
+    if (clampMaxFiles(item.maxFiles) !== item.maxFiles) throw new InputError('Некорректные настройки')
+    next.maxFiles = item.maxFiles as number
   }
   return next
 }
@@ -124,7 +124,7 @@ export function assertAccelerator(value: unknown): string {
 
 export function assertDragFiles(value: unknown): string[] {
   const files: string[] = []
-  for (const filePath of assertPathList(value)) {
+  for (const filePath of assertPathList(value, MAX_FILES_CAP)) {
     try {
       if (statSync(filePath).isFile()) files.push(filePath)
     } catch {
@@ -207,7 +207,7 @@ export function assertWriteJob(value: unknown): WriteJob {
 
 export function assertWriteJobs(value: unknown): WriteJob[] {
   if (!Array.isArray(value)) throw new InputError('Ожидался список заданий')
-  if (value.length > MAX_FILES) throw new InputError(`Не больше ${MAX_FILES} файлов за раз`)
+  if (value.length > MAX_FILES_CAP) throw new InputError(`Не больше ${MAX_FILES_CAP} файлов за раз`)
   return value.map((item) => assertWriteJob(item))
 }
 

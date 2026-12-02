@@ -17,6 +17,7 @@ import { useCoverActions } from './cover-actions'
 import { CompositeField, FieldGroup, IndexRow, NumberField } from './fields'
 import { CommentEditor } from './comment-editor'
 import { InfoPane } from './info-pane'
+import { setTextDropTab } from '@/features/editor/lib/drop'
 import { getLocale, tr, useI18n } from '@/shared/i18n'
 import type { Pack } from '@shared/i18n'
 
@@ -120,6 +121,10 @@ export function MetadataForm() {
   const pickFileDir = useEditor((state) => state.pickFileDir)
   const maskRef = useRef<HTMLInputElement>(null)
   const [tab, setTab] = useState<SheetTab>('main')
+  useEffect(() => {
+    setTextDropTab(tab)
+    return () => setTextDropTab('main')
+  }, [tab])
   const everywhere = fileAll && applyCover && APPLY_FIELDS.every((field) => applyAll[field])
 
   useEffect(() => {

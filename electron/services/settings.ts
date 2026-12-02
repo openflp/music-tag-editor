@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { app } from 'electron'
 import { mergeHistoryList } from '@shared/history'
-import { DEFAULT_APP_SETTINGS, HISTORY_FIELDS, ZOOM_STEPS, emptyHistory, type AppSettings, type HistoryField, type HistoryMap, type MenuBarMode, type ZoomStep } from '@shared/types'
+import { DEFAULT_APP_SETTINGS, HISTORY_FIELDS, clampMaxFiles, emptyHistory, type AppSettings, type HistoryField, type HistoryMap, type MenuBarMode } from '@shared/types'
 
 interface Bounds {
   x: number
@@ -38,10 +38,6 @@ function getStore(): StoreLike<Persisted> {
   return store
 }
 
-function asZoom(value: unknown): ZoomStep {
-  return typeof value === 'number' && (ZOOM_STEPS as readonly number[]).includes(value) ? (value as ZoomStep) : DEFAULT_APP_SETTINGS.zoom
-}
-
 function asBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
@@ -56,13 +52,15 @@ export function readAppSettings(): AppSettings {
   return {
     hardwareAcceleration: asBool(item.hardwareAcceleration, DEFAULT_APP_SETTINGS.hardwareAcceleration),
     backgroundThrottling: asBool(item.backgroundThrottling, DEFAULT_APP_SETTINGS.backgroundThrottling),
-    spellcheck: asBool(item.spellcheck, DEFAULT_APP_SETTINGS.spellcheck),
-    zoom: asZoom(item.zoom),
-    openAtLogin: asBool(item.openAtLogin, DEFAULT_APP_SETTINGS.openAtLogin),
     alwaysOnTop: asBool(item.alwaysOnTop, DEFAULT_APP_SETTINGS.alwaysOnTop),
     restoreBounds: asBool(item.restoreBounds, DEFAULT_APP_SETTINGS.restoreBounds),
-    menuBar: asMenuBar(item.menuBar)
+    menuBar: asMenuBar(item.menuBar),
+    maxFiles: clampMaxFiles(item.maxFiles)
   }
+}
+
+export function readFileLimit(): number {
+  return readAppSettings().maxFiles
 }
 
 export function writeAppSettings(patch: Partial<AppSettings>): AppSettings {

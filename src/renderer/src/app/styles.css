@@ -108,59 +108,64 @@ textarea {
    3) минимум 138px, который применяется только в Windows.
    При отсутствии overlay (Linux с кнопками библиотеки) отступ равен 0. */
 
+/* Селектор с классом платформы перекрывает .cet-titlebar.cet-windows из cet.css без !important. */
+.cet-titlebar.cet-windows,
+.cet-titlebar.cet-linux,
+.cet-titlebar.cet-darwin,
+.cet-titlebar.cet-freebsd,
 .cet-titlebar {
   --mte-overlay-auto: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
   --mte-overlay-floor: 0px;
   --mte-overlay-eff: var(--mte-overlay-width, max(var(--mte-overlay-auto), var(--mte-overlay-floor)));
-  display: grid !important;
+  display: grid;
   grid-template-columns: minmax(0, 1fr)
     minmax(0, 1fr)
     minmax(
       calc(var(--mte-settings-width, 40px) + var(--mte-sidebar-toggle-width, 30px) + var(--mte-player-toggle-width, 30px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px)),
       1fr
-    ) !important;
-  align-items: center !important;
-  justify-content: stretch !important;
-  height: 34px !important;
-  min-height: 34px !important;
-  max-height: 34px !important;
-  padding: 0 !important;
-  overflow: visible !important;
-  background: var(--bg) !important;
-  font-family: var(--font) !important;
-  line-height: 1 !important;
+    );
+  align-items: center;
+  justify-content: stretch;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  padding: 0;
+  overflow: visible;
+  background: var(--bg);
+  font-family: var(--font);
+  line-height: 1;
   -webkit-app-region: drag;
   /* Слой ниже диалогов. Свойство isolation ограничивает действие z-index кнопок окна пределами заголовка. */
-  z-index: var(--z-titlebar) !important;
+  z-index: var(--z-titlebar);
   isolation: isolate;
 }
 
 .cet-titlebar.cet-windows { --mte-overlay-floor: 138px; }
 
 .cet-container {
-  top: 34px !important;
-  overflow: hidden !important;
+  top: 34px;
+  overflow: hidden;
   background: var(--bg);
 }
 
-.cet-title { display: none !important; }
+.cet-title { display: none; }
 
 .cet-icon,
 .cet-window-controls {
-  height: 34px !important;
+  height: 34px;
   flex-shrink: 0;
 }
 
 .cet-icon {
-  width: auto !important;
-  height: 34px !important;
-  margin: 0 !important;
-  padding: 9px 0 9px 10px !important;
-  display: flex !important;
-  align-items: flex-start !important;
-  justify-content: flex-start !important;
-  box-sizing: border-box !important;
-  line-height: 0 !important;
+  width: auto;
+  height: 34px;
+  margin: 0;
+  padding: 9px 0 9px 10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  line-height: 0;
 }
 
 .cet-titlebar.cet-windows .cet-control-icon {
@@ -172,9 +177,9 @@ textarea {
 }
 
 .cet-titlebar.cet-windows .cet-control-icon svg {
-  width: 10px !important;
-  height: 10px !important;
-  display: block !important;
+  width: 10px;
+  height: 10px;
+  display: block;
   flex: none;
   fill: currentColor;
 }
@@ -184,18 +189,18 @@ textarea {
 }
 
 .cet-titlebar.cet-windows.inactive .cet-control-close:hover {
-  background-color: var(--win-close) !important;
+  background-color: var(--win-close);
 }
 
 .cet-titlebar.cet-windows.inactive .cet-control-close:hover svg {
-  fill: var(--white) !important;
+  fill: var(--white);
 }
 
 .cet-icon img {
-  width: 16px !important;
-  height: 16px !important;
-  margin: 0 !important;
-  padding: 0 !important;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
   display: block;
   flex: none;
   border-radius: var(--r-xs);
@@ -509,6 +514,7 @@ textarea {
   -webkit-app-region: no-drag;
   cursor: pointer;
   transition: background-color var(--dur-1) ease;
+  border-radius: var(--r-sm);
 }
 
 .mte-titlebar-menubar [data-slot="menubar-trigger"]:hover,
@@ -584,6 +590,7 @@ textarea {
   .menu
 ) {
   z-index: var(--z-pop);
+
   --edge-surface: var(--glass-float-solid);
   color: var(--text);
   background: var(--menu-glass-bg);
@@ -626,13 +633,20 @@ textarea {
 .mte-menubar-content {
   --menu-min: 260px;
   max-width: calc(100vw - 16px);
+  transform-origin: var(--radix-menubar-content-transform-origin);
+  max-height: var(--radix-menubar-content-available-height);
 }
 
-[data-slot="select-content"] { --menu-min: max(200px, var(--radix-select-trigger-width)); }
+[data-slot="select-content"] {
+  --menu-min: max(200px, var(--radix-select-trigger-width));
+  transform-origin: var(--radix-select-content-transform-origin);
+}
 
 [data-slot="context-menu-content"] {
   display: flex;
   flex-direction: column;
+  transform-origin: var(--radix-context-menu-content-transform-origin);
+  max-height: var(--radix-context-menu-content-available-height);
 }
 
 /* Длинные меню прокручиваются и не выходят за границы окна (select прокручивает собственный viewport). */
@@ -654,25 +668,21 @@ textarea {
   [data-slot="context-menu-content"]
 )::-webkit-scrollbar { display: none; }
 
-.mte-menubar-content {
-  transform-origin: var(--radix-menubar-content-transform-origin);
-  max-height: var(--radix-menubar-content-available-height);
-}
-
 [data-slot="dropdown-menu-content"],
 [data-slot="dropdown-menu-sub-content"] {
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
   max-height: var(--radix-dropdown-menu-content-available-height);
 }
 
-[data-slot="context-menu-content"] {
-  transform-origin: var(--radix-context-menu-content-transform-origin);
-  max-height: var(--radix-context-menu-content-available-height);
+.hist-menu {
+  width: var(--radix-popper-anchor-width);
+  min-width: min(220px, var(--radix-popper-available-width, 220px));
+  max-width: var(--radix-popper-available-width, none);
+  max-height: min(320px, var(--radix-popper-available-height));
+  padding: 5px 0 0;
+  overflow: hidden;
+  transform-origin: var(--radix-popover-content-transform-origin);
 }
-
-[data-slot="select-content"] { transform-origin: var(--radix-select-content-transform-origin); }
-
-.hist-menu { transform-origin: var(--radix-popover-content-transform-origin); }
 
 /* ── Появление и закрытие ── */
 :is(
@@ -922,7 +932,17 @@ textarea {
 .menu-item:hover,
 .menu-item.on { background: var(--fill-3); }
 
-.hist-menu [data-slot="command-item"] { border-radius: var(--r-item); }
+.hist-menu [data-slot="command-item"] {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: var(--r-ctl);
+  font-size: var(--fs-md);
+  color: var(--text);
+  cursor: pointer;
+}
 
 .mte-menubar-content .mte-menu-tick {
   position: absolute;
@@ -1226,6 +1246,20 @@ label.menu-item { cursor: pointer; }
   white-space: normal;
   user-select: none;
   pointer-events: none;
+  gap: 10px;
+  max-width: 260px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-item);
+  background: var(--menu-glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  font: 500 var(--fs-sm)/1.35 var(--font);
+  letter-spacing: 0.005em;
+  box-shadow: var(--shadow-pop);
+  transform-origin: var(--radix-tooltip-content-transform-origin, center);
+  animation: tip-pop-in 150ms var(--ease) both;
 
 }
 
@@ -1572,7 +1606,11 @@ label.menu-item { cursor: pointer; }
   z-index: 2;
 }
 
-.track-row.dragging { opacity: 0.4; }
+.track-row.dragging {
+  opacity: 0.4;
+  scale: 1;
+  translate: none;
+}
 
 .track-item {
   position: relative;
@@ -1583,7 +1621,10 @@ label.menu-item { cursor: pointer; }
 
 .track-clip { min-width: 0; min-height: 0; }
 
-.track-item.track-out { pointer-events: none; }
+.track-item.track-out {
+  pointer-events: none;
+  animation: track-out 200ms var(--ease-panel) forwards;
+}
 
 .track-item.track-in .track-clip,
 .track-item.track-out .track-clip { overflow: hidden; }
@@ -1597,8 +1638,6 @@ label.menu-item { cursor: pointer; }
   margin-bottom: 2px;
   animation: none;
 }
-
-.track-item.track-out { animation: track-out 200ms var(--ease-panel) forwards; }
 
 @keyframes track-in {
   from {
@@ -1950,13 +1989,13 @@ label.menu-item { cursor: pointer; }
 @property --recent-fade-top {
   syntax: '<length>';
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 
 @property --recent-fade-bottom {
   syntax: '<length>';
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 
 .recent-list {
@@ -2279,7 +2318,7 @@ label.menu-item { cursor: pointer; }
 .drag-overlay {
   position: fixed;
   /* Самый верхний слой приложения: выше диалогов, тостов, меню и подсказок. */
-  z-index: var(--z-overlay, 2147483000) !important;
+  z-index: var(--z-overlay, 2147483000);
   isolation: isolate;
   inset: 0;
   display: grid;
@@ -2448,7 +2487,16 @@ label.menu-item { cursor: pointer; }
 
 .head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; flex-wrap: nowrap; }
 
-.head-actions .btn { gap: 6px; height: 28px; padding: 0 10px; font-size: var(--fs-sm); }
+.head-actions .btn {
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+
+  --btn-pad: 10px;
+  --btn-pad-icon: 8px;
+  padding-inline: var(--btn-pad);
+}
 
 .btn:disabled,
 .mask-token:disabled { opacity: 0.45; cursor: default; }
@@ -2504,12 +2552,23 @@ label.menu-item { cursor: pointer; }
 
 .sheet-tabs > .sheet-tab {
   position: relative;
-  margin-bottom: -1px;
   border: 0;
   font: 500 var(--fs-md)/1 var(--font);
   box-shadow: none;
   cursor: pointer;
   transition: color 0.22s ease, background-color 0.22s ease;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .sheet-tabs > .sheet-tab:hover { color: var(--text); }
@@ -2519,6 +2578,9 @@ label.menu-item { cursor: pointer; }
 
 .sheet-tabs > .sheet-tab:focus-visible {
   color: var(--text);
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+  box-shadow: none;
   
 }
 
@@ -2540,6 +2602,14 @@ label.menu-item { cursor: pointer; }
   background: var(--card);
   color: var(--text);
   padding: 0 14px;
+  border-radius: var(--r-btn);
+
+  --btn-icon: 14px;
+  --btn-pad: 14px;
+  --btn-pad-icon: 10px;
+  gap: 6px;
+  padding-inline: var(--btn-pad);
+  min-width: max-content;
 }
 
 .btn:hover { background: var(--hover-solid); }
@@ -2550,6 +2620,10 @@ label.menu-item { cursor: pointer; }
   color: var(--on-accent);
   font-weight: 600;
   padding: 0 16px;
+
+  --btn-pad: 16px;
+  --btn-pad-icon: 12px;
+  padding-inline: var(--btn-pad);
 }
 
 .btn.primary:hover { background: var(--accent-hover); }
@@ -3026,6 +3100,7 @@ label.menu-item { cursor: pointer; }
   flex: 1;
   min-width: 0;
   border-right: 0;
+  border-radius: var(--r-btn) 0 0 var(--r-btn);
 }
 
 .seg-check {
@@ -3559,7 +3634,12 @@ label.menu-item { cursor: pointer; }
   font: inherit;
 }
 
-.fld.stepped input { text-align: center; padding: 0 2px; }
+.fld.stepped input {
+  text-align: center;
+  padding: 0 2px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, black 8px, black calc(100% - 8px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, black 8px, black calc(100% - 8px), transparent 100%);
+}
 
 .fld textarea {
   display: block;
@@ -3677,16 +3757,6 @@ label.menu-item { cursor: pointer; }
    Командный поповер с историей значений поля.
    ════════════════════════════════════════════════════════════════ */
 
-.hist-menu {
-  width: var(--radix-popper-anchor-width);
-  min-width: min(220px, var(--radix-popper-available-width, 220px));
-  max-width: var(--radix-popper-available-width, none);
-  max-height: min(320px, var(--radix-popper-available-height));
-  padding: 5px 0 0;
-  overflow: hidden;
-  transform-origin: var(--radix-popover-content-transform-origin);
-}
-
 .hist-menu [data-slot="command"] {
   background: transparent;
   color: inherit;
@@ -3731,6 +3801,7 @@ label.menu-item { cursor: pointer; }
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.6s ease;
+
   --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
   background:
     linear-gradient(var(--edge-line), var(--edge-line)) top / 100% 1px no-repeat,
@@ -3792,18 +3863,6 @@ label.menu-item { cursor: pointer; }
   color: var(--muted);
   font-size: var(--fs-xs);
   font-weight: 600;
-}
-
-.hist-menu [data-slot="command-item"] {
-  display: flex;
-  align-items: center;
-  height: 24px;
-  gap: 8px;
-  padding: 0 10px;
-  border-radius: var(--r-ctl);
-  font-size: var(--fs-md);
-  color: var(--text);
-  cursor: pointer;
 }
 
 .hist-menu [data-slot="command-item"] > svg {
@@ -3899,9 +3958,7 @@ label.menu-item { cursor: pointer; }
   margin: 0;
   padding: 8px 8px 8px 12px;
   min-width: 0;
-  background: var(--card);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-float);
   font-size: var(--fs-sm);
   color: var(--muted);
   opacity: 0;
@@ -3909,6 +3966,10 @@ label.menu-item { cursor: pointer; }
   transition: transform 0.24s var(--ease-panel), opacity 0.2s ease;
   pointer-events: none;
   border-radius: var(--r-card);
+  background: var(--status-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: var(--highlight);
 }
 
 .side-status.on {
@@ -4140,12 +4201,14 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 
   border: 1px solid var(--hairline-strong);
   border-radius: var(--r-card);
-  background: var(--status-glass-bg);
   color: var(--text);
-  box-shadow: var(--highlight);
+  font-size: var(--fs-md);
+  background:
+    linear-gradient(var(--status-glass-bg), var(--status-glass-bg)),
+    var(--panel);
   -webkit-backdrop-filter: blur(22px) saturate(1.7);
   backdrop-filter: blur(22px) saturate(1.7);
-  font-size: var(--fs-md);
+  box-shadow: var(--highlight), var(--shadow-lift);
 }
 
 [data-slot="toast"][data-type="success"] { --toast-accent: var(--ok); --toast-tint: var(--ok-bg); }
@@ -4235,12 +4298,12 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 
 [data-slot="toast"]:focus-visible {
   outline: var(--focus-outline);
-  outline-offset: 2px;
+  outline-offset: var(--focus-offset);
 }
 
 [data-slot="toast-close"]:focus-visible {
   outline: 2px solid var(--toast-accent);
-  outline-offset: 1px;
+  outline-offset: var(--focus-offset-tight);
 }
 
 [data-slot="toast-bar"] {
@@ -4385,7 +4448,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   max-height: min(560px, calc(100vh - 48px));
   height: auto;
   margin: 0;
-  translate: -50% -50% !important;
+  translate: -50% -50%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -4410,7 +4473,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  border-radius: 0 !important;
+  border-radius: 0;
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -4762,7 +4825,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   margin: 0;
   padding: 0;
   gap: 0;
-  translate: -50% -50% !important;
+  translate: -50% -50%;
   overflow: hidden;
 }
 
@@ -4794,7 +4857,11 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   box-shadow: none;
 }
 
-.ask-dialog [data-slot="dialog-close"] { width: 28px; height: 28px; }
+.ask-dialog [data-slot="dialog-close"] {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
 
 .btn.danger {
   border-color: var(--danger-line);
@@ -4817,8 +4884,6 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 .settings-label { margin: 0; font-size: var(--fs-xs); line-height: 1.3; color: var(--muted); }
 
 [data-slot="dialog-content"].settings-window {
-  top: 50%;
-  left: 50%;
   display: flex;
   flex-direction: column;
   width: min(720px, calc(100% - 32px));
@@ -4829,10 +4894,20 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 
   --cmd-solid: var(--surface);
   --settings-side: 176px;
+  transition:
+    width 300ms var(--ease-panel),
+    max-width 300ms var(--ease-panel),
+    height 300ms var(--ease-panel);
+  inset: var(--sg-title) 0 0 0;
+  margin: auto;
+  translate: none;
+  height: min(500px, calc(100% - var(--sg-title) - var(--sg-edge) * 2));
+  max-height: calc(100% - var(--sg-title) - var(--sg-edge) * 2);
 }
 
 [data-slot="dialog-content"].settings-window[data-state="open"] {
   animation: cmd-in 180ms var(--ease) both;
+  animation-fill-mode: backwards;
 }
 
 [data-slot="dialog-content"].settings-window[data-state="closed"] {
@@ -4856,6 +4931,9 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1 1 auto;
+  font-size: var(--fs-lg);
+  line-height: 20px;
+  font-weight: 600;
 }
 
 .settings-app-icon { width: 18px; height: 18px; border-radius: var(--r-xs); }
@@ -4988,6 +5066,9 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-panel);
 }
 
 .settings-empty {
@@ -5021,6 +5102,13 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   min-width: 0;
   padding: 0;
   line-height: 16px;
+  padding-left: 14px;
+  /* Выравнивание по линии текста внутри блоков. */
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
 
 }
 
@@ -5090,6 +5178,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
     box-shadow 0.14s ease,
     scale var(--press-dur) var(--press-ease) var(--press-delay),
     translate var(--press-dur) var(--press-ease) var(--press-delay);
+  border-radius: var(--r-ctl);
 }
 
 .settings-key.on {
@@ -5220,6 +5309,8 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   border-radius: 50%;
   background: var(--white);
   transition: transform 180ms var(--ease-panel);
+  width: 14px;
+  height: 14px;
 }
 
 .settings-switch.on { background: var(--accent); }
@@ -5238,6 +5329,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   color: var(--text);
   font-size: var(--fs-md);
   box-shadow: none;
+  border-radius: var(--r-ctl);
 }
 
 .settings-select[data-slot="select-trigger"]:focus,
@@ -5251,6 +5343,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 [data-slot="select-scroll-up-button"],
 [data-slot="select-scroll-down-button"] {
   color: var(--muted);
+  background: transparent;
 }
 
 .cover-preview {
@@ -5362,6 +5455,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 .info-pane .icon-btn {
   width: 22px;
   height: 22px;
+  border-radius: var(--r-btn-sm);
 }
 
 .info-tools { display: flex; gap: 2px; }
@@ -5392,6 +5486,7 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 .info-pane .info-scroll .cmd-edge.top {
   height: 18px;
   border-radius: var(--r-card) var(--r-card) 0 0;
+  background: linear-gradient(var(--edge-shade), transparent);
 }
 
 .info-pane .info-scroll .cmd-edge.bottom {
@@ -5496,18 +5591,10 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 
 /* ── Заголовок окна ── */
 
-.mte-titlebar-menubar [data-slot="menubar-trigger"] { border-radius: var(--r-sm); }
-
 /* ── Кнопки ── */
 
 .icon-btn,
 .icon-check { border-radius: var(--r-btn); }
-
-.info-pane .icon-btn { border-radius: var(--r-btn-sm); }
-
-.btn { border-radius: var(--r-btn); }
-
-.seg .btn { border-radius: var(--r-btn) 0 0 var(--r-btn); }
 
 /* ── Поля ввода ── */
 
@@ -5536,27 +5623,9 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 [data-slot="toast"],
 .side-status { border-color: var(--hairline-strong); }
 
-[data-slot="select-scroll-up-button"],
-[data-slot="select-scroll-down-button"] { background: transparent; }
-
 /* Тост и статус-бар: более прозрачное стекло и светлая кромка. */
 
-.side-status {
-  background: var(--status-glass-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow: var(--highlight);
-}
-
 /* Непросвечивающая подложка: полупрозрачное стекло иначе показывает текст тоста под ним. */
-[data-slot="toast"] {
-  background:
-    linear-gradient(var(--status-glass-bg), var(--status-glass-bg)),
-    var(--panel);
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow: var(--highlight), var(--shadow-lift);
-}
 
 /* ── Режим «уменьшить прозрачность»: сплошные поверхности ── */
 
@@ -5565,22 +5634,6 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
    Полоса вкладок в форме «pill» без скользящего индикатора (не используются --tabs и :has):
    активная вкладка окрашивается самостоятельно, количество вкладок не ограничено.
    ════════════════════════════════════════════════════════════════ */
-
-.sheet-tabs > .sheet-tab {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  margin: 0;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--fs-md);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
-  
-}
 
 .sheet-tabs > .sheet-tab:not([data-active]):not([data-state='active']):hover {
   color: var(--text);
@@ -5594,12 +5647,6 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   border-color: transparent;
   box-shadow: none;
   animation: sheet-tab-on 240ms var(--ease);
-}
-
-.sheet-tabs > .sheet-tab:focus-visible {
-  outline: var(--focus-outline);
-  outline-offset: var(--focus-offset-in);
-  box-shadow: none;
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -5717,10 +5764,6 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
    и суммарная толщина достигала 2px. Оставлена только мягкая тень.
    ════════════════════════════════════════════════════════════════ */
 
-.info-pane .info-scroll .cmd-edge.top {
-  background: linear-gradient(var(--edge-shade), transparent);
-}
-
 .info-pane .info-scroll .prop-table { padding: 0; }
 
 .info-pane .info-scroll .prop-row:first-child { border-top: 0; }
@@ -5747,23 +5790,6 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 /* ════════════════════════════════════════════════════════════════
    ПОДСКАЗКИ (TOOLTIP)
    ════════════════════════════════════════════════════════════════ */
-
-.tip-bubble {
-  gap: 10px;
-  max-width: 260px;
-  padding: 5px 6px 5px 10px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--r-item);
-  background: var(--menu-glass-bg);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--text);
-  font: 500 var(--fs-sm)/1.35 var(--font);
-  letter-spacing: 0.005em;
-  box-shadow: var(--shadow-pop);
-  transform-origin: var(--radix-tooltip-content-transform-origin, center);
-  animation: tip-pop-in 150ms var(--ease) both;
-}
 
 .tip-bubble .tip-label { overflow-wrap: anywhere; }
 
@@ -5873,21 +5899,9 @@ kbd {
 
 /* Select в настройках: радиус совпадает с радиусом полей ввода и степперов. */
 
-.settings-select[data-slot="select-trigger"],
-.settings-select[data-slot="select-trigger"]:hover,
-.settings-select[data-slot="select-trigger"]:focus,
-.settings-select[data-slot="select-trigger"][data-state="open"] {
-  border-radius: var(--r-ctl);
-}
-
 .settings-select[data-slot="select-trigger"]:hover { border-color: var(--field-line); }
 
 /* Переключатель увеличен; добавлена индикация клавиатурного фокуса. */
-
-.settings-switch span {
-  width: 14px;
-  height: 14px;
-}
 
 .settings-switch.on span { transform: translateX(14px); }
 
@@ -5906,10 +5920,6 @@ kbd {
 /* Строки настроек: единая высота, сдержанный hover. */
 
 /* Поле записи сочетания клавиш. */
-
-.settings-key {
-  border-radius: var(--r-ctl);
-}
 
 /* Разделитель между боковой панелью и содержимым: пониженный контраст. */
 
@@ -5946,7 +5956,8 @@ kbd {
 /* Устраняется промежуток (gap страницы 10px) и двойная граница между строками. */
 
 .settings-page > .settings-row + .settings-row {
-  border-top-color: var(--line);
+  margin-top: calc(var(--settings-gap) * -1);
+  border-top: 1px solid var(--line);
 }
 
 .settings-page > .settings-row:hover { background: var(--fill-2); }
@@ -6044,15 +6055,6 @@ kbd {
 
 /* ── 3. Заголовки: обычный регистр, без разрядки ── */
 
-.settings-page-head h3 {
-  padding-left: 14px; /* Выравнивание по линии текста внутри блоков. */
-  font-size: var(--fs-md);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text);
-}
-
 /* ════════════════════════════════════════════════════════════════
    НАСТРОЙКИ: уточнения
    ════════════════════════════════════════════════════════════════ */
@@ -6062,11 +6064,6 @@ kbd {
    давали в сумме 2px. Общая линия теперь рисуется один раз. */
 
 .settings-page > .settings-row:has(+ .settings-row) { border-bottom: 0; }
-
-.settings-page > .settings-row + .settings-row {
-  margin-top: calc(var(--settings-gap) * -1);
-  border-top: 1px solid var(--line);
-}
 
 /* ════════════════════════════════════════════════════════════════
    КНОПКИ: иконка + текст, вертикальное центрирование
@@ -6086,18 +6083,6 @@ kbd {
   line-height: 1;
   vertical-align: middle;
 }
-
-.btn {
-  --btn-icon: 14px;
-  --btn-pad: 14px;
-  --btn-pad-icon: 10px;
-  gap: 6px;
-  padding-inline: var(--btn-pad);
-}
-
-.btn.primary { --btn-pad: 16px; --btn-pad-icon: 12px; padding-inline: var(--btn-pad); }
-
-.head-actions .btn { --btn-pad: 10px; --btn-pad-icon: 8px; padding-inline: var(--btn-pad); }
 
 .btn > span,
 .btn > b,
@@ -6127,8 +6112,6 @@ kbd {
 .btn:has(> svg:first-child) { padding-inline-start: var(--btn-pad-icon); }
 .btn:has(> span:first-child + svg:last-child) { padding-inline-end: var(--btn-pad-icon); }
 .btn.icon-only { padding-inline: 0; aspect-ratio: 1; }
-
-.btn { min-width: max-content; }
 
 @supports (text-box: trim-both cap alphabetic) {
   .btn > span,
@@ -6182,6 +6165,7 @@ kbd {
   margin: 0;
   font-size: var(--fs-xl);
   font-weight: 600;
+  color: var(--danger);
   
 }
 
@@ -6234,8 +6218,6 @@ kbd {
    не используются в соответствии с правилом color-no-hex.
    ════════════════════════════════════════════════════════════════ */
 
-.crash-card h1 { color: var(--danger); }
-
 .crash-card h2,
 .crash-card p { color: var(--muted, rgb(235, 235, 245, 0.64)); }
 
@@ -6272,6 +6254,9 @@ kbd {
    по-прежнему срабатывали: от них зависит размонтирование элементов Radix.
    ════════════════════════════════════════════════════════════════ */
 
+/* !important нужен, чтобы * перекрыл длительности конкретных компонентов.
+   Без него animationend у Radix не сокращается. */
+/* stylelint-disable declaration-no-important */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -6319,6 +6304,7 @@ kbd {
   [data-slot="toast-bar"] { animation: none; }
 
 }
+/* stylelint-enable declaration-no-important */
 
 /* ════════════════════════════════════════════════════════════════
    KBD НА АКЦЕНТНОМ ФОНЕ
@@ -6509,18 +6495,18 @@ kbd {
 .save-dialog {
   --edge-surface: var(--panel);
   --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
-  --edge-shade: rgb(0 0 0 / 0.35);   /* тень краёв списка (общая — 0.55) */
+  --edge-shade: rgb(0 0 0 / 0.35);
+  /* тень краёв списка (общая — 0.55) */
+  padding: 0;
+  gap: 0;
+  background: var(--surface);
+  /* сплошной фон: без стекла и просвета между шапкой, списком и футером */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* Раскладка как у command: диалог без внутренних отступов, шапка / строка поиска / список / футер
    идут встык на всю ширину, каждая зона отступает сама. Отступы p-4, gap-3 и -mx-4 из dialog.tsx сбрасываются. */
-.save-dialog {
-  padding: 0;
-  gap: 0;
-  background: var(--surface);   /* сплошной фон: без стекла и просвета между шапкой, списком и футером */
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 
 .save-dialog [data-slot="dialog-header"] { padding: var(--sp-4) 48px var(--sp-3) var(--sp-4); }
 
@@ -6778,8 +6764,6 @@ kbd {
 
 /* ── Кнопка закрытия: Button ghost icon-sm из dialog.tsx, только цвета темы ── */
 
-.ask-dialog [data-slot="dialog-close"] { color: var(--muted); }
-
 .ask-dialog [data-slot="dialog-close"]:hover { color: var(--text); background: var(--hover-solid); }
 
 /* ════════════════════════════════════════════════════════════════
@@ -6803,7 +6787,7 @@ kbd {
 
 :root[data-platform="darwin"] .cet-window-controls,
 :root[data-platform="darwin"] .cet-icon {
-  display: none !important;
+  display: none;
 }
 
 :root[data-platform="darwin"] #mte-titlebar-left {
@@ -7023,11 +7007,6 @@ kbd {
 
 /* Во время перетаскивания строки эффект нажатия не применяется. */
 
-.track-row.dragging {
-  scale: 1;
-  translate: none;
-}
-
 /* Кнопки внутри полей (стрелки number-input, года, шеврон у combobox и select) примыкают вплотную
    к рамке и разделителям поля, поэтому сжатие самой кнопки оставляло бы зазоры и смещало линии.
    Кнопка остаётся неподвижной: сжимается только иконка, а у степперов дополнительно подсвечивается фон. */
@@ -7082,10 +7061,10 @@ kbd {
    для initial-value типа <length> единица измерения обязательна (0px). */
 
 /* stylelint-disable-next-line length-zero-no-unit */
-@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0; }
 
 /* stylelint-disable-next-line length-zero-no-unit */
-@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0; }
 
 @keyframes fade-l { from { --fade-l: 0px; }  to { --fade-l: 24px; } }
 
@@ -7302,11 +7281,6 @@ kbd {
 
 .fld .year-step svg { display: block; }
 
-.fld.stepped input {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, black 8px, black calc(100% - 8px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, black 8px, black calc(100% - 8px), transparent 100%);
-}
-
 /* Стрелки переключаются ступенями по ширине самого поля, а не сжимаются плавно
    (иконка 14px при ширине 8–12px деформировалась):
      от 96px — 22px, иконка 14px;
@@ -7336,7 +7310,7 @@ kbd {
 /* Очень узкое поле: шеврон скрывается, чтобы сохранить область ввода. */
 
 @container fld (max-width: 52px) {
-  .chevron { display: none !important; }
+  .chevron { display: none; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -7918,12 +7892,6 @@ kbd {
    содержимое — в скруглённой панели справа (как .editor); между ними задан зазор.
    ════════════════════════════════════════════════════════════════ */
 
-.settings-main {
-  box-sizing: border-box;
-  border: 1px solid var(--field-line);
-  border-radius: var(--r-panel);
-}
-
 /* Ручка изменения ширины расположена в зазоре между панелями. */
 
 /* Вкладки настроек: стекло, как у правой панели. */
@@ -8179,29 +8147,12 @@ kbd {
 
 /* Окно плавно увеличивается до размеров приложения и так же возвращается. */
 
-[data-slot="dialog-content"].settings-window {
-  transition:
-    width 300ms var(--ease-panel),
-    max-width 300ms var(--ease-panel),
-    height 300ms var(--ease-panel);
-}
-
 /* Окно располагается только под заголовком (34px): по центру оставшейся области и не выше неё. */
 
 /* Центрирование выполняется через margin: auto, а не translate(-50%): половина пикселя в transform
    размывала текст и иконки (особенно во время увеличения окна при развороте). */
 
-[data-slot="dialog-content"].settings-window {
-  inset: var(--sg-title) 0 0 0;
-  margin: auto;
-  translate: none !important;
-  height: min(500px, calc(100% - var(--sg-title) - var(--sg-edge) * 2));
-  max-height: calc(100% - var(--sg-title) - var(--sg-edge) * 2);
-}
-
 /* После появления анимация не удерживает слой: окно отображается как обычный элемент. */
-
-[data-slot="dialog-content"].settings-window[data-state="open"] { animation-fill-mode: backwards; }
 
 [data-slot="dialog-content"].settings-window.is-max {
   width: calc(100% - var(--sg-edge) * 2);
@@ -8212,8 +8163,6 @@ kbd {
 /* ── Типографика окна настроек: единая шкала для всех вкладок ──
    14/20 — заголовок окна; 15/20 — заголовок страницы; 13/18 — основной текст и названия;
    12/16 — пояснения, шапки таблиц, подписи; элементы управления 13 (клавиши 12). */
-
-.settings-bar [data-slot="dialog-title"] { font-size: var(--fs-lg); line-height: 20px; font-weight: 600; }
 
 .settings-window .settings-row-copy b,
 .settings-window .settings-row-copy .settings-row-title { font-size: var(--fs-md); line-height: 18px; font-weight: 500; }
@@ -8253,10 +8202,10 @@ kbd {
    ════════════════════════════════════════════════════════════════ */
 
 /* stylelint-disable-next-line length-zero-no-unit */
-@property --il { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --il { syntax: "<length>"; inherits: false; initial-value: 0; }
 
 /* stylelint-disable-next-line length-zero-no-unit */
-@property --ir { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --ir { syntax: "<length>"; inherits: false; initial-value: 0; }
 
 input[data-fade-l][data-fade-r] {
   --il: 0px;

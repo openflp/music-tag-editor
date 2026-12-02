@@ -127,7 +127,7 @@ function MenubarCheckboxItem({
       checked={checked}
       {...props}
     >
-      <span className="mte-menu-tick">
+      <span className="menu-tick" data-slot="menubar-checkbox-item-indicator">
         <MenubarPrimitive.ItemIndicator>
           <CheckIcon />
         </MenubarPrimitive.ItemIndicator>
@@ -155,7 +155,7 @@ function MenubarRadioItem({
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute flex size-4 items-center justify-center">
+      <span className="menu-tick" data-slot="menubar-radio-item-indicator">
         <MenubarPrimitive.ItemIndicator>
           <CheckIcon />
         </MenubarPrimitive.ItemIndicator>

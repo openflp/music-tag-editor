@@ -79,10 +79,7 @@ import {
   IconUser,
   IconVolume,
   IconVolumeOff,
-  IconX,
-  IconZoomIn,
-  IconZoomOut,
-  IconZoomReset
+  IconX
 } from '@tabler/icons-react'
 
 /** Толщина контура. Одно значение на весь набор. */
@@ -113,6 +110,32 @@ function icon(Glyph: Glyph, size = 16, stroke?: number): AppIcon {
 
 export const NoteIcon = icon(IconMusic)
 export const DiscIcon = icon(IconDisc)
+/** Одиночная восьмая нота в сетке Tabler (24px, контур 2, скруглённые концы). */
+export const EighthNoteIcon = forwardRef<SVGSVGElement, AppIconProps>(function EighthNoteIcon(
+  { size = 16, stroke = STROKE, color = 'currentColor', ...props },
+  ref
+) {
+  return (
+    <svg
+      ref={ref}
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={stroke}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <circle cx="8" cy="18" r="3" />
+      <path d="M11 18V4q1 5 7 7" />
+    </svg>
+  )
+})
+
 export const SettingsIcon = icon(IconSettings)
 export const SearchIcon = icon(IconSearch)
 export const GithubIcon = icon(IconBrandGithub, 14)
@@ -206,9 +229,6 @@ export const ClearListIcon = icon(IconPlaylistX)
 export const QuitIcon = icon(IconLogout)
 export const PinIcon = icon(IconPin)
 export const UnpinIcon = icon(IconPinnedOff)
-export const ZoomInIcon = icon(IconZoomIn)
-export const ZoomOutIcon = icon(IconZoomOut)
-export const ZoomResetIcon = icon(IconZoomReset)
 export const ReloadIcon = icon(IconReload)
 export const RocketIcon = icon(IconRocket)
 export const KeyboardIcon = icon(IconKeyboard)

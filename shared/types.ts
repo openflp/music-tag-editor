@@ -19,6 +19,11 @@ export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as co
 export const MAX_COVER_BYTES = 8 * 1024 * 1024
 export const MAX_LYRICS_CHARS = 8000
 export const MAX_FILES = 5000
+export const MAX_FILES_CAP = 100_000
+
+export function clampMaxFiles(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_FILES_CAP ? value : MAX_FILES
+}
 export const HISTORY_LIMIT = 20
 
 export const APPLY_FIELDS = ['artist', 'album', 'albumArtist', 'genre', 'year', 'comment'] as const
@@ -210,9 +215,6 @@ export type MenuCommand =
   | 'settings'
   | 'toggleSidebar'
   | 'togglePlayer'
-  | 'zoomIn'
-  | 'zoomOut'
-  | 'zoomReset'
   | 'reload'
   | 'quit'
   | 'alwaysOnTop'
@@ -221,10 +223,6 @@ export type MenuCommand =
   | 'report'
   | `tab:${SheetTab}`
 
-export const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const
-
-export type ZoomStep = (typeof ZOOM_STEPS)[number]
-
 export const MENU_BAR_MODES = ['icon', 'bar'] as const
 
 export type MenuBarMode = (typeof MENU_BAR_MODES)[number]
@@ -232,23 +230,19 @@ export type MenuBarMode = (typeof MENU_BAR_MODES)[number]
 export interface AppSettings {
   hardwareAcceleration: boolean
   backgroundThrottling: boolean
-  spellcheck: boolean
-  zoom: ZoomStep
-  openAtLogin: boolean
   alwaysOnTop: boolean
   restoreBounds: boolean
   menuBar: MenuBarMode
+  maxFiles: number
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   hardwareAcceleration: true,
   backgroundThrottling: false, // ИЗМЕНЕНО: было true, из-за этого в свёрнутом окне рвалось затухание плеера
-  spellcheck: false,
-  zoom: 1,
-  openAtLogin: false,
   alwaysOnTop: false,
   restoreBounds: true,
-  menuBar: 'icon'
+  menuBar: 'icon',
+  maxFiles: MAX_FILES
 }
 
 export interface AppSettingsSnapshot {

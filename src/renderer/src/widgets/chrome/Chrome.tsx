@@ -7,7 +7,7 @@ import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
-import { ArrowLeftIcon, ArrowRightIcon, CoverIcon, DiscIcon, UploadIcon } from '@/shared/ui/icons'
+import { ArrowLeftIcon, ArrowRightIcon, CoverIcon, UploadIcon } from '@/shared/ui/icons'
 import { RecentFolders } from './recent-folders'
 import { shownTrackArtist, shownTrackTitle, trackDirty } from '@shared/plan'
 import { fileWord, useI18n } from '@/shared/i18n'
@@ -558,9 +558,14 @@ export function DragOverlay({ mode, count }: { mode: DropMode | null; count: num
   const last = useRef<{ mode: DropMode; count: number }>({ mode: 'library', count: 0 })
   if (mode) last.current = { mode, count }
   const shown = last.current
-  const title = shown.mode === 'cover' ? pack.dropCover : shown.mode === 'comment' ? pack.dropComment : pack.dropRelease
+  const title =
+    shown.mode === 'cover' ? pack.dropCover : shown.mode === 'comment' ? pack.dropComment : shown.mode === 'lyrics' ? pack.dropLyrics : pack.dropRelease
   const detail =
-    shown.mode === 'cover' || shown.mode === 'comment' ? '' : shown.count > 0 ? `${shown.count} ${fileWord(shown.count, pack)}` : pack.filesOrFolder
+    shown.mode === 'cover' || shown.mode === 'comment' || shown.mode === 'lyrics'
+      ? ''
+      : shown.count > 0
+        ? `${shown.count} ${fileWord(shown.count, pack)}`
+        : pack.filesOrFolder
   // В body, а не внутри .shell: у .shell стоит container-type: size, и position: fixed внутри него
   // считается от самой оболочки. Из body оверлей накрывает всё окно, включая titlebar.
   const shownClass = mode ? 'on' : undefined
@@ -591,17 +596,17 @@ export function EmptyStage({
   const { pack } = useI18n()
   return (
     <div className="empty-stage">
-      <span className="empty-mark">
-        <DiscIcon size={28} />
-      </span>
-      <strong>{pack.dropHere}</strong>
-      <div className="empty-actions">
-        <button type="button" className="btn primary" onClick={onOpenFiles}>
-          {pack.openFilesShort}
-        </button>
-        <button type="button" className="btn" onClick={onOpenFolder}>
-          {pack.openFolderShort}
-        </button>
+      <div className="empty-hero">
+        <img className="empty-mark" alt="" src={`${import.meta.env.BASE_URL}icon-mono.png`} />
+        <strong>{pack.dropHere}</strong>
+        <div className="empty-actions">
+          <button type="button" className="btn primary" onClick={onOpenFiles}>
+            {pack.openFilesShort}
+          </button>
+          <button type="button" className="btn" onClick={onOpenFolder}>
+            {pack.openFolderShort}
+          </button>
+        </div>
       </div>
       <RecentFolders onOpen={onOpenRecent} />
     </div>

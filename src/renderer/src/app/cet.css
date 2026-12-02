@@ -137,16 +137,16 @@ body {
   width: 10px;
   height: -webkit-fill-available;
   fill: var(--text, #fff);
-  display: initial !important;
-  vertical-align: unset !important;
+  display: initial;
+  vertical-align: unset;
 }
 
 .cet-control-close:not(.inactive):hover {
-  background-color: var(--win-close, rgb(232 17 35 / 90%)) !important;
+  background-color: var(--win-close, rgb(232 17 35 / 90%));
 }
 
 .cet-control-close:not(.inactive):hover svg {
-  fill: #fff !important;
+  fill: #fff;
 }
 
 /* Границы изменения размера окна (resizer) */
