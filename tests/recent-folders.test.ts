@@ -45,7 +45,7 @@ describe('recent folders', () => {
   it('открепление возвращает папку в начало недавних', () => {
     const pinned = setRecentPinned([folder('D:\\Music\\a'), folder('D:\\Music\\b')], 'D:\\Music\\b', true)
     const list = setRecentPinned(pinned, 'D:\\Music\\b', false)
-    expect(list.map((item) => item.name)).toEqual(['a', 'b'])
+    expect(list.map((item) => item.name)).toEqual(['b', 'a'])
     expect(list.every((item) => !item.pinned)).toBe(true)
   })
 
