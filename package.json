@@ -5,6 +5,10 @@
   "description": "Desktop editor for music file tags and cover art",
   "author": "OpenFLP",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/openflp/music-tag-editor.git"
+  },
   "main": "./out/main/index.js",
   "type": "module",
   "scripts": {
