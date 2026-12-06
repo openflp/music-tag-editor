@@ -210,12 +210,10 @@ export function buildJob(track: PlanTrack, state: PlanState): WriteJob | null {
   return job
 }
 
-export function previewJobs(tracks: PlanTrack[], state: PlanState, words: PreviewWords = PREVIEW_RU): WriteChange[] {
-  const plan = preparePlan(tracks, state)
-  const changes: WriteChange[] = []
-  for (const track of tracks) {
-    const job = buildJob(track, plan)
-    if (!job) continue
+function previewChange(track: PlanTrack, plan: PlanState, words: PreviewWords): WriteChange | null {
+  const job = buildJob(track, plan)
+  if (!job) return null
+  {
     const lines: string[] = []
     for (const field of [...SOLO_FIELDS, ...APPLY_FIELDS]) {
       if (job.patch[field] === undefined) continue
@@ -232,9 +230,57 @@ export function previewJobs(tracks: PlanTrack[], state: PlanState, words: Previe
       }
       if (!sameFilePath(from.dir, to.dir, platform)) lines.push(`${words.folder}: ${to.dir}`)
     }
-    changes.push({ path: track.path, name: fileName(track.path), lines })
+    return { path: track.path, name: fileName(track.path), lines }
+  }
+}
+
+export function previewJobs(tracks: PlanTrack[], state: PlanState, words: PreviewWords = PREVIEW_RU): WriteChange[] {
+  const plan = preparePlan(tracks, state)
+  const changes: WriteChange[] = []
+  for (const track of tracks) {
+    const change = previewChange(track, plan, words)
+    if (change) changes.push(change)
   }
   return changes
+}
+
+export interface PreviewChunking {
+  /** Сколько треков обрабатывать между уступками потоку. */
+  step?: number
+  /** Уступить потоку (кадр отрисовки): без этого окно не перерисовывается и не реагирует. */
+  yieldNow: () => Promise<void>
+  onProgress?: (done: number, total: number) => void
+  /** Вызывается после каждого куска с накопленным списком: интерфейс показывает готовое, пока считается остальное. */
+  onPartial?: (changes: WriteChange[]) => void
+  cancelled?: () => boolean
+}
+
+/** То же, что previewJobs, но кусками: большая библиотека не блокирует интерфейс. null — отменено. */
+export async function previewJobsChunked(
+  tracks: PlanTrack[],
+  state: PlanState,
+  words: PreviewWords | undefined,
+  options: PreviewChunking
+): Promise<WriteChange[] | null> {
+  const step = Math.max(1, options.step ?? 200)
+  const wording = words ?? PREVIEW_RU
+  const plan = preparePlan(tracks, state)
+  const changes: WriteChange[] = []
+  options.onProgress?.(0, tracks.length)
+  for (let index = 0; index < tracks.length; index += step) {
+    const end = Math.min(tracks.length, index + step)
+    for (let at = index; at < end; at += 1) {
+      const change = previewChange(tracks[at]!, plan, wording)
+      if (change) changes.push(change)
+    }
+    options.onProgress?.(end, tracks.length)
+    if (end < tracks.length) {
+      options.onPartial?.(changes)
+      await options.yieldNow()
+      if (options.cancelled?.()) return null
+    }
+  }
+  return options.cancelled?.() ? null : changes
 }
 
 export function buildJobs(tracks: PlanTrack[], state: PlanState): WriteJob[] {

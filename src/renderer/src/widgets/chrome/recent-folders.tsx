@@ -92,6 +92,12 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
   const { pack } = useI18n()
   const out = row.phase === 'out'
   const actionLabel = row.pinned ? pack.recentUnpin : pack.recentRemove
+  // Смена значка (закрепить/открепить) анимируется, а первая отрисовка строки — нет.
+  const mounted = useRef(false)
+  const swapGlyph = mounted.current
+  useEffect(() => {
+    mounted.current = true
+  }, [])
 
   return (
     <li
@@ -132,7 +138,7 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
             }}
           >
             {/* key на глифе: при смене закреплено/нет иконка плавно меняется, а фокус кнопки сохраняется */}
-            <span key={row.pinned ? 'pin' : 'close'} className="recent-glyph">
+            <span key={row.pinned ? 'pin' : 'close'} className={swapGlyph ? 'recent-glyph recent-glyph-swap' : 'recent-glyph'}>
               {row.pinned ? (
                 <>
                   <PinIcon size={14} className="recent-glyph-pin" />
@@ -152,7 +158,8 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
 export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
   const { pack } = useI18n()
   const folders = useRecentFolders()
-  const [rows, setRows] = useState<Row[]>(() => folders.map((folder) => rowOf(folder, 'in')))
+  // Строки, которые уже есть при монтировании, появляются без анимации; 'in' — только для добавленных позже.
+  const [rows, setRows] = useState<Row[]>(() => folders.map((folder) => rowOf(folder, 'idle')))
   const [clipped, setClipped] = useState<ReadonlySet<string>>(() => new Set())
   const [menuPath, setMenuPath] = useState<string | null>(null)
   const applied = useRef<readonly RecentFolder[]>(folders)

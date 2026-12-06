@@ -1,30 +1,11 @@
 import { statSync } from 'node:fs'
-import { extname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { releasePageUrl } from '@shared/update'
-import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob } from '@shared/types'
+import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob } from '@shared/types'
+import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
 
-const AUDIO = new Set<string>(AUDIO_EXTENSIONS)
-const IMAGES = new Set<string>(IMAGE_EXTENSIONS)
-
-export class InputError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'InputError'
-  }
-}
-
-export function extensionOf(filePath: string): string {
-  return extname(filePath).toLowerCase()
-}
-
-export function isAudioPath(filePath: string): boolean {
-  return AUDIO.has(extensionOf(filePath))
-}
-
-export function isImagePath(filePath: string): boolean {
-  return IMAGES.has(extensionOf(filePath))
-}
+export { InputError, extensionOf, isAudioPath, isImagePath }
 
 export function assertStringPath(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.includes('\0')) {

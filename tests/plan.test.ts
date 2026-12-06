@@ -1,4 +1,4 @@
-import { buildJob, buildJobs, trackDirty, uniformField, type PlanState, type PlanTrack } from '@shared/plan'
+import { buildJob, buildJobs, previewJobs, previewJobsChunked, trackDirty, uniformField, type PlanState, type PlanTrack } from '@shared/plan'
 import { emptyTags } from '@shared/types'
 
 function track(patch: Partial<PlanTrack> = {}): PlanTrack {
@@ -106,5 +106,45 @@ describe('buildJob', () => {
     expect(named?.patch.title).toBe(`Ночь ${number}`)
     expect(named?.targetPath).toBe(`C:/music/${number} - a.mp3`)
     expect(jobs.find((job) => job.path.endsWith('b.mp3'))?.patch.trackNumber).not.toBe(named?.patch.trackNumber)
+  })
+})
+
+describe('previewJobsChunked', () => {
+  const many = (): PlanTrack[] =>
+    Array.from({ length: 450 }, (_, index) => {
+      const item = track({ path: `C:/music/${index}.mp3` })
+      item.draft = { ...item.draft, title: `Песня ${index}` }
+      return item
+    })
+
+  it('gives the same result as previewJobs, yields between chunks and reports progress', async () => {
+    const tracks = many()
+    const plan = state()
+    const yields: number[] = []
+    const progress: number[] = []
+    const partial: number[] = []
+    const result = await previewJobsChunked(tracks, plan, undefined, {
+      step: 100,
+      yieldNow: async () => {
+        yields.push(1)
+      },
+      onProgress: (done, total) => progress.push(done / total),
+      onPartial: (changes) => partial.push(changes.length)
+    })
+    expect(result).toEqual(previewJobs(tracks, plan))
+    expect(partial).toEqual([100, 200, 300, 400])
+    expect(yields.length).toBe(4)
+    expect(progress[0]).toBe(0)
+    expect(progress.at(-1)).toBe(1)
+  })
+
+  it('stops when cancelled', async () => {
+    let calls = 0
+    const result = await previewJobsChunked(many(), state(), undefined, {
+      step: 100,
+      yieldNow: async () => undefined,
+      cancelled: () => (calls += 1) > 1
+    })
+    expect(result).toBeNull()
   })
 })

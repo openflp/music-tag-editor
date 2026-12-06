@@ -6,6 +6,8 @@ import type { AppSettings, AppSettingsSnapshot, CoverArt, HistoryMap, MenuComman
 
 export interface MusicApi {
   platform: NodeJS.Platform
+  // Язык из установщика; null, если он не выбран (main передаёт его аргументом окна).
+  installLocale: LocaleId | null
   openFiles: () => Promise<string[]>
   openFolder: () => Promise<string[]>
   pickFolder: () => Promise<string | null>
@@ -45,6 +47,10 @@ export interface MusicApi {
   loadLanguagePack: () => Promise<LanguagePack | null>
   setShortcuts: (shortcuts: NativeShortcuts) => Promise<void>
   confirmClose: () => Promise<void>
+  // Пути из командной строки: первый вызов забирает накопленные при запуске, затем они приходят событием.
+  takeLaunchPaths: () => Promise<string[]>
+  onOpenPaths: (callback: (paths: string[]) => void) => () => void
+  isElevated: () => Promise<boolean>
   onCloseQuery: (callback: () => void) => () => void
   onMenu: (callback: (command: MenuCommand) => void) => () => void
 }

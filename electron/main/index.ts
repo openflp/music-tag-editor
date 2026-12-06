@@ -1,5 +1,6 @@
 import { dirname, join, parse, resolve } from 'node:path'
 import { execFile } from 'node:child_process'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
@@ -116,6 +117,19 @@ function launchPathsFrom(argv: string[], cwd: string): string[] {
 }
 
 let launchPaths: string[] = launchPathsFrom(process.argv, process.cwd())
+
+// Только в разработке: main-поток держит окно (перетаскивание, кнопки). Если он занят дольше ~100 мс,
+// в консоль выводится задержка, чтобы по времени совпадения найти тяжёлый вызов (загрузка, обложки, запись).
+function watchMainThread(): void {
+  if (app.isPackaged) return
+  const histogram = monitorEventLoopDelay({ resolution: 20 })
+  histogram.enable()
+  setInterval(() => {
+    const worst = Math.round(histogram.max / 1e6)
+    histogram.reset()
+    if (worst >= 100) console.warn(`[main] поток был занят ${worst} мс: окно не двигалось и не отвечало`)
+  }, 2000).unref()
+}
 
 // Renderer сообщает о готовности первым вызовом IPC.launchPaths; до этого и во время перезагрузки пути копятся.
 let rendererReady = false
@@ -673,11 +687,13 @@ function registerIpc(): void {
     const stream = Boolean(options && typeof options === 'object' && (options as { stream?: unknown }).stream === true)
     const collected: TrackSnapshot[] = []
     await readAll(inputs, (tracks) => {
-      // итог копим всегда: в потоковом режиме им добирается то, что не дошло пачками
-      // (рендерер отсекает дубли по пути)
+      // В потоковом режиме треки уходят только пачками; итоговый массив пуст. Иначе после загрузки
+      // тысячи треков копируются в ответ целиком, и main (а с ним окно и перетаскивание) на это время замирает.
+      if (stream) {
+        if (!event.sender.isDestroyed()) event.sender.send(IPC.trackBatch, tracks)
+        return
+      }
       for (const track of tracks) collected.push(track)
-      if (!stream) return
-      if (!event.sender.isDestroyed()) event.sender.send(IPC.trackBatch, tracks)
     })
     return collected
   })
@@ -879,7 +895,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.setLocale, (_event, payload: unknown) => {
-    locale = payload === 'en' ? 'en' : 'ru'
+    locale = payload === 'ru' ? 'ru' : 'en'
     buildMenu()
   })
   ipcMain.handle(IPC.getAppSettings, () => ({ settings: readAppSettings(), hardwareAccelerationLive: hardwareLive }))
@@ -931,6 +947,7 @@ if (!gotLock) {
     registerIpc()
     applyLiveSettings(readAppSettings())
     void detectElevated()
+    watchMainThread()
     createWindow()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

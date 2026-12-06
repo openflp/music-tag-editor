@@ -16,7 +16,7 @@ import {
   type WriteResult
 } from '@shared/types'
 import { describeMedia } from './file-facts'
-import { InputError } from './validate'
+import { InputError } from './paths'
 
 const require = createRequire(import.meta.url)
 const { ByteVector: Bytes, File, Picture, PictureType } = require('node-taglib-sharp') as typeof import('node-taglib-sharp')

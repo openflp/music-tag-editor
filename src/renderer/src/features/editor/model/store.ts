@@ -3,7 +3,7 @@ import { noteFileVisit, stepFileNav } from '@shared/file-nav'
 import { collectHistory } from '@shared/history'
 import { APPLY_FIELDS, emptyHistory, emptyTags } from '@shared/types'
 import { candidatesFor, loadFullCover, plainCover } from '@/entities/track/cover-cache'
-import { buildJobs, coverSame, numberingActive, preparePlan, previewJobs, sameValue, trackDirty, uniformField, type PlanState, type PlanTrack, type WriteChange } from '@shared/plan'
+import { buildJobs, coverSame, numberingActive, preparePlan, previewJobsChunked, sameValue, trackDirty, uniformField, type PlanState, type PlanTrack, type WriteChange } from '@shared/plan'
 import { hasNumberToken, orderWrites } from '@shared/filename'
 import { getPrefs, planTokens, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
 import type { PreviewWords } from '@shared/plan'
@@ -76,6 +76,8 @@ interface EditorState {
   fileNumberSeed: number
   sourceDir: string | null
   savePreview: WriteChange[] | null
+  // Доля готового превью записи (0..1), пока оно считается; null — не считается.
+  savePreviewProgress: number | null
   resetAsk: boolean
   closeAsk: boolean
   clearAsk: boolean
@@ -118,7 +120,7 @@ interface EditorState {
   redoOnce: () => void
   undoTo: (index: number) => void
   redoTo: (index: number) => void
-  requestSave: () => void
+  requestSave: () => Promise<void>
   confirmSave: () => void
   dismissSave: () => void
   requestReset: () => void
@@ -512,6 +514,10 @@ function loadMiss(errors: string[], sawTracks: boolean): string {
 
 // Пачки треков от main идут часто; каждая в сторе — копия массива плюс перерисовка списка.
 // Первую пачку показываем сразу, дальше копим и сбрасываем реже, чтобы список не дрожал.
+// Номер текущего расчёта превью записи: смена номера отменяет устаревший расчёт.
+let previewToken = 0
+const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+
 const LOAD_FLUSH_MS = 320
 const LOAD_FLUSH_ROWS = 240
 // сведения «Информации» подгружаем кусками, чтобы не слать тысячи фактов одним сообщением
@@ -612,6 +618,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   fileNumberSeed: 1,
   sourceDir: null,
   savePreview: null,
+  savePreviewProgress: null,
   resetAsk: false,
   closeAsk: false,
   clearAsk: false,
@@ -957,6 +964,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       playCommand: null,
       nowPlaying: null,
       savePreview: null,
+      savePreviewProgress: null,
       resetAsk: false,
       clearAsk: false,
       loading: false
@@ -1357,7 +1365,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   dismissClose: () => set({ closeAsk: false }),
 
-  requestSave: () => {
+  requestSave: async () => {
     if (get().saving || !window.musicTagEditor) return
     const state = get()
     const plan = planState(state)
@@ -1371,18 +1379,36 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     if (jobs.length > 1 && getPrefs().confirmWrite) {
-      set({ savePreview: previewJobs(state.tracks.map(planOf), plan, previewWords()) })
+      // Превью считается кусками с уступкой потоку: окно не замирает, а список растёт по мере расчёта (как список в сайдбаре).
+      const token = (previewToken += 1)
+      set({ savePreviewProgress: 0 })
+      const preview = await previewJobsChunked(state.tracks.map(planOf), plan, previewWords(), {
+        yieldNow: nextFrame,
+        cancelled: () => token !== previewToken,
+        onProgress: (done, total) => {
+          if (token === previewToken) set({ savePreviewProgress: total ? done / total : 1 })
+        },
+        onPartial: (changes) => {
+          if (token === previewToken) set({ savePreview: changes.slice() })
+        }
+      })
+      if (token !== previewToken || !preview) return
+      set({ savePreview: preview, savePreviewProgress: null })
       return
     }
     void get().saveAll()
   },
 
   confirmSave: () => {
-    set({ savePreview: null })
+    previewToken += 1
+    set({ savePreview: null, savePreviewProgress: null })
     void get().saveAll()
   },
 
-  dismissSave: () => set({ savePreview: null }),
+  dismissSave: () => {
+    previewToken += 1
+    set({ savePreview: null, savePreviewProgress: null })
+  },
 
   saveAll: async () => {
     if (get().saving || !window.musicTagEditor) return
@@ -1399,7 +1425,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const ready = planned.ready
-    set({ saving: true, writeErrors: [], savePreview: null, progress: { current: 0, total: ready.length, path: '' } })
+    set({ saving: true, writeErrors: [], savePreview: null, savePreviewProgress: null, progress: { current: 0, total: ready.length, path: '' } })
     let stopProgress: (() => void) | undefined
     try {
       const withCovers = await withFullCovers(ready, state.tracks)

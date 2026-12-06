@@ -11,7 +11,7 @@ export type ActiveLocale = LocaleId | `pack:${string}`
 const DEFAULT_LOCALE: LocaleId = 'en'
 
 function installerLocale(): LocaleId | null {
-  const value = (window as { musicTagEditor?: { installLocale?: string | null } }).musicTagEditor?.installLocale
+  const value = typeof window === 'undefined' ? null : window.musicTagEditor?.installLocale
   return value === 'ru' || value === 'en' ? value : null
 }
 

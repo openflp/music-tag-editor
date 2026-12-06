@@ -2,7 +2,7 @@ import { readdir, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_FILES, clampMaxFiles, emptyTags, emptyTech, type TrackSnapshot } from '@shared/types'
 import { readTrack } from './tag-io'
-import { isAudioPath } from './validate'
+import { isAudioPath } from './paths'
 
 const MAX_DEPTH = 6
 const READ_BATCH = 48

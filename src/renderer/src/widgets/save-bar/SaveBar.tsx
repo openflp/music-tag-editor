@@ -15,6 +15,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
+import { fileOffsets, fileRange, readSaveMetrics } from './save-layout'
 import { FadeText } from '@/shared/ui/fade-text'
 import { CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, FileIcon, FolderOutIcon, MoreIcon, RedoIcon, RestoreIcon, SearchIcon, TrashIcon, UndoIcon } from '@/shared/ui/icons'
 import { ariaChord, formatChord, getPrefs, useShortcut } from '@/features/settings/prefs'
@@ -821,8 +822,8 @@ function Marked({ text, needle, soft = false }: { text: string; needle: string; 
 }
 
 // Окно записи открывается сразу по клику, а превью строится уже после первой отрисовки:
-// пока requestSave считает список, в окне крутится спиннер. Все места, где вызывается requestSave
-// (кнопка, меню, горячая клавиша), должны идти через useStartSave.
+// пока requestSave считает список кусками, в окне крутится спиннер, а готовые файлы уже показываются (как в сайдбаре). Диалог открывается и по прогрессу в сторе,
+// поэтому вызов requestSave напрямую (горячая клавиша, меню) тоже показывает окно; useStartSave лишь открывает его раньше.
 let pendingSave = false
 let cancelledSave = false
 const pendingListeners = new Set<() => void>()
@@ -856,7 +857,7 @@ export function useStartSave() {
     }
     cancelledSave = false
     setPendingSave(true)
-    // два кадра: окно и спиннер успевают отрисоваться до тяжёлого подсчёта
+    // два кадра: окно и полоса успевают отрисоваться до подсчёта
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         void Promise.resolve()
@@ -872,9 +873,9 @@ export function useStartSave() {
   }, [requestSave, dismissSave])
 }
 
-// Файлы в списке выводятся пачками: первые видны сразу, остальные добавляются по кадрам, не блокируя окно.
-const SAVE_FIRST = 24
-const SAVE_STEP = 60
+// Список превью виртуальный (как в сайдбаре): в DOM только файлы у видимой части плюс запас.
+const SAVE_OVERSCAN_PX = 240
+const SAVE_VIEW_GUESS = 360
 
 // Окно «Записать теги в N файлов»: превью изменений с поиском. Поиск только фильтрует показ,
 // записываются ВСЕ файлы из preview.
@@ -882,13 +883,16 @@ function SaveDialog() {
   const { locale, pack } = useI18n()
   const preview = useEditor((state) => state.savePreview)
   const saving = useEditor((state) => state.saving)
+  const previewProgress = useEditor((state) => state.savePreviewProgress)
   const confirmSave = useEditor((state) => state.confirmSave)
   const dismissSave = useEditor((state) => state.dismissSave)
   const [query, setQuery] = useState('')
   const count = preview?.length ?? 0
   const needle = query.trim().toLowerCase()
   const pending = usePendingSave()
-  const loading = !preview && pending
+  // Превью может считаться и без useStartSave (Ctrl+S, меню): тогда признак — прогресс расчёта в сторе.
+  const previewing = previewProgress !== null
+  const loading = !preview && (pending || previewing)
   const shown = useMemo(
     () =>
       !preview || !needle
@@ -896,15 +900,44 @@ function SaveDialog() {
         : preview.filter((file) => file.name.toLowerCase().includes(needle) || file.lines.some((line) => line.toLowerCase().includes(needle))),
     [preview, needle]
   )
-  const [visible, setVisible] = useState(SAVE_FIRST)
   const total = shown?.length ?? 0
-  const rendering = visible < total
-  useEffect(() => setVisible(SAVE_FIRST), [preview, needle])
-  useEffect(() => {
-    if (visible >= total) return
-    const frame = requestAnimationFrame(() => setVisible((current) => current + SAVE_STEP))
-    return () => cancelAnimationFrame(frame)
-  }, [visible, total])
+  const metrics = useMemo(() => readSaveMetrics(), [])
+  const layout = useMemo(() => fileOffsets((shown ?? []).map((file) => file.lines.length), metrics), [shown, metrics])
+  // Положение прокрутки округляется до строки: окно меняется не чаще, чем нужно.
+  const [scroll, setScroll] = useState({ row: 0, view: SAVE_VIEW_GUESS })
+  const range = useMemo(
+    () => fileRange(layout, scroll.row * metrics.row, scroll.view, SAVE_OVERSCAN_PX),
+    [layout, scroll, metrics.row]
+  )
+  const scrollRef = useRef<{ current: HTMLDivElement | null } | null>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const windowRef = useRef<HTMLDivElement>(null)
+  const scrollFrame = useRef(0)
+  const onScroll = useCallback(
+    (event: { currentTarget: HTMLDivElement }) => {
+      const el = event.currentTarget
+      cancelAnimationFrame(scrollFrame.current)
+      scrollFrame.current = requestAnimationFrame(() => {
+        const row = Math.floor(el.scrollTop / metrics.row)
+        const view = el.clientHeight || SAVE_VIEW_GUESS
+        setScroll((current) => (current.row === row && current.view === view ? current : { row, view }))
+      })
+    },
+    [metrics.row]
+  )
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), [])
+  // Высота холста и сдвиг окна задаются через CSSOM (inline-стили в разметке запрещены CSP), как в сайдбаре.
+  useLayoutEffect(() => {
+    if (canvasRef.current) canvasRef.current.style.height = `${layout[layout.length - 1] ?? 0}px`
+  }, [layout])
+  useLayoutEffect(() => {
+    if (windowRef.current) windowRef.current.style.transform = `translateY(${layout[range.start] ?? 0}px)`
+  }, [layout, range.start])
+  // Новый поиск или новое превью — список с начала.
+  useLayoutEffect(() => {
+    scrollRef.current?.current?.scrollTo({ top: 0 })
+    setScroll((current) => (current.row === 0 ? current : { ...current, row: 0 }))
+  }, [needle, preview === null])
   const ru = String(locale).startsWith('ru')
   const searchLabel = ru ? 'Поиск по файлам' : 'Search files'
   const foundLabel = ru ? `Найдено файлов: ${total} из ${count}` : `Files found: ${total} of ${count}`
@@ -915,7 +948,7 @@ function SaveDialog() {
 
   return (
     <Dialog
-      open={Boolean(preview) || pending}
+      open={Boolean(preview) || pending || previewing}
       onOpenChange={(open) => {
         if (open || saving) return
         if (preview) {
@@ -924,11 +957,15 @@ function SaveDialog() {
         }
         cancelledSave = true
         setPendingSave(false)
+        dismissSave()
       }}
     >
       <DialogContent className="ask-dialog save-dialog" size="lg" closeLabel={pack.close} showCloseButton={!saving} data-no-track-nav="">
         <DialogHeader>
-          <DialogTitle>{loading ? pack.writeTags : pack.askSaveTitle(count, fileWord(count, pack))}</DialogTitle>
+          <DialogTitle>
+            {loading ? pack.writeTags : pack.askSaveTitle(count, fileWord(count, pack))}
+            {previewing && !loading ? <span className="list-spinner" role="status" aria-label={pack.refreshing} /> : null}
+          </DialogTitle>
           <DialogDescription>{loading ? '\u00A0' : pack.askSaveBody}</DialogDescription>
         </DialogHeader>
         <DialogBody className="save-body">
@@ -953,31 +990,37 @@ function SaveDialog() {
             ) : null}
           </div>
           <div className="save-list">
-            <AxisScroll className="save-scroll" watch={`${count}:${needle}:${visible}:${loading}`} shade>
-              {(ref) => (
-                <div ref={ref} className="save-preview" aria-busy={loading || rendering || undefined}>
+            <AxisScroll className="save-scroll" watch={`${count}:${needle}:${loading}`} extent={layout[layout.length - 1] ?? 0} shade>
+              {(ref) => {
+                scrollRef.current = ref
+                return (
+                <div ref={ref} className="save-preview" onScroll={onScroll} aria-busy={loading || previewing || undefined}>
                   {loading ? <div className="save-loading fill" role="status"><span className="cmd-spinner" aria-hidden="true" /></div> : null}
                   {needle && shown?.length === 0 ? <p className="save-empty">{pack.nothingFound}</p> : null}
-                  {shown?.slice(0, visible).map((file) => (
-                    <section key={file.path} className="save-file" aria-label={file.name}>
-                      <div className="save-file-head">
-                        <Hint label={<span>{file.name}</span>} side="top" align="start" pass>
-                          <b>
-                            <Marked text={file.name} needle={needle} soft />
-                          </b>
-                        </Hint>
-                        <span className="save-file-count">{file.lines.length}</span>
-                      </div>
-                      <ul>
-                        {file.lines.map((line, index) => (
-                          <SaveLine key={`${index}-${line}`} line={line} needle={needle} />
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                  {rendering ? <div className="save-loading" role="status"><span className="cmd-spinner" aria-hidden="true" /></div> : null}
+                  <div ref={canvasRef} className="save-canvas">
+                    <div ref={windowRef} className="save-window">
+                      {shown?.slice(range.start, range.end).map((file, index) => (
+                        <section key={file.path} className="save-file" data-first={range.start + index === 0 ? '' : undefined} aria-label={file.name}>
+                          <div className="save-file-head">
+                            <Hint label={<span>{file.name}</span>} side="top" align="start" pass>
+                              <b>
+                                <Marked text={file.name} needle={needle} />
+                              </b>
+                            </Hint>
+                            <span className="save-file-count">{file.lines.length}</span>
+                          </div>
+                          <ul>
+                            {file.lines.map((line, lineIndex) => (
+                              <SaveLine key={`${lineIndex}-${line}`} line={line} needle={needle} />
+                            ))}
+                          </ul>
+                        </section>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              )}
+                )
+              }}
             </AxisScroll>
           </div>
         </DialogBody>
@@ -985,7 +1028,7 @@ function SaveDialog() {
           <button type="button" className="btn" onClick={dismissSave} disabled={saving}>
             <span>{pack.cancel}</span>
           </button>
-          <button type="button" className="btn primary" onClick={confirmSave} disabled={saving || loading} aria-busy={saving || undefined} autoFocus>
+          <button type="button" className="btn primary" onClick={confirmSave} disabled={saving || loading || previewing} aria-busy={saving || undefined} autoFocus>
             <CheckIcon aria-hidden="true" />
             <span>{saving ? pack.saving : pack.write}</span>
           </button>
