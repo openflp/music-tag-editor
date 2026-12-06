@@ -597,7 +597,9 @@ export function EmptyStage({
   return (
     <div className="empty-stage">
       <div className="empty-hero">
-        <img className="empty-mark" alt="" src={`${import.meta.env.BASE_URL}icon-mono.png`} />
+        <div className="empty-mark">
+          <img alt="" draggable={false} src={`${import.meta.env.BASE_URL}icon-mono.png`} />
+        </div>
         <strong>{pack.dropHere}</strong>
         <div className="empty-actions">
           <button type="button" className="btn primary" onClick={onOpenFiles}>

@@ -40,11 +40,11 @@ import {
   useShortcut,
   type ShortcutId
 } from '@/features/settings/prefs'
-import { auditLanguagePacks, languagePacks, menuLocaleOf, removeLanguagePack, saveLanguagePack, useI18n, type ActiveLocale } from '@/shared/i18n'
+import { languagePacks, menuLocaleOf, removeLanguagePack, saveLanguagePack, useI18n, type ActiveLocale } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Collapse as SharedCollapse } from '@/shared/ui/collapse'
 import { HelpTip } from '@/shared/ui/help-tip'
-import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
+import { CheckIcon, ChevronRightIcon, CloseIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 
 const SIDE_MIN = 148
 const SIDE_MAX = 260
@@ -107,6 +107,26 @@ const TOKEN_LABEL: Record<string, keyof Pack> = {
 export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'system' | 'updates'
 type SectionId = SettingsSection
 
+const SECTION_KEY = 'mte.settings.section'
+const SECTION_IDS: readonly SectionId[] = ['language', 'shortcuts', 'operators', 'writing', 'playback', 'system', 'updates']
+
+function readStoredSection(): SectionId {
+  try {
+    const raw = window.localStorage.getItem(SECTION_KEY)
+    return SECTION_IDS.find((id) => id === raw) ?? 'language'
+  } catch {
+    return 'language'
+  }
+}
+
+function writeStoredSection(id: SectionId) {
+  try {
+    window.localStorage.setItem(SECTION_KEY, id)
+  } catch {
+    // хранилище недоступно: вкладка просто не запоминается
+  }
+}
+
 function keepSelect(event: { preventDefault: () => void; target: EventTarget | null }) {
   const target = event.target
   if (!(target instanceof Element)) return
@@ -114,7 +134,7 @@ function keepSelect(event: { preventDefault: () => void; target: EventTarget | n
 }
 
 function sectionItems(id: SectionId, pack: Pack, extra: string[]): string[] {
-  if (id === 'language') return [pack.language, pack.settingsPacks, pack.settingsPackLoad, pack.settingsPackSample, pack.settingsPackCheck, pack.settingsPackName, pack.settingsPackBase, 'Русский', 'English', ...extra]
+  if (id === 'language') return [pack.language, pack.settingsPacks, pack.settingsPackLoad, pack.settingsPackSample, pack.settingsPackName, pack.settingsPackBase, 'Русский', 'English', ...extra]
   if (id === 'shortcuts') return [pack.settingsShortcuts, ...extra]
   if (id === 'operators') {
     return [pack.settingsOperators, pack.settingsCustom, pack.settingsBuiltin, pack.settingsNumbering, pack.settingsNumberStart, pack.settingsNumberWidth, ...NAME_TOKENS.map((item) => item.token), ...extra]
@@ -166,13 +186,13 @@ function RowTitle({ title, hint, htmlFor }: { title: string; hint?: string; html
   )
 }
 
-export function SettingsDialog({ open, onClose, section: requested = 'language' }: { open: boolean; onClose: () => void; section?: SettingsSection }) {
+export function SettingsDialog({ open, onClose, section: requested }: { open: boolean; onClose: () => void; section?: SettingsSection }) {
   const { locale, pack, setLocale } = useI18n()
   const prefs = usePrefs()
   const app = useAppSettings()
   const notify = useEditor((state) => state.notify)
   const [query, setQuery] = useState('')
-  const [section, setSection] = useState<SectionId>(requested)
+  const [section, setSection] = useState<SectionId>(() => requested ?? readStoredSection())
   const [capture, setCapture] = useState<ShortcutId | null>(null)
   const [conflict, setConflict] = useState<{ id: ShortcutId; chord: string; others: ShortcutId[] } | null>(null)
   const [name, setName] = useState('')
@@ -203,9 +223,6 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
     setEditValue(item.value)
   }
   const [loadingPack, setLoadingPack] = useState(false)
-  const [packMarks, setPackMarks] = useState<Record<string, boolean> | null>(null)
-  const [packStamp, setPackStamp] = useState(0)
-  const [packBroken, setPackBroken] = useState<string[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
   const widthRef = useRef(176)
   const [side, setSide] = useState(176)
@@ -237,8 +254,14 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
       return
     }
     setQuery('')
-    setSection(requested)
+    // Явно запрошенная секция (справка, сочетание клавиш) побеждает; иначе — последняя открытая.
+    setSection(requested ?? readStoredSection())
   }, [open, requested])
+
+  // Запоминаем вкладку только при обычном выборе: поиск временно подменяет секцию и память не трогает.
+  useEffect(() => {
+    if (open && !needle) writeStoredSection(section)
+  }, [open, section, needle])
 
   useEffect(() => {
     if (!sections.length) return
@@ -347,20 +370,6 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
     } finally {
       setLoadingPack(false)
     }
-  }
-
-  const checkPacks = () => {
-    const result = auditLanguagePacks()
-    const marks: Record<string, boolean> = {}
-    const broken: string[] = []
-    for (const row of result.rows) {
-      marks[row.id] = row.ok
-      if (!row.ok) broken.push(row.name)
-    }
-    setPackMarks(marks)
-    setPackStamp((stamp) => stamp + 1)
-    setPackBroken(broken)
-    if (result.failed && broken.length === 0) notify({ kind: 'err', text: pack.settingsPackBroken })
   }
 
   const onNavKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -508,17 +517,11 @@ export function SettingsDialog({ open, onClose, section: requested = 'language' 
                           <span><Hl text={pack.settingsPackSample} /></span>
                         </button>
                       </span>
-                      <Hint label={pack.settingsPackCheck}>
-                        <button type="button" className="icon-btn" aria-label={pack.settingsPackCheck} onClick={checkPacks}>
-                          <CircleCheckIcon />
-                        </button>
-                      </Hint>
                     </>
                   }
                 >
-                  <LanguageTable locale={locale} marks={packMarks} stamp={packStamp} onSelect={setLocale} />
+                  <LanguageTable locale={locale} onSelect={setLocale} />
                 </ListCard>
-                {packBroken.length > 0 ? <p className="settings-hint" role="alert">{pack.settingsPackBroken}: {packBroken.join(', ')}</p> : null}
               </section>
             ) : null}
             {section === 'shortcuts' ? (
@@ -965,7 +968,7 @@ function SettingSwitch({ title, hint, on, onChange }: { title: string; hint: str
 type LangDrag = { id: string; from: number; to: number; dy: number; h: number; settling: boolean }
 
 /** Язык приложения — строка на первом месте: перетащили пакет наверх, он и выбран. Тянуть можно за любое свободное место строки. */
-function LanguageTable({ locale, marks, stamp, onSelect }: { locale: ActiveLocale; marks: Record<string, boolean> | null; stamp: number; onSelect: (next: ActiveLocale) => void }) {
+function LanguageTable({ locale, onSelect }: { locale: ActiveLocale; onSelect: (next: ActiveLocale) => void }) {
   const { pack } = useI18n()
   const prefs = usePrefs()
   const dropped = useRef('')
@@ -1094,8 +1097,6 @@ function LanguageTable({ locale, marks, stamp, onSelect }: { locale: ActiveLocal
             <span className="lang-text">
               <span className="lang-title">
                 <span className="lang-name"><Hl text={row.name} /></span>
-                {marks && marks[row.id] === true ? <span key={`ok-${stamp}`} className="settings-tag settings-tag-in">{pack.settingsPackIntact}</span> : null}
-                {marks && marks[row.id] === false ? <span key={`bad-${stamp}`} className="settings-tag bad settings-tag-in">{pack.settingsPackDamaged}</span> : null}
               </span>
               <span className="lang-base"><Hl text={row.base} /></span>
             </span>

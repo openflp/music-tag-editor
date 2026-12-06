@@ -56,7 +56,7 @@ html, body, #root {
   user-select: none;
   -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  text-rendering: optimizelegibility;
 }
 
 button, input, textarea { font: inherit; color: inherit; }
@@ -181,7 +181,7 @@ textarea {
   height: 10px;
   display: block;
   flex: none;
-  fill: currentColor;
+  fill: currentcolor;
 }
 
 .cet-titlebar.cet-windows.inactive .cet-control-icon:not(.cet-control-close):hover {
@@ -785,7 +785,14 @@ textarea {
   cursor: default;
 }
 
-[data-slot="menubar-checkbox-item"] {
+:is(
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"]
+) {
   position: relative;
   padding-right: 32px;
 }
@@ -944,7 +951,7 @@ textarea {
   cursor: pointer;
 }
 
-.mte-menubar-content .mte-menu-tick {
+.menu-tick {
   position: absolute;
   top: 50%;
   right: 10px;
@@ -954,6 +961,12 @@ textarea {
   align-items: center;
   justify-content: center;
   transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.menu-tick svg {
+  width: 16px;
+  height: 16px;
 }
 
 .menu-anchor { position: relative; }
@@ -1532,7 +1545,7 @@ label.menu-item { cursor: pointer; }
   height: 12px;
   flex: none;
   border: 2px solid var(--spinner-track);
-  border-top-color: currentColor;
+  border-top-color: currentcolor;
   border-radius: 50%;
   animation: cmd-spin 0.7s linear infinite;
 }
@@ -1902,6 +1915,15 @@ label.menu-item { cursor: pointer; }
   padding-bottom: 76px;
 }
 
+.empty-hero {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
 .empty-stage strong { font-size: var(--fs-lg); font-weight: 600; margin-top: 6px; }
 
 .empty-mark {
@@ -1912,6 +1934,17 @@ label.menu-item { cursor: pointer; }
   border-radius: var(--r-card);
   background: var(--card);
   color: var(--text);
+  overflow: hidden;
+}
+
+.empty-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 .empty-actions {
@@ -2826,7 +2859,7 @@ label.menu-item { cursor: pointer; }
   box-shadow: var(--shadow-float);
   transition: transform 240ms var(--ease-panel), opacity 180ms ease;
   border-radius: var(--r-panel);
-  min-height: 54px;
+  min-height: var(--player-h);
 }
 
 .player.player-off {
@@ -4191,8 +4224,24 @@ label.menu-item { cursor: pointer; }
   transition: bottom 240ms var(--ease-panel);
 }
 
+/* Высота полосы приходит из Player (--player-band). Снизу — поле плеера и зазор, без константы 54px. */
 body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
-  bottom: calc(8px + 54px + 8px);
+  bottom: calc(var(--sp-2) + var(--player-band, var(--player-h)) + var(--sp-2));
+}
+
+/* Скрытый плеер: тост уезжает вниз за край окна. Открытый — только вверх на зазор и в прозрачность, не через полосу. */
+[data-slot="toast"][data-starting-style] {
+  transform: translateY(150%);
+}
+
+[data-slot="toast"][data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+  transform: translateY(150%);
+}
+
+body:has(.player:not(.player-off)) [data-slot="toast"][data-starting-style],
+body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+  opacity: 0;
+  transform: translateY(calc(var(--sp-2) * -1));
 }
 
 [data-slot="toast"] {
@@ -4375,12 +4424,16 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
   white-space: nowrap;
 }
 
+/* !important: утилита Tailwind backdrop-blur-xs в сборке может оказаться позже этого правила.
+   Размытие делает только стекло окна (.command-glass, .settings-window); оверлей лишь затемняет. */
+/* stylelint-disable declaration-no-important */
 [data-slot="dialog-overlay"] {
   z-index: var(--z-dialog);
   background: var(--scrim);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
+/* stylelint-enable declaration-no-important */
 
 [data-slot="dialog-overlay"]:has(+ .command-glass),
 [data-slot="dialog-overlay"]:has(+ .settings-window) {
@@ -5119,6 +5172,8 @@ body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
 .settings-window .cmd-scroll-body {
   overflow: auto;
   scrollbar-width: none;
+  /* Полоса не меняет ширину колонки при появлении прокрутки. */
+  scrollbar-gutter: stable;
   outline: none;
 }
 
@@ -6155,7 +6210,7 @@ kbd {
   flex-direction: column;
   gap: 8px;
   padding: 20px;
-  box-shadow: var(--highlight), 0 24px 64px rgb(0 0 0 / 0.45);
+  box-shadow: var(--highlight), var(--shadow-crash);
   border: 1px solid var(--hairline-strong, var(--fill-3));
   background: var(--panel);
   border-radius: var(--r-panel, 22px);
@@ -6495,7 +6550,7 @@ kbd {
 .save-dialog {
   --edge-surface: var(--panel);
   --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
-  --edge-shade: rgb(0 0 0 / 0.35);
+  --edge-shade: var(--edge-shade-soft);
   /* тень краёв списка (общая — 0.55) */
   padding: 0;
   gap: 0;
@@ -6780,6 +6835,39 @@ kbd {
 .drag-overlay.on,
 .drag-catch.on {
   -webkit-app-region: no-drag;
+}
+
+/* Страница не прокручивается, поэтому блокировка прокрутки у модальных окон Radix (react-remove-scroll)
+   не должна добавлять body отступ вместо полосы: из-за него шапка и содержимое смещались на пиксели.
+   !important нужен, чтобы перекрыть inline-стили библиотеки. */
+/* stylelint-disable declaration-no-important */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px;
+}
+/* stylelint-enable declaration-no-important */
+
+/* Прокручиваемое содержимое под заголовком не должно оставаться no-drag.
+   Electron собирает области -webkit-app-region по прямоугольникам элементов и не учитывает обрезку
+   по overflow. .shell задаёт no-drag, свойство наследуется, и распорка .track-canvas (высота всего списка)
+   вместе со строками при прокрутке уезжает вверх и перекрывает заголовок: menubar над сайдбаром
+   перестаёт двигать окно, пока список не вернут наверх. То же у колонок редактора под заголовком.
+   Для содержимого скролл-контейнеров наследование снимается; клики не страдают: сами контейнеры
+   лежат ниже заголовка внутри no-drag-предков (.sidebar, .workspace). */
+.track-list,
+.track-list *,
+.groups:is(.main-pane, .note-pane, .file-pane),
+.groups:is(.main-pane, .note-pane, .file-pane) *,
+.file-pane,
+.file-pane *,
+.info-pane,
+.info-pane *,
+.cover-col,
+.cover-col *,
+.recent-list,
+.recent-list * {
+  -webkit-app-region: initial;
 }
 
 /* macOS: используются нативные кнопки управления окном (в main: frame: true и trafficLightPosition)
@@ -7324,8 +7412,8 @@ kbd {
 .head-title-row > .head-title { flex: 0 1 auto; }
 
 /* ── Плеер: высота не зависит от наличия обложки ──
-   Обложка скрывается на узком редакторе. Без фиксированной высоты отступы списка и тостов,
-   рассчитанные под 54px, на малой ширине давали бы лишние 10px и скачок при изменении размера. */
+   Обложка скрывается на узком редакторе. Список держит нижний отступ 76px.
+   Тост читает фактическую высоту полосы (--player-band), а не константу 54px. */
 
 /* ── Узкий редактор ── */
 
@@ -7769,9 +7857,15 @@ kbd {
 
 .settings-help {
   flex: none;
+  box-sizing: border-box;
   width: 20px;
   height: 20px;
+  min-width: 20px;
+  min-height: 20px;
   color: var(--faint);
+  /* Без transform и анимации размеров: кнопка не смещается при открытии окна. */
+  transform: none;
+  transition: color var(--dur-1) ease;
 }
 
 .settings-help:hover { color: var(--text); }
@@ -7935,6 +8029,8 @@ kbd {
 .settings-window .settings-page-head {
   height: var(--sg-row-h);
   min-height: var(--sg-row-h);
+  max-height: var(--sg-row-h);
+  flex: none;
   padding: 0 var(--sg-gutter);
 }
 
@@ -8124,7 +8220,7 @@ kbd {
   z-index: 2;
   cursor: grabbing;
   background: color-mix(in srgb, var(--white) 10%, var(--card));
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4), inset 0 0 0 1px var(--hairline-strong);
+  box-shadow: var(--shadow-row-lift), inset 0 0 0 1px var(--hairline-strong);
 }
 
 .settings-window .lang-row.shifting,
@@ -8138,7 +8234,8 @@ kbd {
 
 .settings-bar .settings-close { margin-left: 0; }
 
-.settings-max svg { animation: settings-max-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+/* Анимируется только после нажатия (атрибут data-toggled): при открытии окна кнопка неподвижна. */
+.settings-max[data-toggled] svg { animation: settings-max-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
 
 @keyframes settings-max-pop {
   from { opacity: 0; transform: scale(0.6) rotate(-12deg); }

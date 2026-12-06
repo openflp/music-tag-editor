@@ -71,12 +71,21 @@ function applyTitlebarHeight(bar: CustomTitlebar): void {
   syncTitlebarOverlayVars()
 }
 
+// Язык, выбранный в установщике, main передаёт аргументом окна (--mte-locale=ru|en).
+export function launchLocale(): LocaleId | null {
+  const arg = process.argv.find((item) => item.startsWith('--mte-locale='))
+  const value = arg?.slice('--mte-locale='.length)
+  return value === 'ru' || value === 'en' ? value : null
+}
+
 function storedLocale(): LocaleId {
   try {
-    return localStorage.getItem('mte.locale') === 'en' ? 'en' : 'ru'
+    const raw = localStorage.getItem('mte.locale')
+    if (raw === 'en' || raw === 'ru') return raw
   } catch {
-    return 'ru'
+    // storage unavailable: берём язык установщика
   }
+  return launchLocale() ?? 'en'
 }
 
 function windowTips(locale: LocaleId) {
@@ -125,8 +134,16 @@ export function initCustomTitlebar(): void {
       const next = (event as CustomEvent).detail === 'en' ? 'en' : 'ru'
       applyWindowTips(bar, next)
     })
+    // Размер окна меняется кадрами (maximize, диалог): пересчитываем, когда ширина устоялась два кадра подряд.
+    let resizeFrame = 0
     window.addEventListener('resize', () => {
-      syncTitlebarOverlayVars()
+      cancelAnimationFrame(resizeFrame)
+      const width = window.innerWidth
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = requestAnimationFrame(() => {
+          if (window.innerWidth === width) syncTitlebarOverlayVars()
+        })
+      })
     })
     bar.onWindowFullScreen = (fullscreen: boolean) => {
       document.documentElement.toggleAttribute('data-titlebar-fullscreen', fullscreen)

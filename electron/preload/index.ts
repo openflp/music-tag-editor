@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { initCustomTitlebar, titlebarOverlayColors } from './titlebar'
+import { initCustomTitlebar, launchLocale, titlebarOverlayColors } from './titlebar'
 import type { StoredRhythm } from '@shared/analysis'
 import type { LanguagePack } from '@shared/language-pack'
 import type { ReleaseInfo } from '@shared/update'
@@ -21,6 +21,8 @@ import {
 
 const api = {
   platform: process.platform,
+  // Язык из установщика (null, если не выбран): renderer берёт его, пока пользователь сам не переключил язык.
+  installLocale: launchLocale(),
   openFiles: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFiles),
   openFolder: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFolder),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(IPC.pickFolder),
@@ -80,6 +82,14 @@ const api = {
   loadLanguagePack: (): Promise<LanguagePack | null> => ipcRenderer.invoke(IPC.loadLanguagePack),
   setShortcuts: (shortcuts: NativeShortcuts): Promise<void> => ipcRenderer.invoke(IPC.setShortcuts, shortcuts),
   confirmClose: (): Promise<void> => ipcRenderer.invoke(IPC.closeConfirm, true),
+  // Пути из командной строки (пункты меню Проводника). Первый вызов забирает накопленные при запуске.
+  takeLaunchPaths: (): Promise<string[]> => ipcRenderer.invoke(IPC.launchPaths),
+  onOpenPaths: (callback: (paths: string[]) => void): (() => void) => {
+    const listener = (_event: unknown, payload: string[]) => callback(payload)
+    ipcRenderer.on(IPC.openPaths, listener)
+    return () => ipcRenderer.removeListener(IPC.openPaths, listener)
+  },
+  isElevated: (): Promise<boolean> => ipcRenderer.invoke(IPC.elevated),
   onCloseQuery: (callback: () => void): (() => void) => {
     const listener = () => callback()
     ipcRenderer.on(IPC.closeQuery, listener)

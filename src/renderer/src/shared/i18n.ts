@@ -8,6 +8,13 @@ const MAX_PACKS = 8
 
 export type ActiveLocale = LocaleId | `pack:${string}`
 
+const DEFAULT_LOCALE: LocaleId = 'en'
+
+function installerLocale(): LocaleId | null {
+  const value = (window as { musicTagEditor?: { installLocale?: string | null } }).musicTagEditor?.installLocale
+  return value === 'ru' || value === 'en' ? value : null
+}
+
 function readPacks(): LanguagePack[] {
   try {
     const raw = localStorage.getItem(PACKS_KEY)
@@ -36,7 +43,8 @@ function readLocale(packs: LanguagePack[]): ActiveLocale {
   } catch {
     /* storage can be unavailable */
   }
-  return 'ru'
+  // Выбора пользователя ещё нет: язык из установщика, иначе английский.
+  return installerLocale() ?? DEFAULT_LOCALE
 }
 
 let packs = readPacks()
@@ -48,7 +56,7 @@ interface LocaleSnap {
 }
 
 let snapshot: LocaleSnap = { locale: current, revision: 0 }
-const serverSnapshot: LocaleSnap = { locale: 'ru', revision: 0 }
+const serverSnapshot: LocaleSnap = { locale: DEFAULT_LOCALE, revision: 0 }
 const listeners = new Set<() => void>()
 
 function publish(): void {
@@ -71,7 +79,7 @@ export function languagePacks(): LanguagePack[] {
 export function menuLocaleOf(next: ActiveLocale = current): LocaleId {
   if (next === 'en' || next === 'ru') return next
   const found = packs.find((item) => `pack:${item.id}` === next)
-  return found?.base ?? 'ru'
+  return found?.base ?? DEFAULT_LOCALE
 }
 
 function applyDocument(next: ActiveLocale): void {
@@ -89,7 +97,7 @@ export function getLocale(): ActiveLocale {
 function packForActive(locale: ActiveLocale): Pack {
   if (locale === 'ru' || locale === 'en') return packFor(locale)
   const found = packs.find((item) => `pack:${item.id}` === locale)
-  if (!found) return packFor('ru')
+  if (!found) return packFor(DEFAULT_LOCALE)
   return applyLanguagePack(found.base, found.strings)
 }
 
@@ -130,53 +138,11 @@ export function saveLanguagePack(pack: LanguagePack): LanguagePack {
   return clean
 }
 
-export interface PackAuditRow {
-  id: string
-  name: string
-  ok: boolean
-}
-
-/** Сверяет сохранённый JSON с правилами пакета. Встроенные языки всегда целые. */
-export function auditLanguagePacks(): { rows: PackAuditRow[]; failed: boolean } {
-  const builtin: PackAuditRow[] = [
-    { id: 'ru', name: 'Русский', ok: true },
-    { id: 'en', name: 'English', ok: true }
-  ]
-  let raw: string | null
-  try {
-    raw = localStorage.getItem(PACKS_KEY)
-  } catch {
-    return { rows: builtin, failed: true }
-  }
-  if (!raw) {
-    return { rows: [...builtin, ...packs.map((item) => ({ id: item.id, name: item.name, ok: true }))], failed: false }
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw) as unknown
-  } catch {
-    return { rows: builtin, failed: true }
-  }
-  if (!Array.isArray(parsed)) return { rows: builtin, failed: true }
-  const custom: PackAuditRow[] = parsed.slice(0, MAX_PACKS).map((item, index) => {
-    try {
-      const pack = parseLanguagePack(item)
-      return { id: pack.id, name: pack.name, ok: true }
-    } catch {
-      const name = item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string'
-        ? (item as { name: string }).name.trim() || String(index + 1)
-        : String(index + 1)
-      return { id: `broken:${index}`, name, ok: false }
-    }
-  })
-  return { rows: [...builtin, ...custom], failed: false }
-}
-
 export function removeLanguagePack(id: string): void {
   packs = packs.filter((item) => item.id !== id)
   storePacks()
   if (current === `pack:${id}`) {
-    current = 'ru'
+    current = installerLocale() ?? DEFAULT_LOCALE
     try {
       localStorage.setItem(KEY, current)
     } catch {

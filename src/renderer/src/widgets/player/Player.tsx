@@ -156,6 +156,22 @@ function blurUnlessKeyboard(input: Element | null | undefined) {
 }
 
 export function Player({ hidden = false }: { hidden?: boolean }) {
+  const frameRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const node = frameRef.current
+    if (!node) return
+    const root = document.documentElement
+    const publish = () => {
+      root.style.setProperty('--player-band', `${node.offsetHeight}px`)
+    }
+    publish()
+    const observer = new ResizeObserver(publish)
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--player-band')
+    }
+  }, [])
   const trackCount = useEditor((state) => state.tracks.length)
   const soloPath = useEditor((state) => (state.selected.length === 1 ? state.selected[0] : ''))
   // Ctrl/Shift-клик, который расширяет выделение, уже содержащее играющий трек, не должен рвать
@@ -596,7 +612,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   }
 
   return (
-    <footer className={hidden ? 'player player-off' : 'player'} aria-label={pack.player} aria-hidden={hidden || undefined} inert={hidden ? true : undefined}>
+    <footer ref={frameRef} className={hidden ? 'player player-off' : 'player'} aria-label={pack.player} aria-hidden={hidden || undefined} inert={hidden ? true : undefined}>
       <audio key={audioSlot} ref={audioRef} preload="auto" />
       <div className="player-art">
         {cover ? <img alt="" src={coverSrc(cover.mime, cover.dataBase64)} /> : (

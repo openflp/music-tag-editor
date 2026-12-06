@@ -219,6 +219,7 @@ export type MenuCommand =
   | 'quit'
   | 'alwaysOnTop'
   | 'helpShortcuts'
+  | 'about'
   | 'github'
   | 'report'
   | `tab:${SheetTab}`
@@ -293,6 +294,9 @@ export const IPC = {
   loadLanguagePack: 'app:language-pack',
   closeQuery: 'window:close-query',
   closeConfirm: 'window:close-confirm',
+  launchPaths: 'app:launch-paths',
+  openPaths: 'app:open-paths',
+  elevated: 'app:elevated',
   menu: 'menu:command'
 } as const
 

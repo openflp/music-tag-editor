@@ -1,6 +1,7 @@
-import { dirname, join, parse } from 'node:path'
+import { dirname, join, parse, resolve } from 'node:path'
+import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, utilityProcess, type UtilityProcess } from 'electron'
 import { packFor, type LocaleId } from '@shared/i18n'
@@ -16,7 +17,7 @@ import { readAppSettings, readBounds, readFileLimit, readHistory, pushHistory, w
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
 import { orderWrites } from '@shared/filename'
 import { fetchVersions } from '../services/updates'
-import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
+import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -70,7 +71,19 @@ function resolveAppIcon(file: string): string | undefined {
 }
 let win: BrowserWindow | null = null
 let crashDialog = false
-let locale: LocaleId = 'ru'
+// Язык без выбора пользователя: файл установщика, иначе английский. Дальше его задаёт renderer через IPC.setLocale.
+function readInstallerLocale(): LocaleId | null {
+  if (!app.isPackaged) return null
+  try {
+    const value = readFileSync(join(dirname(process.execPath), 'install-locale.txt'), 'utf8').trim()
+    return value === 'ru' || value === 'en' ? value : null
+  } catch {
+    return null
+  }
+}
+
+const installerLocale = readInstallerLocale()
+let locale: LocaleId = installerLocale ?? 'en'
 let allowClose = false
 let quitting = false // идёт выход из приложения (Cmd+Q / app.quit)
 let pendingQuit = false // закрытие окна прервано подтверждением; после него надо дойти до выхода
@@ -82,6 +95,51 @@ try {
   console.error(error)
 }
 if (!hardwareLive) app.disableHardwareAcceleration()
+
+// Пути из командной строки: пункты «Открыть с помощью» и «Открыть папку» в Проводнике.
+// Принимаются только существующие папки и аудиофайлы поддерживаемых форматов (та же проверка, что у IPC).
+function launchPathsFrom(argv: string[], cwd: string): string[] {
+  const args = process.defaultApp ? argv.slice(2) : argv.slice(1)
+  const found: string[] = []
+  for (const arg of args) {
+    if (!arg || arg.startsWith('-') || arg.includes('\0')) continue
+    const full = resolve(cwd, arg)
+    try {
+      const info = statSync(full)
+      if (info.isDirectory() || (info.isFile() && isAudioPath(full))) found.push(full)
+    } catch {
+      continue
+    }
+    if (found.length >= MAX_FILES_CAP) break
+  }
+  return found
+}
+
+let launchPaths: string[] = launchPathsFrom(process.argv, process.cwd())
+
+// Renderer сообщает о готовности первым вызовом IPC.launchPaths; до этого и во время перезагрузки пути копятся.
+let rendererReady = false
+
+function deliverPaths(paths: string[]): void {
+  if (paths.length === 0) return
+  if (!win || !rendererReady || win.webContents.isLoading()) {
+    launchPaths = [...launchPaths, ...paths]
+    return
+  }
+  win.webContents.send(IPC.openPaths, paths)
+}
+
+// Повышенный токен (запуск от администратора) не получает перетаскивание из обычного Проводника.
+// fltmc завершается успешно только с правами администратора. Результат запоминается на сессию.
+let elevated: Promise<boolean> | null = null
+
+function detectElevated(): Promise<boolean> {
+  if (process.platform !== 'win32') return Promise.resolve(false)
+  elevated ??= new Promise((done) => {
+    execFile('fltmc', { windowsHide: true, timeout: 4000 }, (error) => done(!error))
+  })
+  return elevated
+}
 
 function rememberBounds(): void {
   if (!win || !readAppSettings().restoreBounds) return
@@ -228,6 +286,7 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
       role: 'help',
       submenu: [
         cmd(text.settingsShortcuts, 'helpShortcuts'),
+        cmd(text.about, 'about'),
         { label: text.github, click: () => void shell.openExternal(REPOSITORY_URL) },
         { label: text.crashReport, click: () => void shell.openExternal(issueReportUrl('', text.crashTitle)) }
       ]
@@ -299,8 +358,8 @@ async function createWindow(): Promise<void> {
   const appSettings = readAppSettings()
   const saved = appSettings.restoreBounds ? readBounds() : undefined
   const area = screen.getPrimaryDisplay().workAreaSize
-  const width = Math.min(Math.max(saved?.width ?? 1280, WINDOW_MIN_WIDTH), area.width)
-  const height = Math.min(Math.max(saved?.height ?? 800, WINDOW_MIN_HEIGHT), area.height)
+  const width = Math.min(Math.max(saved?.width ?? 1120, WINDOW_MIN_WIDTH), area.width)
+  const height = Math.min(Math.max(saved?.height ?? 700, WINDOW_MIN_HEIGHT), area.height)
   nativeTheme.themeSource = 'dark'
   const windowIcon = resolveAppIcon(process.platform === 'win32' ? 'icon.ico' : 'icon.png')
   if (process.platform === 'darwin') {
@@ -338,6 +397,7 @@ async function createWindow(): Promise<void> {
       sandbox: true,
       webSecurity: true,
       backgroundThrottling: appSettings.backgroundThrottling,
+      additionalArguments: installerLocale ? [`--mte-locale=${installerLocale}`] : [],
       spellcheck: false
     }
   })
@@ -369,6 +429,9 @@ async function createWindow(): Promise<void> {
     win.webContents.send(IPC.closeQuery)
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('did-start-loading', () => {
+    rendererReady = false
+  })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('render-process-gone', (_event, details) => {
     if (!win || crashDialog || details.reason === 'clean-exit') return
@@ -768,6 +831,15 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.appVersion, () => app.getVersion())
 
+  ipcMain.handle(IPC.launchPaths, () => {
+    rendererReady = true
+    const paths = launchPaths
+    launchPaths = []
+    return paths
+  })
+
+  ipcMain.handle(IPC.elevated, () => detectElevated())
+
   ipcMain.handle(IPC.checkUpdates, async () => ({ current: app.getVersion(), versions: await fetchVersions() }))
 
   ipcMain.handle(IPC.openIssues, async (_event, payload: unknown) => {
@@ -845,11 +917,12 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
+    deliverPaths(launchPathsFrom(argv, workingDirectory))
   })
   app.whenReady().then(() => {
     installCsp()
@@ -857,6 +930,7 @@ if (!gotLock) {
     buildMenu()
     registerIpc()
     applyLiveSettings(readAppSettings())
+    void detectElevated()
     createWindow()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

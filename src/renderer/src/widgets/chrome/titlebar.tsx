@@ -24,6 +24,7 @@ import { ariaChord, formatChord, setShowFormatBadges, shortcutMatches, usePrefs,
 import { isMac } from '@/shared/lib/platform'
 import { SettingsDialog, type SettingsSection } from '@/widgets/settings/SettingsDialog'
 import { useI18n } from '@/shared/i18n'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 type Placement = 'after-icon' | 'center' | 'before-controls'
 
@@ -118,6 +119,10 @@ type MenuChrome = {
 
 function openSettings(section: SettingsSection): void {
   window.dispatchEvent(new CustomEvent('mte-open-settings', { detail: section }))
+}
+
+function openAbout(): void {
+  window.dispatchEvent(new CustomEvent('mte-open-about'))
 }
 
 function MenuKey({ id }: { id: ShortcutId }) {
@@ -382,6 +387,10 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         <KeyboardIcon />
         {pack.settingsShortcuts}
         <MenuKey id="helpShortcuts" />
+      </MenubarItem>
+      <MenubarItem onSelect={openAbout}>
+        <InfoIcon />
+        {pack.about}
       </MenubarItem>
       <MenubarItem onSelect={() => void window.musicTagEditor?.openRepository()}>
         <GithubIcon />
@@ -774,24 +783,37 @@ function useStableOverlay(): void {
       last = value
       bar.style.setProperty('--mte-overlay-width', `${value}px`)
     }
-    const measure = (force: boolean) => {
+    // null — значение сейчас ненадёжно (нет фокуса, выброс): ничего не меняем.
+    const read = (force: boolean): number | null => {
       // во время смены фокуса значения ненадёжны: пропускаем, пока окно не в фокусе
-      if (!force && !document.hasFocus()) return
+      if (!force && !document.hasFocus()) return null
       const floor = bar.classList.contains('cet-windows') ? OVERLAY_FLOOR_PX : 0
       let value = floor
       if (overlay?.visible) {
         const rect = overlay.getTitlebarAreaRect()
         const width = window.innerWidth - rect.x - rect.width
-        if (!(rect.width > 0) || width < 0 || width > OVERLAY_MAX_PX) return
+        if (!(rect.width > 0) || width < 0 || width > OVERLAY_MAX_PX) return null
         value = Math.max(width, floor)
       }
-      apply(Math.round(value))
+      return Math.round(value)
     }
+    // Разворот окна и диалог дают промежуточные прямоугольники overlay. Значение принимается,
+    // только если оно совпало в двух кадрах подряд при неизменной ширине окна.
     const schedule = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => measure(false))
+      const width = window.innerWidth
+      frame = requestAnimationFrame(() => {
+        const first = read(false)
+        if (first === null) return
+        frame = requestAnimationFrame(() => {
+          if (window.innerWidth !== width) return
+          const second = read(false)
+          if (second !== null && second === first) apply(second)
+        })
+      })
     }
-    measure(true)
+    const initial = read(true)
+    if (initial !== null) apply(initial)
     window.addEventListener('resize', schedule)
     overlay?.addEventListener('geometrychange', schedule)
     return () => {
@@ -826,6 +848,83 @@ function useCalmTitlebar(): void {
   }), [])
 }
 
+// Окно «О программе»: имя и версия. Открывается из меню «Справка» и по команде нативного меню (macOS).
+function AboutHost() {
+  const { pack } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [version, setVersion] = useState('')
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener('mte-open-about', show)
+    const off = window.musicTagEditor?.onMenu((command) => {
+      if (command === 'about') show()
+    })
+    return () => {
+      window.removeEventListener('mte-open-about', show)
+      off?.()
+    }
+  }, [])
+  useEffect(() => {
+    if (!open || version) return
+    void window.musicTagEditor?.appVersion().then(setVersion).catch(() => undefined)
+  }, [open, version])
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent size="sm" closeLabel={pack.close}>
+        <DialogHeader>
+          <DialogTitle>Music Tag Editor</DialogTitle>
+          <DialogDescription>{pack.aboutVersion} {version || '—'}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openRepository()}>
+            <GithubIcon />
+            <span>{pack.github}</span>
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// Пути из командной строки: пункты «Открыть с помощью» и «Открыть папку» в Проводнике. Первый запуск забирает
+// накопленные main пути, повторный запуск присылает их событием. Открываются тем же addPaths, что и перетаскивание.
+function useLaunchPaths(): void {
+  const addPaths = useEditor((state) => state.addPaths)
+  useEffect(() => {
+    const api = window.musicTagEditor
+    if (!api) return
+    // Без флага «жив»: в dev StrictMode монтирует эффект дважды, и первый вызов забирает пути.
+    void api
+      .takeLaunchPaths()
+      .then((paths) => {
+        if (paths.length) void addPaths(paths)
+      })
+      .catch(() => undefined)
+    const off = api.onOpenPaths((paths) => {
+      if (paths.length) void addPaths(paths)
+    })
+    return off
+  }, [addPaths])
+}
+
+// Запуск от администратора: перетаскивание из обычного Проводника не работает. Одно предупреждение за сессию.
+let elevatedNoticeShown = false
+
+function useElevatedNotice(): void {
+  const notify = useEditor((state) => state.notify)
+  const { pack } = useI18n()
+  useEffect(() => {
+    if (elevatedNoticeShown) return
+    elevatedNoticeShown = true
+    void window.musicTagEditor
+      ?.isElevated()
+      .then((yes) => {
+        if (yes) notify({ kind: 'err', text: pack.adminDragWarn })
+      })
+      .catch(() => undefined)
+  }, [notify, pack])
+}
+
 export function TitleBar({
   onPalette,
   sidebarOpen,
@@ -841,6 +940,8 @@ export function TitleBar({
 }) {
   useStableOverlay()
   useCalmTitlebar()
+  useElevatedNotice()
+  useLaunchPaths()
   return (
     <>
       {/* macOS: меню нативное (main/buildMenu), в окне его нет */}
@@ -860,6 +961,7 @@ export function TitleBar({
         <PlayerToggle open={playerOpen} onToggle={onTogglePlayer} />
         <SettingsButton />
       </TitlebarHost>
+      <AboutHost />
     </>
   )
 }

@@ -25,7 +25,19 @@ function writeFlag(key: string, open: boolean): void {
 
 export const readSidebarOpen = (): boolean => readFlag(SIDEBAR_OPEN_KEY)
 export const writeSidebarOpen = (open: boolean): void => writeFlag(SIDEBAR_OPEN_KEY, open)
-export const readPlayerOpen = (): boolean => readFlag(PLAYER_OPEN_KEY)
+
+// Сайдбар без записи открыт. Плеер без записи закрыт: явные «1» и «0» те же, запасной вариант другой.
+export function readPlayerOpen(): boolean {
+  try {
+    const raw = localStorage.getItem(PLAYER_OPEN_KEY)
+    if (raw === '0') return false
+    if (raw === '1') return true
+  } catch {
+    // private mode / missing storage
+  }
+  return false
+}
+
 export const writePlayerOpen = (open: boolean): void => writeFlag(PLAYER_OPEN_KEY, open)
 
 // Raw value: SidebarResizer clamps it to its own min/max on mount.
