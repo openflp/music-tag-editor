@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import type { MenuCommand } from '@shared/types'
+import type { MenuCommand, ProgressEvent } from '@shared/types'
 import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
 import { compareVersions, hasNewer } from '@shared/update'
 import { isMac } from '@/shared/lib/platform'
 import { copyAllPaths, copySourceDir, copyTracks } from './copy'
+import { perFrame } from './per-frame'
 import { useEditor } from '../model/store'
 
 export function runMenuCommand(command: MenuCommand): void {
@@ -146,7 +147,12 @@ export function useEditorBindings(): void {
         useEditor.getState().notify({ kind: 'update', text: newer.version, tag: newer.tag })
       }).catch(() => undefined)
     }
-    const stopProgress = api.onProgress((progress) => useEditor.setState({ progress }))
+    const progressFrame = perFrame<ProgressEvent>((progress) => useEditor.setState({ progress }), 100)
+    const stopProgressEvents = api.onProgress((progress) => progressFrame.push(progress))
+    const stopProgress = () => {
+      stopProgressEvents()
+      progressFrame.cancel()
+    }
     const stopClose = api.onCloseQuery(() => useEditor.getState().requestClose())
     const stopMenu = api.onMenu((command) => runMenuCommand(command))
     return () => {

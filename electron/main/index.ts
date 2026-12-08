@@ -684,17 +684,22 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.readTags, async (event, payload: unknown, options: unknown) => {
     const inputs = assertPathList(payload)
-    const stream = Boolean(options && typeof options === 'object' && (options as { stream?: unknown }).stream === true)
+    const opts = options && typeof options === 'object' ? (options as { stream?: unknown; id?: unknown }) : {}
+    const stream = opts.stream === true
+    const streamId = typeof opts.id === 'string' && opts.id.length > 0 && opts.id.length <= 64 ? opts.id : ''
     const collected: TrackSnapshot[] = []
     await readAll(inputs, (tracks) => {
-      // В потоковом режиме треки уходят только пачками; итоговый массив пуст. Иначе после загрузки
-      // тысячи треков копируются в ответ целиком, и main (а с ним окно и перетаскивание) на это время замирает.
+      // В потоковом режиме треки уходят только пачками, итоговый массив пуст: иначе после загрузки тысячи треков
+      // копируются в ответ целиком, и main (а с ним окно и перетаскивание) на это время замирает.
       if (stream) {
         if (!event.sender.isDestroyed()) event.sender.send(IPC.trackBatch, tracks)
         return
       }
       for (const track of tracks) collected.push(track)
     })
+    // Ответ invoke может прийти в окно раньше последних пачек (это разные каналы). Конец потока отправляется
+    // тем же каналом, что и пачки, поэтому приходит строго после них: по нему renderer понимает, что дождался всех.
+    if (stream && !event.sender.isDestroyed()) event.sender.send(IPC.trackEnd, streamId)
     return collected
   })
 

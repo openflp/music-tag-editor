@@ -173,28 +173,82 @@ function pathKey(filePath: string, platform: string): string {
 
 export function orderWrites(jobs: WriteJob[], platform = 'win32'): { ready: WriteJob[]; blocked: WriteJob[] } {
   const destOf = (job: WriteJob) => pathKey(job.targetPath ?? job.path, platform)
+  const dests = jobs.map(destOf)
   const counts = new Map<string, number>()
-  for (const job of jobs) counts.set(destOf(job), (counts.get(destOf(job)) ?? 0) + 1)
+  for (const dest of dests) counts.set(dest, (counts.get(dest) ?? 0) + 1)
   const unique: WriteJob[] = []
+  const uniqueDest: string[] = []
   const blocked: WriteJob[] = []
-  for (const job of jobs) {
-    if ((counts.get(destOf(job)) ?? 0) > 1) blocked.push(job)
-    else unique.push(job)
-  }
-  const ready: WriteJob[] = []
-  const pending = [...unique]
-  while (pending.length) {
-    const sources = new Set(pending.map((job) => pathKey(job.path, platform)))
-    const index = pending.findIndex((job) => {
-      const dest = destOf(job)
-      return dest === pathKey(job.path, platform) || !sources.has(dest)
-    })
-    if (index < 0) {
-      blocked.push(...pending)
-      break
+  jobs.forEach((job, at) => {
+    if ((counts.get(dests[at]!) ?? 0) > 1) blocked.push(job)
+    else {
+      unique.push(job)
+      uniqueDest.push(dests[at]!)
     }
-    const [next] = pending.splice(index, 1)
-    ready.push(next)
+  })
+  // Файл можно писать, если он не переименовывается или его новое имя не совпадает с именем ещё не записанного файла.
+  // Раньше на каждом шаге заново собирался набор всех имён (O(n²): секунды на тысячах файлов). Теперь набор ведётся
+  // счётчиком, а освободившиеся файлы берутся из кучи в исходном порядке: результат тот же, работа почти линейная.
+  const sources = unique.map((job) => pathKey(job.path, platform))
+  const pendingSources = new Map<string, number>()
+  for (const source of sources) pendingSources.set(source, (pendingSources.get(source) ?? 0) + 1)
+  const waiting = new Map<string, number[]>()
+  const heap: number[] = []
+  const push = (value: number) => {
+    heap.push(value)
+    let child = heap.length - 1
+    while (child > 0) {
+      const parent = (child - 1) >> 1
+      if (heap[parent]! <= heap[child]!) break
+      ;[heap[parent], heap[child]] = [heap[child]!, heap[parent]!]
+      child = parent
+    }
   }
+  const pop = (): number => {
+    const top = heap[0]!
+    const last = heap.pop()!
+    if (heap.length) {
+      heap[0] = last
+      let parent = 0
+      for (;;) {
+        const left = parent * 2 + 1
+        const right = left + 1
+        let smallest = parent
+        if (left < heap.length && heap[left]! < heap[smallest]!) smallest = left
+        if (right < heap.length && heap[right]! < heap[smallest]!) smallest = right
+        if (smallest === parent) break
+        ;[heap[parent], heap[smallest]] = [heap[smallest]!, heap[parent]!]
+        parent = smallest
+      }
+    }
+    return top
+  }
+  unique.forEach((_, at) => {
+    const dest = uniqueDest[at]!
+    if (dest === sources[at] || !pendingSources.has(dest)) push(at)
+    else {
+      const list = waiting.get(dest)
+      if (list) list.push(at)
+      else waiting.set(dest, [at])
+    }
+  })
+  const ready: WriteJob[] = []
+  const done = new Array<boolean>(unique.length).fill(false)
+  while (heap.length) {
+    const at = pop()
+    done[at] = true
+    ready.push(unique[at]!)
+    const source = sources[at]!
+    const left = (pendingSources.get(source) ?? 0) - 1
+    if (left > 0) pendingSources.set(source, left)
+    else {
+      pendingSources.delete(source)
+      for (const waiter of waiting.get(source) ?? []) push(waiter)
+      waiting.delete(source)
+    }
+  }
+  unique.forEach((job, at) => {
+    if (!done[at]) blocked.push(job)
+  })
   return { ready, blocked }
 }

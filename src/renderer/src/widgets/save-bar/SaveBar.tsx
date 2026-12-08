@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Popover } from 'radix-ui'
 import { baseName, formatBadge, formatBitrate, formatDuration, formatRate } from '@/entities/track/lib'
 import { draftCount, dirtyCount, editorPlan, historyEntries, selectionTracks, useEditor } from '@/features/editor/model/store'
@@ -17,7 +18,7 @@ import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { fileOffsets, fileRange, readSaveMetrics } from './save-layout'
 import { FadeText } from '@/shared/ui/fade-text'
-import { CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, FileIcon, FolderOutIcon, MoreIcon, RedoIcon, RestoreIcon, SearchIcon, TrashIcon, UndoIcon } from '@/shared/ui/icons'
+import { ArrowRightIcon, CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon, FileIcon, FolderOutIcon, MoreIcon, RedoIcon, RestoreIcon, SearchIcon, TrashIcon, UndoIcon } from '@/shared/ui/icons'
 import { ariaChord, formatChord, getPrefs, useShortcut } from '@/features/settings/prefs'
 import { fileWord, tr, useI18n } from '@/shared/i18n'
 
@@ -879,15 +880,71 @@ const SAVE_VIEW_GUESS = 360
 
 // Окно «Записать теги в N файлов»: превью изменений с поиском. Поиск только фильтрует показ,
 // записываются ВСЕ файлы из preview.
+// Меню «…» у файла в окне подтверждения: перейти к нему, показать в папке, скопировать путь или не записывать.
+function SaveFileMenu({ path, disabled }: { path: string; disabled: boolean }) {
+  const { pack } = useI18n()
+  const select = useEditor((state) => state.select)
+  const revealFile = useEditor((state) => state.revealFile)
+  const notify = useEditor((state) => state.notify)
+  const dismissSave = useEditor((state) => state.dismissSave)
+  const excludeFromSave = useEditor((state) => state.excludeFromSave)
+  const copyPath = async () => {
+    try {
+      await window.musicTagEditor?.copyText(path)
+      notify({ kind: 'ok', text: 'Путь скопирован' })
+    } catch {
+      notify({ kind: 'err', text: 'Не удалось скопировать путь' })
+    }
+  }
+  return (
+    <DropdownMenu>
+      <Hint label={pack.saveFileMenu} side="top" align="end" pass>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="icon-btn save-file-more" aria-label={pack.saveFileMenu} disabled={disabled}>
+            <MoreIcon />
+          </button>
+        </DropdownMenuTrigger>
+      </Hint>
+      <DropdownMenuContent align="end" aria-label={pack.saveFileMenu}>
+        <DropdownMenuItem
+          onSelect={() => {
+            // Фокус на файле: список слева сам прокручивается к нему. Окно закрывается, чтобы файл был виден.
+            select(path, 'single')
+            dismissSave()
+          }}
+        >
+          <ArrowRightIcon />
+          {pack.saveGoTo}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void revealFile(path)}>
+          <FolderOutIcon />
+          {pack.revealFile}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void copyPath()}>
+          <CopyIcon />
+          {pack.copyPath}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => excludeFromSave(path)}>
+          <TrashIcon />
+          {pack.saveSkip}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function SaveDialog() {
   const { locale, pack } = useI18n()
   const preview = useEditor((state) => state.savePreview)
   const saving = useEditor((state) => state.saving)
   const previewProgress = useEditor((state) => state.savePreviewProgress)
+  const expected = useEditor((state) => state.saveTotal)
   const confirmSave = useEditor((state) => state.confirmSave)
   const dismissSave = useEditor((state) => state.dismissSave)
   const [query, setQuery] = useState('')
-  const count = preview?.length ?? 0
+  // Число файлов известно с самого начала: заголовок не «дрожит», пока список досчитывается.
+  const count = expected ?? preview?.length ?? 0
   const needle = query.trim().toLowerCase()
   const pending = usePendingSave()
   // Превью может считаться и без useStartSave (Ctrl+S, меню): тогда признак — прогресс расчёта в сторе.
@@ -912,20 +969,19 @@ function SaveDialog() {
   const scrollRef = useRef<{ current: HTMLDivElement | null } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const windowRef = useRef<HTMLDivElement>(null)
-  const scrollFrame = useRef(0)
+  // Окно обновляется синхронно, в том же кадре, что и прокрутка (flushSync): иначе при рывке (перетаскивание ползунка)
+  // один кадр показывает пустое место, пока окно не доехало. В окне десятки узлов, перерисовка дешёвая.
   const onScroll = useCallback(
     (event: { currentTarget: HTMLDivElement }) => {
       const el = event.currentTarget
-      cancelAnimationFrame(scrollFrame.current)
-      scrollFrame.current = requestAnimationFrame(() => {
-        const row = Math.floor(el.scrollTop / metrics.row)
-        const view = el.clientHeight || SAVE_VIEW_GUESS
+      const row = Math.floor(el.scrollTop / metrics.row)
+      const view = el.clientHeight || SAVE_VIEW_GUESS
+      flushSync(() => {
         setScroll((current) => (current.row === row && current.view === view ? current : { row, view }))
       })
     },
     [metrics.row]
   )
-  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), [])
   // Высота холста и сдвиг окна задаются через CSSOM (inline-стили в разметке запрещены CSP), как в сайдбаре.
   useLayoutEffect(() => {
     if (canvasRef.current) canvasRef.current.style.height = `${layout[layout.length - 1] ?? 0}px`
@@ -963,10 +1019,13 @@ function SaveDialog() {
       <DialogContent className="ask-dialog save-dialog" size="lg" closeLabel={pack.close} showCloseButton={!saving} data-no-track-nav="">
         <DialogHeader>
           <DialogTitle>
-            {loading ? pack.writeTags : pack.askSaveTitle(count, fileWord(count, pack))}
-            {previewing && !loading ? <span className="list-spinner" role="status" aria-label={pack.refreshing} /> : null}
+            {loading && expected === null ? pack.writeTags : pack.askSaveTitle(count, fileWord(count, pack))}
+            {/* Место под спиннер занято всегда: заголовок не сдвигается, когда он появляется и исчезает. */}
+            <span className="save-title-spin">
+              {previewing ? <span className="list-spinner" role="status" aria-label={pack.refreshing} /> : null}
+            </span>
           </DialogTitle>
-          <DialogDescription>{loading ? '\u00A0' : pack.askSaveBody}</DialogDescription>
+          <DialogDescription>{loading && expected === null ? '\u00A0' : pack.askSaveBody}</DialogDescription>
         </DialogHeader>
         <DialogBody className="save-body">
           <div className="save-search">
@@ -1008,6 +1067,7 @@ function SaveDialog() {
                               </b>
                             </Hint>
                             <span className="save-file-count">{file.lines.length}</span>
+                            <SaveFileMenu path={file.path} disabled={saving} />
                           </div>
                           <ul>
                             {file.lines.map((line, lineIndex) => (

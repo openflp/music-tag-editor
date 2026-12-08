@@ -265,6 +265,7 @@ export const IPC = {
   readRhythm: 'tags:rhythm',
   readCovers: 'tags:covers',
   trackBatch: 'tags:batch',
+  trackEnd: 'tags:batch-end',
   writeTags: 'tags:write',
   progress: 'tags:progress',
   openCover: 'cover:open',

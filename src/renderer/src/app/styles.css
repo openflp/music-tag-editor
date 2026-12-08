@@ -4871,6 +4871,15 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
    Прежние линии у соседних блоков и тени футера отключены, чтобы разделитель не удваивался. */
 .ask-dialog { --edge-surface: var(--surface); }
 
+/* Центрирование без translate: у окна с нечётной высотой translate(-50%) даёт дробное смещение, и 1px-линии
+   (разделитель списка, рамки) размазываются по двум строкам пикселей. inset + margin:auto кладёт окно на целые пиксели. */
+[data-slot="dialog-content"].ask-dialog {
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  translate: none;
+}
+
 .ask-dialog [data-slot="dialog-footer"] {
   border: 0;
   border-top: 1px solid color-mix(in srgb, var(--white) 8%, var(--edge-surface));
@@ -6641,11 +6650,24 @@ kbd {
 .save-loading.fill { height: 100%; }
 
 /* Маленький спиннер рядом с заголовком, пока список ещё считается (как в шапке списка файлов). */
-.save-dialog [data-slot='dialog-title'] .list-spinner {
-  display: inline-block;
+/* Слот под спиннер всегда занимает место: заголовок не сдвигается, когда спиннер появляется и исчезает. */
+.save-title-spin {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
   margin-left: var(--sp-2);
   vertical-align: -1px;
   color: var(--muted);
+}
+
+.save-title-spin .list-spinner { grid-area: 1 / 1; }
+
+/* Кнопка «…» в строке файла: по высоте строки, чтобы виртуальная раскладка не менялась. */
+.save-file-more {
+  width: var(--save-row-h);
+  height: var(--save-row-h);
+  margin: 0 calc(var(--sp-1) * -1) 0 calc(var(--sp-1) * -1);
 }
 
 /* ── Файл ── */

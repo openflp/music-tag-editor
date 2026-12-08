@@ -7,6 +7,7 @@ import { buildJobs, coverSame, numberingActive, preparePlan, previewJobsChunked,
 import { hasNumberToken, orderWrites } from '@shared/filename'
 import { getPrefs, planTokens, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
 import type { PreviewWords } from '@shared/plan'
+import { perFrame } from '@/features/editor/lib/per-frame'
 import { rememberFolder } from '@/features/editor/lib/recent-folders'
 import { getLocale, getPack, tr } from '@/shared/i18n'
 import { toast as pushToast } from '@/components/ui/toast'
@@ -78,6 +79,10 @@ interface EditorState {
   savePreview: WriteChange[] | null
   // Доля готового превью записи (0..1), пока оно считается; null — не считается.
   savePreviewProgress: number | null
+  // Сколько файлов будет записано: известно сразу, до расчёта превью (заголовок окна не меняется по ходу расчёта).
+  saveTotal: number | null
+  // Файлы, убранные из списка записи в окне подтверждения: изменения остаются в редакторе, но не записываются.
+  saveExcluded: string[]
   resetAsk: boolean
   closeAsk: boolean
   clearAsk: boolean
@@ -121,6 +126,7 @@ interface EditorState {
   undoTo: (index: number) => void
   redoTo: (index: number) => void
   requestSave: () => Promise<void>
+  excludeFromSave: (path: string) => void
   confirmSave: () => void
   dismissSave: () => void
   requestReset: () => void
@@ -519,6 +525,11 @@ let previewToken = 0
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
 
 const LOAD_FLUSH_MS = 320
+// Сколько ждать сигнала конца потока после ответа main: запасной вариант, чтобы загрузка не зависла навсегда.
+const LOAD_END_WAIT_MS = 4000
+let loadSerial = 0
+// Как часто событие прогресса записи попадает в стор: полоса сама плавно доезжает между обновлениями.
+const PROGRESS_STORE_MS = 100
 const LOAD_FLUSH_ROWS = 240
 // сведения «Информации» подгружаем кусками, чтобы не слать тысячи фактов одним сообщением
 const DETAILS_CHUNK = 100
@@ -619,6 +630,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   sourceDir: null,
   savePreview: null,
   savePreviewProgress: null,
+  saveTotal: null,
+  saveExcluded: [],
   resetAsk: false,
   closeAsk: false,
   clearAsk: false,
@@ -712,18 +725,38 @@ export const useEditor = create<EditorState>((set, get) => ({
     beginLoad(set)
     loadFlushers.add(flush)
     const stop = window.musicTagEditor.onTrackBatch(accept)
+    // Ответ readTags приходит по другому каналу, чем пачки, и может обогнать последние из них. Пока не пришёл
+    // сигнал конца (он идёт тем же каналом, что и пачки), отписываться и завершать загрузку нельзя: хвост списка потеряется.
+    const streamId = `${Date.now().toString(36)}-${(loadSerial += 1)}`
+    let streamEnded = false
+    let notifyEnd: (() => void) | null = null
+    const stopEnd = window.musicTagEditor.onTrackEnd((id) => {
+      if (id !== streamId) return
+      streamEnded = true
+      notifyEnd?.()
+    })
     let failed = false
     let sawTracks = false
     try {
       // stream: треки идут только пачками (onTrackBatch), без повторной отправки всего массива
-      const snapshots = await window.musicTagEditor.readTags(fresh, { stream: true })
+      const snapshots = await window.musicTagEditor.readTags(fresh, { stream: true, id: streamId })
       sawTracks = snapshots.length > 0
       if (alive()) accept(snapshots)
+      if (!streamEnded && alive()) {
+        await new Promise<void>((resolve) => {
+          const timeout = setTimeout(resolve, LOAD_END_WAIT_MS)
+          notifyEnd = () => {
+            clearTimeout(timeout)
+            resolve()
+          }
+        })
+      }
     } catch (error) {
       failed = true
       if (alive()) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать файлы' })
     } finally {
       stop()
+      stopEnd()
       flush()
       loadFlushers.delete(flush)
       endLoad(set, epoch)
@@ -965,6 +998,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       nowPlaying: null,
       savePreview: null,
       savePreviewProgress: null,
+      saveTotal: null,
+      saveExcluded: [],
       resetAsk: false,
       clearAsk: false,
       loading: false
@@ -1381,7 +1416,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (jobs.length > 1 && getPrefs().confirmWrite) {
       // Превью считается кусками с уступкой потоку: окно не замирает, а список растёт по мере расчёта (как список в сайдбаре).
       const token = (previewToken += 1)
-      set({ savePreviewProgress: 0 })
+      set({ savePreviewProgress: 0, saveTotal: jobs.length, saveExcluded: [] })
       const preview = await previewJobsChunked(state.tracks.map(planOf), plan, previewWords(), {
         yieldNow: nextFrame,
         cancelled: () => token !== previewToken,
@@ -1389,11 +1424,16 @@ export const useEditor = create<EditorState>((set, get) => ({
           if (token === previewToken) set({ savePreviewProgress: total ? done / total : 1 })
         },
         onPartial: (changes) => {
-          if (token === previewToken) set({ savePreview: changes.slice() })
+          if (token !== previewToken) return
+          const skip = new Set(get().saveExcluded)
+          set({ savePreview: skip.size ? changes.filter((change) => !skip.has(change.path)) : changes.slice() })
         }
       })
       if (token !== previewToken || !preview) return
-      set({ savePreview: preview, savePreviewProgress: null })
+      const skip = new Set(get().saveExcluded)
+      const rest = skip.size ? preview.filter((change) => !skip.has(change.path)) : preview
+      set({ savePreview: rest, savePreviewProgress: null, saveTotal: rest.length })
+      if (!rest.length) get().dismissSave()
       return
     }
     void get().saveAll()
@@ -1401,20 +1441,33 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   confirmSave: () => {
     previewToken += 1
-    set({ savePreview: null, savePreviewProgress: null })
+    // saveExcluded не сбрасывается здесь: saveAll читает его и сбрасывает сам.
+    set({ savePreview: null, savePreviewProgress: null, saveTotal: null })
     void get().saveAll()
   },
 
   dismissSave: () => {
     previewToken += 1
-    set({ savePreview: null, savePreviewProgress: null })
+    set({ savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [] })
+  },
+
+  excludeFromSave: (path) => {
+    const state = get()
+    if (!state.savePreview || state.saveExcluded.includes(path)) return
+    const savePreview = state.savePreview.filter((change) => change.path !== path)
+    const saveTotal = Math.max(0, (state.saveTotal ?? state.savePreview.length) - 1)
+    set({ savePreview, saveTotal, saveExcluded: [...state.saveExcluded, path] })
+    // Список опустел и расчёт закончен: записывать нечего.
+    if (!savePreview.length && state.savePreviewProgress === null) get().dismissSave()
   },
 
   saveAll: async () => {
     if (get().saving || !window.musicTagEditor) return
     const state = get()
     const plan = planState(state)
-    const jobs = buildJobs(state.tracks.map(planOf), plan)
+    const skip = new Set(state.saveExcluded)
+    const jobs = buildJobs(state.tracks.map(planOf), plan).filter((job) => !skip.has(job.path))
+    if (state.saveExcluded.length) set({ saveExcluded: [] })
     if (!jobs.length) {
       showToast({ kind: 'ok', text: 'Нет изменений' })
       return
@@ -1425,18 +1478,25 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const ready = planned.ready
-    set({ saving: true, writeErrors: [], savePreview: null, savePreviewProgress: null, progress: { current: 0, total: ready.length, path: '' } })
+    set({ saving: true, writeErrors: [], savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], progress: { current: 0, total: ready.length, path: '' } })
     let stopProgress: (() => void) | undefined
     try {
       const withCovers = await withFullCovers(ready, state.tracks)
       // main шлёт tags:progress по мере записи; счётчик только растёт, чтобы запоздавшее событие не откатывало полосу
-      stopProgress = window.musicTagEditor.onProgress((event) =>
+      // Событий тысячи за миг: применяется последнее, не чаще 10 раз в секунду (иначе React: Maximum update depth exceeded).
+      const frame = perFrame<{ current: number; total: number; path: string }>((event) =>
         set((current) =>
           current.saving
             ? { progress: { current: Math.max(current.progress?.current ?? 0, event.current), total: event.total, path: event.path } }
             : {}
-        )
+        ),
+        PROGRESS_STORE_MS
       )
+      const stopListening = window.musicTagEditor.onProgress((event) => frame.push(event))
+      stopProgress = () => {
+        stopListening()
+        frame.cancel()
+      }
       const results = await window.musicTagEditor.writeTags(withCovers.send)
       if (results.length !== ready.length) throw new Error('Запись вернула неполный результат')
       const byPath = new Map(ready.map((job) => [job.path, job]))

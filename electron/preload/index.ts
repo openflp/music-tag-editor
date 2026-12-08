@@ -26,7 +26,7 @@ const api = {
   openFiles: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFiles),
   openFolder: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFolder),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(IPC.pickFolder),
-  readTags: (paths: string[], options?: { stream?: boolean }): Promise<TrackSnapshot[]> => ipcRenderer.invoke(IPC.readTags, paths, options),
+  readTags: (paths: string[], options?: { stream?: boolean; id?: string }): Promise<TrackSnapshot[]> => ipcRenderer.invoke(IPC.readTags, paths, options),
   cancelRead: (): void => {
     ipcRenderer.send(IPC.cancelRead)
   },
@@ -37,6 +37,11 @@ const api = {
     const listener = (_event: unknown, payload: TrackSnapshot[]) => callback(payload)
     ipcRenderer.on(IPC.trackBatch, listener)
     return () => ipcRenderer.removeListener(IPC.trackBatch, listener)
+  },
+  onTrackEnd: (callback: (id: string) => void): (() => void) => {
+    const listener = (_event: unknown, id: string) => callback(id)
+    ipcRenderer.on(IPC.trackEnd, listener)
+    return () => ipcRenderer.removeListener(IPC.trackEnd, listener)
   },
   writeTags: (jobs: WriteJob[]): Promise<WriteResult[]> => ipcRenderer.invoke(IPC.writeTags, jobs),
   getPathForFile: (file: File): string => {

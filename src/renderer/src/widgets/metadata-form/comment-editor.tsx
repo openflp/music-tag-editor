@@ -39,6 +39,9 @@ function monacoActions(editor: monaco.editor.IStandaloneCodeEditor): EditActions
   const readOnly = Boolean(editor.getRawOptions().readOnly)
   const selection = editor.getSelection()
   const picked = Boolean(selection && !selection.isEmpty())
+  const model = editor.getModel()
+  // Стек отката самого редактора: setValue (смена трека) его сбрасывает, поэтому «Отменить» зажигается только после правки.
+  const whole = Boolean(model && selection && selection.equalsRange(model.getFullModelRange()))
   const focus = () => {
     editor.focus()
     if (selection) editor.setSelection(selection)
@@ -48,13 +51,13 @@ function monacoActions(editor: monaco.editor.IStandaloneCodeEditor): EditActions
     editor.trigger('edit-menu', id, null)
   }
   return {
-    canUndo: !readOnly,
-    canRedo: !readOnly,
+    canUndo: !readOnly && Boolean(model?.canUndo()),
+    canRedo: !readOnly && Boolean(model?.canRedo()),
     canCut: picked && !readOnly,
     canCopy: picked,
     canPaste: !readOnly,
     canRemove: picked && !readOnly,
-    canSelectAll: editor.getValue().length > 0,
+    canSelectAll: editor.getValue().length > 0 && !whole,
     undo: () => run('undo'),
     redo: () => run('redo'),
     cut: () => run('editor.action.clipboardCutAction'),

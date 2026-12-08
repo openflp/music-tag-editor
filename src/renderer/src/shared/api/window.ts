@@ -11,13 +11,15 @@ export interface MusicApi {
   openFiles: () => Promise<string[]>
   openFolder: () => Promise<string[]>
   pickFolder: () => Promise<string | null>
-  // stream: true — треки приходят только пачками через onTrackBatch, итоговый массив пустой
-  readTags: (paths: string[], options?: { stream?: boolean }) => Promise<TrackSnapshot[]>
+  // stream: true — треки приходят только пачками через onTrackBatch, итоговый массив пустой.
+  // Ответ может прийти раньше последних пачек, поэтому конец потока приходит отдельно (onTrackEnd с тем же id).
+  readTags: (paths: string[], options?: { stream?: boolean; id?: string }) => Promise<TrackSnapshot[]>
   cancelRead: () => void
   readDetails: (paths: string[]) => Promise<TrackSnapshot[]>
   readRhythm: (path: string) => Promise<StoredRhythm>
   readCovers: (paths: string[]) => Promise<{ path: string; cover: CoverArt | null }[]>
   onTrackBatch: (callback: (tracks: TrackSnapshot[]) => void) => () => void
+  onTrackEnd: (callback: (id: string) => void) => () => void
   writeTags: (jobs: WriteJob[]) => Promise<WriteResult[]>
   getPathForFile: (file: File) => string
   onProgress: (callback: (event: ProgressEvent) => void) => () => void
