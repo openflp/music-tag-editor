@@ -19,9 +19,6 @@ export const TITLEBAR_LEFT_ID = 'mte-titlebar-left'
 export const TITLEBAR_CENTER_ID = 'mte-titlebar-center'
 export const TITLEBAR_RIGHT_ID = 'mte-titlebar-right'
 
-const REGION_COLUMNS =
-  'minmax(0, 1fr) minmax(0, 1fr) minmax(calc(var(--mte-settings-width, 40px) + var(--mte-sidebar-toggle-width, 30px) + var(--mte-player-toggle-width, 30px) + var(--mte-overlay-width, 138px) + var(--mte-window-controls-width, 0px)), 1fr)'
-
 function region(id: string): HTMLDivElement {
   const existing = document.getElementById(id)
   if (existing instanceof HTMLDivElement) return existing
@@ -56,10 +53,6 @@ export function ensureTitlebarRegions(bar: HTMLElement): {
   center: HTMLDivElement
   right: HTMLDivElement
 } {
-  bar.style.display = 'grid'
-  bar.style.gridTemplateColumns = REGION_COLUMNS
-  bar.style.alignItems = 'center'
-  bar.style.justifyContent = 'stretch'
   const left = region(TITLEBAR_LEFT_ID)
   const center = region(TITLEBAR_CENTER_ID)
   const right = region(TITLEBAR_RIGHT_ID)
@@ -95,22 +88,22 @@ export function syncTitlebarOverlayVars(
   probe.style.cssText =
     'position:fixed;left:env(titlebar-area-x,0px);width:env(titlebar-area-width,100%);top:0;height:0;pointer-events:none;visibility:hidden'
   document.documentElement.append(probe)
-  const overlay = titlebarOverlayWidthPx(window.innerWidth, probe.offsetLeft, probe.offsetWidth)
+  const overlayRaw = titlebarOverlayWidthPx(window.innerWidth, probe.offsetLeft, probe.offsetWidth)
   probe.remove()
+  const platform = root.dataset.platform
   const controls = document.querySelector('.cet-window-controls')
   let measured = 0
-  if (controls instanceof HTMLElement) {
-    if (overlay > 0) {
-      controls.style.display = 'none'
-      controls.setAttribute('aria-hidden', 'true')
-    } else {
-      controls.style.display = ''
-      controls.removeAttribute('aria-hidden')
-      measured = controls.offsetWidth
-    }
+  // Windows: кнопки всегда рисует ОС (overlay), встроенные скрыты в CSS навсегда: их показ даже на кадр сдвигает правую группу.
+  // macOS: нативный светофор. Свои кнопки cet рисует только на Linux и других платформах.
+  if (controls instanceof HTMLElement && platform !== 'win32' && platform !== 'darwin') {
+    controls.style.display = ''
+    controls.removeAttribute('aria-hidden')
+    measured = controls.offsetWidth
   }
+  const overlay = platform === 'win32' ? overlayRaw : 0
   const windowControls = titlebarInFlowWindowControlsPx(overlay, measured)
-  root.style.setProperty('--mte-overlay-width', `${overlay}px`)
+  // Ширину overlay на Windows пишет useStableOverlay (с проверкой на два кадра); здесь её трогаем только вне Windows.
+  if (platform !== 'win32') root.style.setProperty('--mte-overlay-width', '0px')
   root.style.setProperty('--mte-settings-width', `${TITLEBAR_SETTINGS_WIDTH_PX}px`)
   root.style.setProperty('--mte-sidebar-toggle-width', `${TITLEBAR_SIDEBAR_TOGGLE_WIDTH_PX}px`)
   root.style.setProperty('--mte-player-toggle-width', `${TITLEBAR_PLAYER_TOGGLE_WIDTH_PX}px`)

@@ -35,16 +35,6 @@ export function titlebarOverlayColors(dim: boolean): { color: string; symbolColo
     : { color: TITLEBAR_BACKGROUND, symbolColor: TITLEBAR_FOREGROUND }
 }
 
-function resolveTitlebarIconUrl(): string | undefined {
-  try {
-    const href = (globalThis as { location?: { href: string } }).location?.href
-    if (!href) return undefined
-    return new URL('icon.png', href).href
-  } catch {
-    return undefined
-  }
-}
-
 function applyTitlebarHeight(bar: CustomTitlebar): void {
   const px = `${TITLEBAR_OVERLAY_HEIGHT}px`
   const root = bar.titlebarElement
@@ -62,9 +52,7 @@ function applyTitlebarHeight(bar: CustomTitlebar): void {
   container.style.borderTop = 'none'
   container.style.overflow = 'hidden'
   const controls = root.querySelector('.cet-window-controls')
-  const icon = root.querySelector('.cet-icon')
   if (controls instanceof HTMLElement) controls.style.height = px
-  if (icon instanceof HTMLElement) icon.style.height = px
   bar.titleElement.style.display = 'none'
   root.removeAttribute('aria-hidden')
   ensureTitlebarRegions(root)
@@ -109,14 +97,12 @@ function applyWindowTips(bar: CustomTitlebar, locale: LocaleId): void {
 }
 
 export function initCustomTitlebar(): void {
-  const titlebarIcon = resolveTitlebarIconUrl()
   const locale = storedLocale()
   void createTitlebarOnDOMContentLoaded({
     backgroundColor: TitlebarColor.fromHex(TITLEBAR_BACKGROUND),
     menuBarBackgroundColor: TitlebarColor.fromHex(TITLEBAR_BACKGROUND),
     itemBackgroundColor: TitlebarColor.fromHex(TITLEBAR_HOVER),
     svgColor: TitlebarColor.fromHex(TITLEBAR_FOREGROUND),
-    ...(titlebarIcon ? { icon: titlebarIcon, iconSize: 16 as const } : {}),
     menuSeparatorColor: TitlebarColor.fromHex(TITLEBAR_HOVER),
     menuPosition: 'left',
     removeMenuBar: true,
