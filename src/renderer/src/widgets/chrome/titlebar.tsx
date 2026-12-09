@@ -870,7 +870,7 @@ function AboutHost() {
   }, [open, version])
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent size="sm" closeLabel={pack.close}>
+      <DialogContent className="ask-dialog" size="sm" closeLabel={pack.close} data-no-track-nav="" onOpenAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>Music Tag Editor</DialogTitle>
           <DialogDescription>{pack.aboutVersion} {version || '—'}</DialogDescription>

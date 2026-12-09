@@ -226,6 +226,9 @@ textarea {
 #mte-titlebar-left {
   gap: 0;
   top: 1px;
+  /* Отступ от левого края окна: меню не прижато к границе. На macOS перекрывается правилом ниже (место под светофор). */
+  padding-left: 8px;
+  box-sizing: border-box;
   overflow: hidden;
 }
 
@@ -6184,6 +6187,11 @@ kbd {
   .btn > span,
   .btn > b {
     text-box: trim-both cap alphabetic;
+
+    /* После обрезки по высоте прописных остаток в 28px-кнопке нечётный, и браузер округляет позицию вверх:
+       текст стоял на 1px выше центра (по скриншоту: 9px сверху, 11px снизу). */
+    position: relative;
+    top: 1px;
   }
 }
 

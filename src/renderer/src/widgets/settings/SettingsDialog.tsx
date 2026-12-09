@@ -189,12 +189,14 @@ function RowTitle({ title, hint, htmlFor }: { title: string; hint?: string; html
 export function SettingsDialog({ open, onClose, section: requested }: { open: boolean; onClose: () => void; section?: SettingsSection }) {
   const { locale, pack, setLocale } = useI18n()
   const prefs = usePrefs()
+  const shortcutsChanged = SHORTCUTS.some((item) => shortcutOf(item.id) !== item.def)
   const app = useAppSettings()
   const notify = useEditor((state) => state.notify)
   const [query, setQuery] = useState('')
   const [section, setSection] = useState<SectionId>(() => requested ?? readStoredSection())
   const [capture, setCapture] = useState<ShortcutId | null>(null)
   const [conflict, setConflict] = useState<{ id: ShortcutId; chord: string; others: ShortcutId[] } | null>(null)
+  const [confirmShortcutReset, setConfirmShortcutReset] = useState(false)
   const [name, setName] = useState('')
   const [value, setValue] = useState('')
   const [settle, setSettle] = useState(0)
@@ -393,7 +395,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
   return (
     <FindContext.Provider value={needle}>
     <SettleContext.Provider value={bumpSettle}>
-    <Dialog open={open} onOpenChange={(next) => { if (!next && !conflict) onClose() }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next && !conflict && !confirmShortcutReset) onClose() }}>
       <DialogContent
         className={maximized ? 'settings-window is-max' : 'settings-window'}
         data-no-track-nav=""
@@ -486,7 +488,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                 </span>
                 {section === 'shortcuts' ? (
                   <Hint label={pack.settingsShortcutReset}>
-                    <button type="button" className="icon-btn" aria-label={pack.settingsShortcutReset} onClick={() => resetShortcuts()}>
+                    <button type="button" className="icon-btn" aria-label={pack.settingsShortcutReset} disabled={!shortcutsChanged} onClick={() => setConfirmShortcutReset(true)}>
                       <RestoreIcon />
                     </button>
                   </Hint>
@@ -727,7 +729,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
       </DialogContent>
     </Dialog>
     <Dialog open={conflict !== null} onOpenChange={(next) => { if (!next) setConflict(null) }}>
-      <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+      <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="" onOpenAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{pack.settingsShortcutConflict}</DialogTitle>
           <DialogDescription>
@@ -740,7 +742,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <button type="button" className="btn" autoFocus onClick={() => setConflict(null)}>
+          <button type="button" className="btn" onClick={() => setConflict(null)}>
             <span>{pack.cancel}</span>
           </button>
           <button
@@ -753,6 +755,30 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
             }}
           >
             <span>{pack.settingsShortcutReplace}</span>
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={confirmShortcutReset} onOpenChange={setConfirmShortcutReset}>
+      <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="" onOpenAutoFocus={(event) => event.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>{pack.settingsShortcutResetTitle}</DialogTitle>
+          <DialogDescription>{pack.settingsShortcutResetBody}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <button type="button" className="btn" onClick={() => setConfirmShortcutReset(false)}>
+            <span>{pack.cancel}</span>
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              resetShortcuts()
+              setConfirmShortcutReset(false)
+              notify({ kind: 'ok', text: pack.settingsShortcutsReset })
+            }}
+          >
+            <span>{pack.settingsShortcutReset}</span>
           </button>
         </DialogFooter>
       </DialogContent>
