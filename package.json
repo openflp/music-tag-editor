@@ -3,11 +3,18 @@
   "productName": "Music Tag Editor",
   "version": "0.2.2",
   "description": "Desktop editor for music file tags and cover art",
-  "author": "OpenFLP",
+  "author": "Open FLP",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/openflp/music-tag-editor.git"
+  },
+  "homepage": "https://github.com/openflp/music-tag-editor#readme",
+  "bugs": {
+    "url": "https://github.com/openflp/music-tag-editor/issues"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   },
   "main": "./out/main/index.js",
   "type": "module",
@@ -18,7 +25,7 @@
     "dist": "npm run build && electron-builder",
     "dist:win": "npm run build && electron-builder --win nsis",
     "dist:mac": "npm run build && electron-builder --mac dmg",
-    "dist:linux": "npm run build && electron-builder --linux AppImage",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -75,6 +82,10 @@
     },
     "@ts-morph/common": {
       "minimatch": "^11.0.1"
+    },
+    "@electron/asar": "^4.3.4",
+    "temp": {
+      "rimraf": "^6.1.4"
     }
   }
 }

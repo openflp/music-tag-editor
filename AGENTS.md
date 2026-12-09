@@ -1,28 +1,28 @@
-# Агент
+# Agent notes
 
-Проект — Music Tag Editor. Интерфейс уже собран. Дальше правь поведение, не переписывай каркас.
+The project is Music Tag Editor. The interface is already built: change behavior, do not rewrite the skeleton.
 
-## Границы
+## Boundaries
 
-- Файлы и теги живут только в `electron/`. Renderer вызывает `window.musicTagEditor`.
-- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Не ослабляй это ради удобства.
-- В запись попадают только изменённые поля. Логика в `shared/plan.ts`, проверка — `tests/plan.test.ts`.
-- Обложка не больше 8 МБ. Пути и задания проходят через `electron/services/validate.ts`.
-- Стили — CSS-переменные в `src/renderer/src/app/styles.css`. Не добавляй inline-стили: в проде CSP без `unsafe-inline`.
+- Files and tags live only in `electron/`. The renderer calls `window.musicTagEditor`.
+- Keep `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`. Do not weaken them for convenience.
+- Only changed fields are written. The logic is in `shared/plan.ts` and is tested in `tests/plan.test.ts`.
+- Cover art is limited to 8 MB. Paths and jobs pass through `electron/services/validate.ts`.
+- Styles are CSS variables in `src/renderer/src/app/styles.css`. Do not add inline styles: the production CSP has no `unsafe-inline`.
 
-## Проверка
+## Verification
 
-После правок main, preload, стора или плана:
+After changes to main, preload, the store or the write plan:
 
 ```bash
 npm run typecheck
 npm test
 ```
 
-После правок окна:
+After changes to the window:
 
 ```bash
 npm run dev
 ```
 
-Проверь пустой экран, drop нескольких файлов, «Всем», разные значения при мультивыборе и «Сохранить все».
+Check the empty screen, dropping several files, "apply to all", different values in a multi-selection and "Save all".

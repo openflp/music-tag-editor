@@ -4216,7 +4216,7 @@ label.menu-item { cursor: pointer; }
 
 /* Вьюпорт shadcn/base-ui. Стопка, свайп и таймер живут в компоненте;
    здесь только место на экране. Полоса ниже синхронизирована с TOAST_MS (3.2 с)
-   и UPDATE_TOAST_MS (10 с) в сторе. */
+   и UPDATE_TOAST_MS (10 с) в сторе. У ошибок таймера нет: они закрываются только крестиком, полосы у них тоже нет. */
 [data-slot="toast-viewport"] {
   position: fixed;
   right: 8px;
@@ -5295,6 +5295,8 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
   text-align: center;
   box-shadow: none;
 }
+
+.settings-step.wide .settings-input { width: 84px; }
 
 .settings-step .settings-input:focus {
   border-color: transparent;
@@ -8402,4 +8404,15 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 @container fld (max-width: 51px) {
   .fld.stepped input[data-fade-l][data-fade-r] { --il: 0px; --ir: 0px; }
   .fld:has(.chevron) input[data-fade-l][data-fade-r] { --ir: 0px; }
+}
+
+/* Кнопки панели «Языки» (Загрузить пакет / Сохранить образец): текст центрируется строкой в высоту кнопки.
+   Хак text-box + top: 1px зависит от масштаба экрана и в сборке сдвигал подпись, здесь он отключён. */
+.settings-card-tools .btn > span {
+  text-box: normal;
+  position: static;
+  top: auto;
+  height: 26px;
+  padding-top: 0;
+  line-height: 26px;
 }

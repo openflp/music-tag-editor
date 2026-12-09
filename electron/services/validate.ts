@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { releasePageUrl } from '@shared/update'
-import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob } from '@shared/types'
+import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob } from '@shared/types'
 import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
 
@@ -66,7 +66,7 @@ export function assertAudioFilePath(value: unknown): string {
 
 export function assertPathList(value: unknown, limit = readFileLimit()): string[] {
   if (!Array.isArray(value)) throw new InputError('Ожидался список путей')
-  const cap = clampMaxFiles(limit)
+  const cap = fileCap(limit)
   if (value.length > cap) throw new InputError(`Не больше ${cap} файлов за раз`)
   return value.map((item) => assertStringPath(item))
 }

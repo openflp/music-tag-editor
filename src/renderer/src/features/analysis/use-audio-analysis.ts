@@ -4,10 +4,12 @@ import { initialKeyOf, partsOf, roundBpm, snapBpm, type AnalysisResult, type Sto
 import { getPack } from '@/shared/i18n'
 import { useEditor } from '@/features/editor/model/store'
 import { monoSlice, readAudioBytes } from './decode'
-import { analyzeSamples } from './worker-client'
+import { analyzeSamples, measureTuning } from './worker-client'
 
 export interface AudioAnalysisState {
   loading: boolean
+  /** Расстройка досчитывается отдельно, когда темп и тональность уже взяты из тегов */
+  tuning: boolean
   error: string | null
   result: AnalysisResult | null
   saving: boolean
@@ -41,16 +43,30 @@ function withDetected(stored: StoredRhythm, detected: Pick<AnalysisResult, 'bpm'
   return analyzed
 }
 
-async function loadAnalysis(filePath: string): Promise<AnalysisResult> {
+interface Loaded {
+  result: AnalysisResult
+  /** темп и тональность взяты из тегов: расстройку нужно досчитать отдельным проходом */
+  needsTuning: boolean
+}
+
+async function loadAnalysis(filePath: string): Promise<Loaded> {
   const stored = await window.musicTagEditor.readRhythm(filePath)
-  if (stored.bpm && stored.bpm > 0 && stored.initialKey.trim()) return fromTags(stored.bpm, stored.initialKey.trim())
+  if (stored.bpm && stored.bpm > 0 && stored.initialKey.trim()) {
+    return { result: fromTags(stored.bpm, stored.initialKey.trim()), needsTuning: true }
+  }
   const samples = await monoSlice(await readAudioBytes(filePath))
-  return withDetected(stored, await analyzeSamples(samples))
+  return { result: withDetected(stored, await analyzeSamples(samples)), needsTuning: false }
+}
+
+async function loadTuning(filePath: string): Promise<number | null> {
+  const samples = await monoSlice(await readAudioBytes(filePath))
+  return (await measureTuning(samples)).detune
 }
 
 export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
   const noteRhythm = useEditor((state) => state.noteRhythm)
   const [loading, setLoading] = useState(Boolean(filePath))
+  const [tuning, setTuning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [saving, setSaving] = useState(false)
@@ -58,20 +74,38 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
   useEffect(() => {
     if (!filePath) {
       setLoading(false)
+      setTuning(false)
       setError(null)
       setResult(null)
       return
     }
     let cancelled = false
     setLoading(true)
+    setTuning(false)
     setError(null)
     setResult(null)
     setSaving(false)
     void loadAnalysis(filePath).then(
-      (next) => {
+      ({ result: next, needsTuning }) => {
         if (cancelled) return
         setResult(next)
         setLoading(false)
+        if (needsTuning) {
+          setTuning(true)
+          void loadTuning(filePath)
+            .then(
+              (detune) => {
+                if (!cancelled) setResult((prev) => (prev ? { ...prev, detune } : prev))
+              },
+              (reason: unknown) => {
+                console.error(reason)
+                if (!cancelled) setResult((prev) => (prev ? { ...prev, detune: null } : prev))
+              }
+            )
+            .finally(() => {
+              if (!cancelled) setTuning(false)
+            })
+        }
         const current = useEditor.getState().tracks.find((track) => track.path === filePath)
         if (!current || current.tech.bpm !== next.bpm || current.tech.key !== next.initialKey) {
           noteRhythm(filePath, next.bpm, next.initialKey)
@@ -120,5 +154,5 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
     [filePath, noteRhythm, result]
   )
 
-  return { loading, error, result, saving, save, scaleBpm }
+  return { loading, tuning, error, result, saving, save, scaleBpm }
 }

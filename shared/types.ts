@@ -21,8 +21,18 @@ export const MAX_LYRICS_CHARS = 8000
 export const MAX_FILES = 5000
 export const MAX_FILES_CAP = 100_000
 
+/** Значение настройки «Максимум файлов»: 0 — без ограничений, иначе целое от 1 до MAX_FILES_CAP. */
+export const MAX_FILES_UNLIMITED = 0
+
 export function clampMaxFiles(value: unknown): number {
+  if (value === MAX_FILES_UNLIMITED) return MAX_FILES_UNLIMITED
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_FILES_CAP ? value : MAX_FILES
+}
+
+/** Предел для сравнения «набрано >= предел»: 0 (без ограничений) превращается в Infinity. */
+export function fileCap(value: unknown): number {
+  const limit = clampMaxFiles(value)
+  return limit === MAX_FILES_UNLIMITED ? Infinity : limit
 }
 export const HISTORY_LIMIT = 20
 

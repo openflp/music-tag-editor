@@ -1,6 +1,6 @@
 appId: com.musictageditor.app
 productName: Music Tag Editor
-copyright: Copyright © 2026 Music Tag Editor
+copyright: Copyright © 2026 Open FLP
 directories:
   output: release
   buildResources: build
@@ -8,12 +8,16 @@ files:
   - out/**
   - package.json
 asar: true
-# WASM essentia.js: модуль вшит в worker, отдельный .wasm распаковывается — Chromium не читает файл из asar.
+# essentia.js WASM: the module is embedded in the worker, the separate .wasm is unpacked because Chromium cannot read it from asar.
 asarUnpack:
   - "**/*.wasm"
 npmRebuild: false
 win:
   icon: src/renderer/public/icon.ico
+  # The Explorer context menu entries point to this file (build/installer.nsh), not to an icon resource inside the exe.
+  extraResources:
+    - from: src/renderer/public/icon.ico
+      to: icon.ico
   target:
     - nsis
   artifactName: ${productName}-${version}-win-${arch}.${ext}
@@ -21,8 +25,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  # Выбор языка приложения и пункты контекстного меню Проводника (без fileAssociations: он делает программу
-  # приложением по умолчанию для аудио). Скрипт — build/installer.nsh.
+  # Application language, optional tasks page and Explorer context menu entries (fileAssociations is not used because
+  # it would make the program the default app for audio). Script: build/installer.nsh.
   include: build/installer.nsh
 mac:
   icon: src/renderer/public/icon.png
@@ -34,6 +38,7 @@ linux:
   icon: src/renderer/public/icon.png
   target:
     - AppImage
+    - deb
   category: Audio
   artifactName: ${productName}-${version}-linux-${arch}.${ext}
   maintainer: Music Tag Editor

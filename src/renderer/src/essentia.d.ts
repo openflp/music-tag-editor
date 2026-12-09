@@ -14,6 +14,10 @@ interface KeyVectors {
   scale: string
 }
 
+interface TuningVectors {
+  tuningFrequency?: VectorFloat
+}
+
 declare module 'essentia.js/dist/essentia.js-core.es.js' {
   export default class Essentia {
     constructor(wasm: unknown, isDebug?: boolean)
@@ -21,6 +25,7 @@ declare module 'essentia.js/dist/essentia.js-core.es.js' {
     vectorToArray(input: VectorFloat): Float32Array
     RhythmExtractor2013(signal: VectorFloat, maxTempo?: number, method?: string, minTempo?: number): RhythmVectors
     KeyExtractor(audio: VectorFloat): KeyVectors
+    TuningFrequencyExtractor(signal: VectorFloat, frameSize?: number, hopSize?: number): TuningVectors
     shutdown(): void
   }
 }

@@ -1,15 +1,15 @@
-# зависимости и сборка
+# Dependencies and build output
 node_modules/
 out/
 release/
 dist/
-# build/ НЕ игнорируется: там лежат ресурсы установщика (installer.nsh), без них CI не соберёт NSIS
+# build/ is NOT ignored: it holds installer resources (installer.nsh) required by CI
 .vite/
 .cache/
 .turbo/
 *.tsbuildinfo
 
-# секреты
+# Secrets
 .env
 .env.*
 !.env.example
@@ -18,7 +18,7 @@ dist/
 *.p12
 *.pfx
 
-# логи и кэши
+# Logs and caches
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -27,10 +27,10 @@ pnpm-debug.log*
 .eslintcache
 coverage/
 
-# тесты
+# Tests
 tests/tmp/
 
-# редакторы и ОС
+# Editors and OS
 .idea/
 .vscode/*
 !.vscode/extensions.json

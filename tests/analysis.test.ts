@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { browserEssentiaWasm } from '../electron/essentia-wasm'
-import { displayKey, initialKeyOf, partsOf, roundBpm, sliceWindow } from '@shared/analysis'
+import { centsFromHz, displayKey, formatDetune, initialKeyOf, partsOf, roundBpm, sliceWindow } from '@shared/analysis'
 import { camelotOf } from '@shared/key'
 
 describe('audio slice', () => {
@@ -30,6 +30,39 @@ describe('audio slice', () => {
     expect(displayKey('F# minor')).toBe('F# minor')
     expect(displayKey('Bb')).toBe('Bb major')
     expect(camelotOf(displayKey('C'))).toBe('8B')
+  })
+})
+
+describe('detune', () => {
+  const hz = (cents: number) => 440 * 2 ** (cents / 1200)
+
+  it('converts the reference frequency to cents', () => {
+    expect(centsFromHz(440)).toBe(0)
+    expect(centsFromHz(hz(12))).toBe(12)
+    expect(centsFromHz(hz(-30))).toBe(-30)
+  })
+
+  it('folds the offset into a half-tone window', () => {
+    // оценка строя определена с точностью до полутона: +57 — это −43
+    expect(centsFromHz(hz(57))).toBe(-43)
+    expect(centsFromHz(hz(100))).toBe(0)
+    expect(centsFromHz(hz(-60))).toBe(40)
+    expect(centsFromHz(hz(50))).toBe(-50)
+    expect(centsFromHz(hz(-50))).toBe(-50)
+  })
+
+  it('rejects values that are not a frequency', () => {
+    expect(centsFromHz(0)).toBeNull()
+    expect(centsFromHz(-440)).toBeNull()
+    expect(centsFromHz(Number.NaN)).toBeNull()
+  })
+
+  it('formats the offset with sign and reference pitch', () => {
+    expect(formatDetune(0)).toBe('0 ¢ (A = 440.0 Hz)')
+    expect(formatDetune(12)).toBe('+12 ¢ (A = 443.1 Hz)')
+    expect(formatDetune(-30)).toBe('−30 ¢ (A = 432.4 Hz)')
+    expect(formatDetune(null)).toBe('')
+    expect(formatDetune(undefined)).toBe('')
   })
 })
 

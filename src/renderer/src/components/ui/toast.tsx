@@ -180,11 +180,13 @@ function ToastList() {
           )}
           <ToastClose />
         </div>
-        <span
-          key={`${toastItem.id}-${toastItem.updateKey ?? 0}`}
-          data-slot="toast-bar"
-          aria-hidden="true"
-        />
+        {toastItem.timeout === 0 ? null : (
+          <span
+            key={`${toastItem.id}-${toastItem.updateKey ?? 0}`}
+            data-slot="toast-bar"
+            aria-hidden="true"
+          />
+        )}
       </ToastContent>
     </Toast>
   ))

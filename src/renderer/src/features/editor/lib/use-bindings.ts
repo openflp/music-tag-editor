@@ -147,7 +147,9 @@ export function useEditorBindings(): void {
         useEditor.getState().notify({ kind: 'update', text: newer.version, tag: newer.tag })
       }).catch(() => undefined)
     }
-    const progressFrame = perFrame<ProgressEvent>((progress) => useEditor.setState({ progress }), 100)
+    // Запоздавшее событие (оно сбрасывается по таймеру) не должно вернуть прогресс после конца записи:
+    // иначе в статусе остаётся «Запись N из N», а полоса зависает.
+    const progressFrame = perFrame<ProgressEvent>((progress) => useEditor.setState((state) => (state.saving ? { progress } : {})), 100)
     const stopProgressEvents = api.onProgress((progress) => progressFrame.push(progress))
     const stopProgress = () => {
       stopProgressEvents()

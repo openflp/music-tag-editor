@@ -2,12 +2,16 @@ import Essentia from 'essentia.js/dist/essentia.js-core.es.js'
 import { EssentiaWASM } from 'essentia.js/dist/essentia-wasm.es.js'
 import essentiaWasmUrl from 'essentia.js/dist/essentia-wasm.web.wasm?url'
 import { camelotOf } from '@shared/key'
-import { initialKeyOf, snapBpm, type AnalysisResult } from '@shared/analysis'
+import { centsFromHz, initialKeyOf, snapBpm, type AnalysisResult } from '@shared/analysis'
 
 interface RequestMessage {
   id: number
   samples: Float32Array
+  /** tuning — только расстройка (темп и тональность уже известны из тегов) */
+  mode?: 'full' | 'tuning'
 }
+
+type Detected = Pick<AnalysisResult, 'bpm' | 'key' | 'scale' | 'camelot'> & { detune: number | null }
 
 interface VectorFloat {
   delete?: () => void
@@ -16,7 +20,7 @@ interface VectorFloat {
 interface OkMessage {
   id: number
   ok: true
-  result: Pick<AnalysisResult, 'bpm' | 'key' | 'scale' | 'camelot'>
+  result: Detected | { detune: number | null }
 }
 
 interface ErrMessage {
@@ -79,7 +83,32 @@ function wasmEngine(): Promise<Essentia> {
   return engine
 }
 
-async function analyze(samples: Float32Array): Promise<Pick<AnalysisResult, 'bpm' | 'key' | 'scale' | 'camelot'>> {
+/** Расстройка не должна ронять анализ темпа и тональности: при сбое просто нет значения. */
+function measureDetune(essentia: Essentia, vector: VectorFloat): number | null {
+  try {
+    const tuning = essentia.TuningFrequencyExtractor(vector)
+    const frames = tuning.tuningFrequency ? essentia.vectorToArray(tuning.tuningFrequency) : []
+    release(tuning.tuningFrequency)
+    // оценка накопительная: итоговое значение — последнее
+    return frames.length ? centsFromHz(frames[frames.length - 1]) : null
+  } catch (error) {
+    console.error('Tuning', error)
+    return null
+  }
+}
+
+async function analyzeTuning(samples: Float32Array): Promise<{ detune: number | null }> {
+  if (samples.length < 2) throw new Error('Слишком короткий фрагмент')
+  const essentia = await wasmEngine()
+  const vector = essentia.arrayToVector(samples)
+  try {
+    return { detune: measureDetune(essentia, vector) }
+  } finally {
+    release(vector)
+  }
+}
+
+async function analyze(samples: Float32Array): Promise<Detected> {
   if (samples.length < 2) throw new Error('Слишком короткий фрагмент')
   const essentia = await wasmEngine()
   const vector = essentia.arrayToVector(samples)
@@ -94,7 +123,7 @@ async function analyze(samples: Float32Array): Promise<Pick<AnalysisResult, 'bpm
     release(rhythm.estimates)
     release(rhythm.bpmIntervals)
     if (!bpm || !key) throw new Error('Не удалось определить темп и тональность')
-    return { bpm, key, scale, camelot: camelotOf(initialKeyOf(key, scale)) }
+    return { bpm, key, scale, camelot: camelotOf(initialKeyOf(key, scale)), detune: measureDetune(essentia, vector) }
   } finally {
     release(vector)
   }
@@ -103,10 +132,10 @@ async function analyze(samples: Float32Array): Promise<Pick<AnalysisResult, 'bpm
 let chain = Promise.resolve()
 
 scope.onmessage = (event) => {
-  const { id, samples } = event.data
+  const { id, samples, mode } = event.data
   chain = chain.then(async () => {
     try {
-      scope.postMessage({ id, ok: true, result: await analyze(samples) })
+      scope.postMessage({ id, ok: true, result: mode === 'tuning' ? await analyzeTuning(samples) : await analyze(samples) })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не удалось определить темп и тональность'
       scope.postMessage({ id, ok: false, error: message })

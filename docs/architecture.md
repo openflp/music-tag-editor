@@ -1,16 +1,27 @@
-# Архитектура
+# Architecture
 
-Три процесса Electron.
+English | [Русский](architecture.ru.md)
 
-1. **Main** открывает окно без системной рамки, помнит размер в `electron-store`, ставит CSP и меню. Заголовок рисует `custom-electron-titlebar`. На Windows кнопки окна остаются системным overlay. Чтение тегов синхронное и быстрое, запись уходит в utility process `electron/main/writer.ts`. Если процесс не поднялся, main пишет сам и шлёт тот же прогресс.
-2. **Preload** публикует типизированный API: открыть файлы, прочитать теги, записать задания, путь из `File` через `webUtils.getPathForFile`, прогресс, обложка, копия, история и команды меню. Там же создаётся custom titlebar.
-3. **Renderer** держит черновики в Zustand. `shared/plan.ts` сравнивает черновик с оригиналом и с флагами «Всем». Неизменённые поля в `WriteJob` не попадают.
+The application consists of three Electron processes.
 
-Запись копирует файл во временный, правит копию и заменяет оригинал. Ошибка одного файла не отменяет остальные. Для занятого или доступного только для чтения файла интерфейс предлагает сохранить копию.
+1. **Main** opens a frameless window, stores its size in `electron-store`, and sets the Content Security Policy and the menu. The title bar is drawn by `custom-electron-titlebar`. On Windows the window buttons remain the system overlay. Tags are read synchronously and quickly. Writing is delegated to the utility process in `electron/main/writer.ts`. If that process cannot start, main writes the files itself and reports the same progress.
+2. **Preload** exposes a typed API: open files, read tags, write jobs, resolve a path from a `File` through `webUtils.getPathForFile`, progress, cover art, copy, history and menu commands. The custom title bar is also created there.
+3. **Renderer** keeps drafts in a Zustand store. `shared/plan.ts` compares a draft with the original and with the "apply to all" flags. Unchanged fields never reach a `WriteJob`.
 
-Слои интерфейса:
+Writing copies the file to a temporary file, edits the copy and replaces the original. An error on one file does not cancel the rest. For a locked or read-only file the interface offers to save a copy.
 
-- `entities/track` — подписи, длительность, обложка
-- `features/editor` — стор, drop-пути, подписки на меню и прогресс
-- `widgets` — сайдбар, форма, нижняя панель, toast
-- `app` — сборка экрана и токены
+## Security boundaries
+
+- File and tag access lives only in `electron/`. The renderer calls `window.musicTagEditor`.
+- The window uses `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`.
+- Paths and jobs pass through `electron/services/validate.ts`. Cover art is limited to 8 MB.
+- Production builds ship a CSP without `unsafe-inline`, so styles come from CSS variables in `src/renderer/src/app/styles.css` and not from inline styles.
+
+## Renderer layers
+
+- `entities/track`: labels, duration, cover art
+- `features/editor`: store, dropped paths, menu and progress subscriptions
+- `features/analysis`: BPM and key analysis in a worker
+- `features/settings`: settings state
+- `widgets`: sidebar, form, save bar, player, settings dialog, toasts
+- `app`: screen composition and design tokens

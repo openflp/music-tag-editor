@@ -9,6 +9,8 @@ export interface AnalysisResult {
   scale: 'major' | 'minor'
   camelot: string
   initialKey: string
+  /** Отклонение строя от A = 440 Гц в центах, [-50, 50). null — не удалось определить; undefined — ещё не считали. */
+  detune?: number | null
 }
 
 export interface StoredRhythm {
@@ -37,6 +39,28 @@ export function snapBpm(value: number): number {
   if (!rounded) return 0
   const whole = Math.round(rounded)
   return Math.abs(rounded - whole) <= 0.25 ? whole : rounded
+}
+
+const A4_HZ = 440
+
+/**
+ * Опорная частота «ля» в Гц → отклонение от 440 Гц в центах. Оценка строя определена с точностью до
+ * полутона (−40 и +60 центов неотличимы), поэтому результат сворачивается в диапазон [−50, 50).
+ */
+export function centsFromHz(hz: number): number | null {
+  if (!Number.isFinite(hz) || hz <= 0) return null
+  const cents = 1200 * Math.log2(hz / A4_HZ)
+  const folded = ((((cents + 50) % 100) + 100) % 100) - 50
+  const rounded = Math.round(folded)
+  // −50 и +50 — одна и та же точка; показываем её как −50
+  return rounded === 50 ? -50 : rounded
+}
+
+export function formatDetune(cents: number | null | undefined): string {
+  if (cents === null || cents === undefined || !Number.isFinite(cents)) return ''
+  const hz = A4_HZ * 2 ** (cents / 1200)
+  const sign = cents > 0 ? '+' : cents < 0 ? '−' : ''
+  return `${sign}${Math.abs(cents)} ¢ (A = ${hz.toFixed(1)} Hz)`
 }
 
 export function partsOf(raw: string): { key: string; scale: 'major' | 'minor' } {

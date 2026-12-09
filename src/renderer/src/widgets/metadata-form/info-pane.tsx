@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { baseName, formatBadge, formatBitrate, formatBytes, formatDuration, formatRate, formatStamp } from '@/entities/track/lib'
 import { useEditor, type TrackVm } from '@/features/editor/model/store'
-import { displayKey } from '@shared/analysis'
+import { displayKey, formatDetune } from '@shared/analysis'
 import { camelotOf } from '@shared/key'
 import type { Pack } from '@shared/i18n'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -25,6 +25,8 @@ interface InfoRow {
   value: string
   copy: string
   slow?: boolean
+  /** значение даёт отдельный проход расстройки: ждёт и основного анализа, и его */
+  tuning?: boolean
 }
 
 // TODO: перенести в языковые паки (@shared/i18n): infoExpandSection, infoCollapseSection, infoExpandAll, infoCollapseAll
@@ -291,7 +293,7 @@ function preview(text: string): string {
   return line.length > 160 ? `${line.slice(0, 160)}…` : line
 }
 
-function rowsOf(tracks: TrackVm[], locale: string): InfoRow[] {
+function rowsOf(tracks: TrackVm[], locale: string, detune: string): InfoRow[] {
   const pack = getPack()
   const one = tracks.length === 1 ? tracks[0] : null
   const cell = (read: (track: TrackVm) => string) => uniform(tracks.map(read))
@@ -322,7 +324,8 @@ function rowsOf(tracks: TrackVm[], locale: string): InfoRow[] {
   const rhythm: InfoRow[] = [
     row('rhythm', 'BPM', cell(bpmOf), cell(bpmOf), true),
     row('rhythm', pack.infoKey, cell(keyOf), cell(keyOf), true),
-    row('rhythm', 'Camelot', cell((track) => camelotOf(keyOf(track))), cell((track) => camelotOf(keyOf(track))), true)
+    row('rhythm', 'Camelot', cell((track) => camelotOf(keyOf(track))), cell((track) => camelotOf(keyOf(track))), true),
+    { ...row('rhythm', pack.infoDetune, detune, detune, true), tuning: true }
   ]
   const tagHead: InfoRow[] = [
     row('tags', pack.infoTagTypes, cell((track) => track.tech.tagTypes ?? '')),
@@ -432,7 +435,11 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   // блоки с анимацией сообщают, что высота устоялась: прокрутка и тени пересчитываются
   const [settle, setSettle] = useState(0)
   const bumpSettle = useCallback(() => setSettle((count) => count + 1), [])
-  const items = useMemo(() => rowsOf(tracks, menuLocaleOf(locale)), [tracks, locale])
+  // расстройка есть только у одного трека: у группы нет общего значения
+  const detuneText = single ? formatDetune(analysis.result?.detune) : ''
+  const items = useMemo(() => rowsOf(tracks, menuLocaleOf(locale), detuneText), [tracks, locale, detuneText])
+  const isPending = (item: InfoRow | null | undefined): boolean =>
+    Boolean(item?.slow && (analysis.loading || (item.tuning && analysis.tuning)))
   const sections = useMemo(() => {
     const grouped = new Map<InfoSectionId, InfoRow[]>(INFO_SECTIONS.map((id) => [id, []]))
     for (const item of items) grouped.get(item.section)?.push(item)
@@ -470,7 +477,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   const ctxOpen = ctxSection !== null && !closed.includes(ctxSection)
   const expandAll = () => setClosed([])
   const collapseAll = () => setClosed([...INFO_SECTIONS])
-  const rowPending = Boolean(row?.slow && analysis.loading)
+  const rowPending = isPending(row)
   const bpmRowPicked = single && row?.id === 'rhythm:BPM'
   const copyText = (value: string) => {
     void navigator.clipboard.writeText(value).catch(() => notify({ kind: 'err', text: pack.copyFail }))
@@ -614,7 +621,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                       <Collapse open={open} innerClassName="info-section-body" onSettled={bumpSettle}>
                         {section.rows.map((item) => {
                           const key = item.id
-                          const pending = Boolean(item.slow && analysis.loading)
+                          const pending = isPending(item)
                           const ready = !pending && canCopy(item.copy, pack.mixedShort)
                           return (
                             <div

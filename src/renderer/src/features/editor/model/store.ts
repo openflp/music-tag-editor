@@ -539,6 +539,8 @@ let playSeq = 0
 const TOAST_MS = 3200
 const UPDATE_TOAST_MS = 10000
 
+let errorToast: { text: string; id: string } | null = null
+
 function showToast(item: Toast): void {
   const pack = getPack()
   const description = tr(item.text)
@@ -558,13 +560,17 @@ function showToast(item: Toast): void {
     })
     return
   }
-  pushToast.add({
-    title: item.kind === 'ok' ? pack.done : pack.failed,
-    description,
-    type: item.kind === 'ok' ? 'success' : 'error',
-    priority: item.kind === 'err' ? 'high' : 'low',
-    timeout: TOAST_MS
-  })
+  if (item.kind === 'err') {
+    // Ошибку нельзя пропустить: она висит, пока её не закроют крестиком. Повтор того же текста
+    // заменяет прежнее уведомление, иначе одинаковые ошибки копились бы стопкой.
+    if (errorToast && errorToast.text === description) pushToast.close(errorToast.id)
+    errorToast = {
+      text: description,
+      id: pushToast.add({ title: pack.failed, description, type: 'error', priority: 'high', timeout: 0 })
+    }
+    return
+  }
+  pushToast.add({ title: pack.done, description, type: 'success', priority: 'low', timeout: TOAST_MS })
 }
 
 // Чтения (addPaths / refresh / refreshSource) могут идти одновременно. loading гаснет только когда
@@ -871,6 +877,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const snapshots = await window.musicTagEditor.readTags([dir])
       if (epoch !== readEpoch) return
+      // Папку не удалось прочитать (удалена, отключён диск или сетевой ресурс): main отвечает одной записью
+      // с ошибкой на путь самой папки. Это не «в папке пусто», поэтому список и несохранённые правки не трогаем.
+      const root = (value: string): string => pathKey(value.replace(/[\\/]+$/, ''))
+      if (snapshots.length && snapshots.every((item) => item.error && root(item.path) === root(dir))) {
+        showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => (item.error ? [item.error] : [])), true) })
+        return
+      }
       if (!snapshots.length) showToast({ kind: 'err', text: 'В папке нет аудиофайлов' })
       else if (snapshots.every((item) => item.error)) showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => item.error ? [item.error] : []), true) })
       set((state) => {

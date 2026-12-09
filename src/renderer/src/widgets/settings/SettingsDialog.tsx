@@ -671,8 +671,9 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                   label={pack.settingsMaxFiles}
                   hint={pack.settingsMaxFilesHint}
                   hintInline
+                  wide
                   value={app.settings.maxFiles}
-                  min={1}
+                  min={0}
                   max={MAX_FILES_CAP}
                   onChange={(next) => setAppSetting('maxFiles', next)}
                 />
@@ -804,7 +805,7 @@ function SettingSelect<T extends string>({ label, value, options, onChange }: { 
   )
 }
 
-function NumberStep({ label, hint, hintInline = false, value, min, max, onChange }: { label: string; hint?: string; hintInline?: boolean; value: number; min: number; max: number; onChange: (value: number) => void }) {
+function NumberStep({ label, hint, hintInline = false, wide = false, value, min, max, onChange }: { label: string; hint?: string; hintInline?: boolean; wide?: boolean; value: number; min: number; max: number; onChange: (value: number) => void }) {
   const { pack } = useI18n()
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
@@ -857,7 +858,7 @@ function NumberStep({ label, hint, hintInline = false, value, min, max, onChange
         <RowTitle title={label} hint={hintInline ? undefined : hint} htmlFor={id} />
         {hintInline && hint ? <span><Hl text={hint} /></span> : null}
       </span>
-      <div className="settings-step">
+      <div className={wide ? 'settings-step wide' : 'settings-step'}>
         <button
           type="button"
           className="settings-step-btn"

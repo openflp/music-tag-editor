@@ -37,9 +37,12 @@ jobs:
         include:
           - os: windows-latest
             args: --win nsis --x64
-          # macOS временно выключен: hosted arm64-раннеры не берут job из-за нехватки мощностей.
+          # macOS runs on an Intel runner: hosted arm64 runners (macos-latest) previously did not pick up jobs.
+          # The build is unsigned (CSC_IDENTITY_AUTO_DISCOVERY=false), so macOS asks for confirmation on first launch.
+          - os: macos-15-intel
+            args: --mac dmg --x64
           - os: ubuntu-latest
-            args: --linux AppImage --x64
+            args: --linux AppImage deb --x64
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -57,7 +60,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/installers"
           find release -maxdepth 1 -type f \
-            \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.blockmap' \) \
+            \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' \) \
             -exec cp {} "$RUNNER_TEMP/installers/" \;
           test -n "$(ls -A "$RUNNER_TEMP/installers")"
       - uses: actions/upload-artifact@v7
