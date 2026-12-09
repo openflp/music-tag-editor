@@ -3,7 +3,7 @@ node_modules/
 out/
 release/
 dist/
-build/
+# build/ НЕ игнорируется: там лежат ресурсы установщика (installer.nsh), без них CI не соберёт NSIS
 .vite/
 .cache/
 .turbo/
