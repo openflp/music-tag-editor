@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",
-    "@fontsource/inter": "^5.2.5",
+    "@fontsource/inter": "^5.3.1",
     "@tabler/icons-react": "^3.50.0",
     "@tailwindcss/vite": "^4.3.4",
     "@types/node": "^22.13.10",
