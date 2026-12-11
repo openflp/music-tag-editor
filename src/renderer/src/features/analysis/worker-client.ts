@@ -1,4 +1,5 @@
 import type { AnalysisResult } from '@shared/analysis'
+import { isLowMemory } from '@/features/settings/app-settings'
 
 type WorkerResult = Pick<AnalysisResult, 'bpm' | 'key' | 'scale' | 'camelot'> & { detune: number | null }
 
@@ -20,6 +21,16 @@ interface ErrMessage {
 
 let worker: Worker | null = null
 let seq = 0
+let active = 0
+
+// Режим экономии: WebAssembly essentia держит заметный объём памяти, пока жив worker, поэтому после
+// последней задачи worker останавливается. Следующий анализ создаст его заново.
+function releaseWorker(): void {
+  active -= 1
+  if (active > 0 || !isLowMemory() || !worker) return
+  worker.terminate()
+  worker = null
+}
 
 function client(): Worker {
   if (!worker) {
@@ -31,10 +42,12 @@ function client(): Worker {
 function post<T>(samples: Float32Array, mode: 'full' | 'tuning'): Promise<T> {
   const id = ++seq
   const current = client()
+  active += 1
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent<OkMessage | ErrMessage>) => {
       if (event.data.id !== id) return
       current.removeEventListener('message', onMessage)
+      releaseWorker()
       if (event.data.ok) resolve(event.data.result as T)
       else reject(new Error(event.data.error))
     }

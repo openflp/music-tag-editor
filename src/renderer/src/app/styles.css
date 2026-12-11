@@ -625,6 +625,60 @@ textarea {
   padding: var(--sp-1);
 }
 
+/* ── Появление и исчезновение выпадающих меню и списков ──
+   Radix ставит на содержимое data-state="open" / "closed" и ждёт конца анимации выхода, прежде чем убрать его из DOM.
+   Сдвиг идёт от стороны, где закреплено меню (data-side), масштаб от точки привязки (transform-origin). */
+@keyframes menu-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--menu-shift-x, 0), var(--menu-shift-y, -4px)) scale(0.96);
+  }
+}
+
+@keyframes menu-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+:is(
+  .mte-menubar-content,
+  [data-slot="menubar-content"],
+  [data-slot="menubar-sub-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+) {
+  transform-origin: var(--radix-popper-transform-origin);
+}
+
+:is(
+  [data-slot="menubar-content"],
+  [data-slot="menubar-sub-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+) {
+  &[data-side="top"] { --menu-shift-x: 0px; --menu-shift-y: 4px; }
+  &[data-side="right"] { --menu-shift-x: -4px; --menu-shift-y: 0px; }
+  &[data-side="left"] { --menu-shift-x: 4px; --menu-shift-y: 0px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .mte-menubar-content,
+    [data-slot="menubar-content"],
+    [data-slot="menubar-sub-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"],
+    [data-slot="select-content"]
+  )[data-state] { animation: none; }
+}
+
 /* Подписи и сочетания клавиш в одной строке: 280px не хватает на «…» в сайдбаре. */
 :is(
   [data-slot="dropdown-menu-content"],
@@ -688,24 +742,26 @@ textarea {
   transform-origin: var(--radix-popover-content-transform-origin);
 }
 
-/* ── Появление и закрытие ── */
+/* ── Появление и закрытие ──
+   Меню и списки выезжают со сдвигом и лёгким масштабом (menu-pop-in / menu-pop-out), всплывающее окно истории — простое затухание. */
 :is(
   .mte-menubar-content,
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="context-menu-content"],
-  [data-slot="select-content"],
-  .hist-menu
-)[data-state="open"] { animation: ui-fade-in var(--dur-2) var(--ease) both; }
+  [data-slot="select-content"]
+)[data-state="open"] { animation: menu-pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 :is(
   .mte-menubar-content,
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="context-menu-content"],
-  [data-slot="select-content"],
-  .hist-menu
-)[data-state="closed"] { animation: ui-fade-out var(--dur-1) ease both; }
+  [data-slot="select-content"]
+)[data-state="closed"] { animation: menu-pop-out 110ms ease-in both; }
+
+.hist-menu[data-state="open"] { animation: ui-fade-in var(--dur-2) var(--ease) both; }
+.hist-menu[data-state="closed"] { animation: ui-fade-out var(--dur-1) ease both; }
 
 /* ── Пункт меню ── */
 :is(
@@ -1944,6 +2000,44 @@ label.menu-item { cursor: pointer; }
   text-align: center;
   color: var(--text);
   transition: padding-bottom 240ms var(--ease-panel);
+  animation: stage-hero-in 280ms var(--ease) both;
+}
+
+.empty-stage.is-leaving {
+  animation: stage-hero-out 170ms ease-in both;
+  pointer-events: none;
+}
+
+/* Редактор после стартового окна: шапка и форма выезжают снизу с небольшой задержкой друг за другом. */
+.editor.is-opening > .track-head { animation: stage-rise 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.editor.is-opening > .stage { animation: stage-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both; }
+
+@keyframes stage-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes stage-hero-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+
+@keyframes stage-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-stage,
+  .empty-stage.is-leaving,
+  .editor.is-opening > .track-head,
+  .editor.is-opening > .stage { animation: none; }
 }
 
 .editor:has(.player:not(.player-off)) .empty-stage {
@@ -2637,13 +2731,14 @@ label.menu-item { cursor: pointer; }
   justify-content: center;
   flex: none;
   white-space: nowrap;
-  height: 28px;
+  height: var(--btn-h);
   border: 1px solid var(--field-line);
   background: var(--card);
   color: var(--text);
   padding: 0 14px;
   border-radius: var(--r-btn);
 
+  --btn-h: 28px;
   --btn-icon: 14px;
   --btn-pad: 14px;
   --btn-pad-icon: 10px;
@@ -3405,10 +3500,59 @@ label.menu-item { cursor: pointer; }
   border-radius: var(--r-item);
   overflow: hidden;
   background: var(--bg);
+  position: relative;
 }
 
 .note-monaco,
 .note-monaco .monaco-editor { height: 100%; }
+
+/* Загрузка Monaco: спиннер по центру рамки. Пока подгружается код, он появляется с небольшой задержкой,
+   чтобы быстрая подгрузка не мигала; поверх уже созданного редактора (первый кадр) показывается сразу. */
+.note-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.note-loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.note-spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px solid var(--spinner-track);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: cmd-spin 0.7s linear infinite;
+}
+
+.note-loading .note-spinner { animation: cmd-spin 0.7s linear infinite, note-loading-in 0.2s ease 0.15s backwards; }
+
+@keyframes note-loading-in { from { opacity: 0; } }
+
+/* Лёгкое поле комментария (режим экономии памяти): по виду близко к Monaco. */
+.note-plain {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font: 13px/20px Inter, 'Segoe UI', sans-serif;
+}
+
+.note-plain::placeholder { color: var(--faint); opacity: 1; }
 
 .note-monaco .monaco-editor,
 .note-monaco .monaco-editor .overflow-guard,
@@ -4160,6 +4304,7 @@ label.menu-item { cursor: pointer; }
 }
 
 .side-status .error-list .btn {
+  --btn-h: 24px;
   height: 24px;
   padding: 0 8px;
   font-size: var(--fs-sm);
@@ -5269,6 +5414,8 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
   color: var(--text);
 }
 
+:root { --settings-control-w: 132px; }
+
 .settings-step {
   display: flex;
   align-items: center;
@@ -5296,7 +5443,17 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
   box-shadow: none;
 }
 
-.settings-step.wide .settings-input { width: 84px; }
+.settings-step.wide {
+  box-sizing: border-box;
+  /* та же ширина, что у выпадающего списка рядом (.settings-select) */
+  width: var(--settings-control-w);
+}
+
+.settings-step.wide .settings-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
 
 .settings-step .settings-input:focus {
   border-color: transparent;
@@ -5395,7 +5552,7 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
 .settings-select[data-slot="select-trigger"]:focus,
 .settings-select[data-slot="select-trigger"][data-state="open"] {
   height: 28px;
-  min-width: 132px;
+  min-width: var(--settings-control-w);
   padding: 0 8px;
   border: 1px solid var(--input-line);
   background: transparent;
@@ -6185,22 +6342,18 @@ kbd {
 .btn:has(> span:first-child + svg:last-child) { padding-inline-end: var(--btn-pad-icon); }
 .btn.icon-only { padding-inline: 0; aspect-ratio: 1; }
 
-@supports (text-box: trim-both cap alphabetic) {
-  .btn > span,
-  .btn > b {
-    text-box: trim-both cap alphabetic;
-
-    /* После обрезки по высоте прописных остаток в 28px-кнопке нечётный, и браузер округляет позицию вверх:
-       текст стоял на 1px выше центра (по скриншоту: 9px сверху, 11px снизу). */
-    position: relative;
-    top: 1px;
-  }
-}
-
-/* Без text-box (старый Chromium) строка line-height: 1 визуально выше центра. */
-@supports not (text-box: trim-both cap alphabetic) {
-  .btn > span,
-  .btn > b { padding-top: 0.1em; }
+/* Подпись кнопки: строка высотой во всё внутреннее поле кнопки (высота минус рамка 1px сверху и снизу).
+   Раньше текст обрезался по высоте прописных (text-box) и сдвигался на top: 1px: поправка была подобрана под
+   один размер кнопки и один масштаб экрана, поэтому в других кнопках подпись оказывалась ниже центра на 1–3px.
+   Теперь положение задаёт только строка: без text-box, без position/top и без подгонки под браузер. */
+.btn > span,
+.btn > b {
+  text-box: normal;
+  position: static;
+  top: auto;
+  padding: 0;
+  height: calc(var(--btn-h) - 2px);
+  line-height: calc(var(--btn-h) - 2px);
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -6302,6 +6455,8 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+
+  --btn-h: 30px;
   height: 30px;
   padding: 0 16px;
   border: 1px solid var(--field-line, var(--fill-3));
@@ -8406,13 +8561,85 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
   .fld:has(.chevron) input[data-fade-l][data-fade-r] { --ir: 0px; }
 }
 
-/* Кнопки панели «Языки» (Загрузить пакет / Сохранить образец): текст центрируется строкой в высоту кнопки.
-   Хак text-box + top: 1px зависит от масштаба экрана и в сборке сдвигал подпись, здесь он отключён. */
-.settings-card-tools .btn > span {
-  text-box: normal;
-  position: static;
-  top: auto;
-  height: 26px;
-  padding-top: 0;
-  line-height: 26px;
+/* ════════════════════════════════════════════════════════════════
+   НАСТРОЙКИ → ОБНОВЛЕНИЕ
+   Карточка состояния (проверка, актуально, есть новая версия, ошибка) и список релизов.
+   ════════════════════════════════════════════════════════════════ */
+
+.update-card {
+  --update-tone: var(--muted);
+  --update-tone-bg: var(--fill-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--fill-1);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
+
+.update-card.is-checking { --update-tone: var(--accent); --update-tone-bg: rgb(var(--accent-rgb) / 0.14); }
+.update-card.is-ok { --update-tone: var(--ok); --update-tone-bg: var(--ok-bg); }
+.update-card.is-new { --update-tone: var(--accent); --update-tone-bg: rgb(var(--accent-rgb) / 0.14); border-color: rgb(var(--accent-rgb) / 0.45); }
+.update-card.is-fail { --update-tone: var(--danger); --update-tone-bg: rgb(251 129 129 / 0.12); border-color: rgb(251 129 129 / 0.4); }
+
+.update-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--update-tone);
+  background: var(--update-tone-bg);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.update-icon svg { width: 20px; height: 20px; }
+
+.update-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.update-copy strong { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
+
+.update-copy span { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+.update-actions { grid-column: 1 / -1; margin-top: 8px; }
+
+.update-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--fill-1);
+  animation: ui-fade-in 0.2s ease both;
+}
+
+.update-head,
+.update-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 8px 4px 14px;
+}
+
+.update-head { min-height: 32px; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+
+.update-row { border-top: 1px solid var(--line); font-size: var(--fs-md); transition: background-color 0.14s ease; }
+
+.update-row:hover { background: var(--fill-2); }
+
+.update-row.is-new .update-version { color: var(--accent); font-weight: 600; }
+
+.update-row.is-current .update-version { font-weight: 600; }
+
+.update-version { font-variant-numeric: tabular-nums; }
+
+.update-date,
+.update-note { color: var(--muted); font-size: var(--fs-sm); }
+
+.update-row .icon-btn { justify-self: end; }

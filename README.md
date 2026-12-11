@@ -80,6 +80,8 @@ Detune is the offset of the track's tuning from the standard A = 440 Hz, in cent
 
 A built-in player lets you listen to a track while editing its tags. Toggle it with `Ctrl+Shift+B`.
 
+By default the sound fades in and out over about 0.4 seconds when you press play, pause or switch to another track. If you prefer instant response, turn off **Settings → Playback → Smooth start and stop**. A very short ramp (30 ms) is kept in that case so that stopping does not produce a click.
+
 ### Languages
 
 The interface is available in English and Russian. You can also load your own language pack from a JSON file in the settings; the file is validated before it is applied.
@@ -87,12 +89,24 @@ The interface is available in English and Russian. You can also load your own la
 ### Settings
 
 - hardware acceleration on or off;
+- low memory mode (see below);
 - background throttling;
 - keep the window always on top;
 - restore the window size and position on start;
 - menu bar mode;
 - maximum number of files in the list;
 - keyboard shortcuts for every command.
+
+### Low memory mode
+
+Turn it on in **Settings → Application → Low memory mode** and restart the app. It trades a few conveniences for a smaller memory footprint:
+
+- the comment and lyrics fields are plain text boxes instead of the Monaco code editor (Monaco is not loaded at all);
+- the tempo and key analysis worker is stopped as soon as it finishes, so its memory is returned to the system (the next analysis starts it again, which takes a moment);
+- the cover thumbnail and full cover caches are much smaller (80 and 2 entries instead of 600 and 6);
+- Chromium runs without a separate audio process and with a smaller young generation in V8.
+
+In a test with three tracks the application used about 10 MB less when idle, about 70 MB less with the Comment tab open and about 85 MB less after analyzing a track, which is roughly 20%. With a list of 300 files the saving was about 20 MB. Numbers depend on the system, so treat them as an estimate. Hardware acceleration is a separate setting and is not changed by this mode.
 
 ### Privacy and security
 
@@ -158,6 +172,7 @@ Available scripts:
 | `npm run dev`          | Start the app in development mode            |
 | `npm run build`        | Build the main, preload and renderer bundles |
 | `npm run typecheck`    | Run the TypeScript compiler without emitting |
+| `npm run lint:css`     | Check the style sheets with stylelint        |
 | `npm test`             | Run the unit tests (Vitest)                  |
 | `npm run dist:win`     | Build the Windows installer                  |
 | `npm run dist:mac`     | Build the macOS disk image                   |

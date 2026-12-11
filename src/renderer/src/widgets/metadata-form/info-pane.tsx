@@ -29,12 +29,6 @@ interface InfoRow {
   tuning?: boolean
 }
 
-// TODO: перенести в языковые паки (@shared/i18n): infoExpandSection, infoCollapseSection, infoExpandAll, infoCollapseAll
-const SECTION_TEXT = {
-  ru: { expand: 'Развернуть пункт', collapse: 'Свернуть пункт', expandAll: 'Развернуть все пункты', collapseAll: 'Свернуть все пункты' },
-  en: { expand: 'Expand section', collapse: 'Collapse section', expandAll: 'Expand all sections', collapseAll: 'Collapse all sections' }
-} as const
-
 const ORDER_KEY = 'mte.info.order'
 const CLOSED_KEY = 'mte.info.closed'
 // Свой MIME, а не text/plain: иначе при отпускании над полем ввода туда вставился бы id раздела,
@@ -473,7 +467,6 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   const toggle = (id: InfoSectionId) => {
     setClosed((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
   }
-  const label = SECTION_TEXT[String(menuLocaleOf(locale)).toLowerCase().startsWith('en') ? 'en' : 'ru']
   const ctxOpen = ctxSection !== null && !closed.includes(ctxSection)
   const expandAll = () => setClosed([])
   const collapseAll = () => setClosed([...INFO_SECTIONS])
@@ -687,15 +680,15 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
           <ContextMenuSeparator />
           <ContextMenuItem disabled={ctxSection === null} onSelect={() => ctxSection && toggle(ctxSection)}>
             <ChevronRightIcon size={14} className={ctxOpen ? 'info-chevron open' : 'info-chevron'} />
-            {ctxOpen ? label.collapse : label.expand}
+            {ctxOpen ? pack.infoCollapseSection : pack.infoExpandSection}
           </ContextMenuItem>
           <ContextMenuItem disabled={closed.length === 0} onSelect={expandAll}>
             <ChevronRightIcon size={14} className="info-chevron" />
-            {label.expandAll}
+            {pack.infoExpandAll}
           </ContextMenuItem>
           <ContextMenuItem disabled={closed.length === INFO_SECTIONS.length} onSelect={collapseAll}>
             <ChevronRightIcon size={14} className="info-chevron open" />
-            {label.collapseAll}
+            {pack.infoCollapseAll}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

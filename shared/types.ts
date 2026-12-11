@@ -240,6 +240,8 @@ export type MenuBarMode = (typeof MENU_BAR_MODES)[number]
 
 export interface AppSettings {
   hardwareAcceleration: boolean
+  /** Режим экономии памяти: лёгкий редактор текста, остановка анализа после работы, малые кеши, облегчённый Chromium. Применяется после перезапуска. */
+  lowMemory: boolean
   backgroundThrottling: boolean
   alwaysOnTop: boolean
   restoreBounds: boolean
@@ -249,6 +251,7 @@ export interface AppSettings {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   hardwareAcceleration: true,
+  lowMemory: false,
   backgroundThrottling: false, // ИЗМЕНЕНО: было true, из-за этого в свёрнутом окне рвалось затухание плеера
   alwaysOnTop: false,
   restoreBounds: true,
@@ -259,6 +262,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 export interface AppSettingsSnapshot {
   settings: AppSettings
   hardwareAccelerationLive: boolean
+  /** значение lowMemory, с которым приложение реально запущено */
+  lowMemoryLive: boolean
 }
 
 export const REPOSITORY_URL = 'https://github.com/openflp/music-tag-editor'

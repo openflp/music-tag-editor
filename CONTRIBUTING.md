@@ -23,7 +23,7 @@ Run the same checks as the CI pipeline:
 
 ```bash
 npm run typecheck
-npx stylelint "src/**/*.css"
+npm run lint:css
 npm test
 npm run build
 ```

@@ -11,6 +11,12 @@ type RepeatMode = 'off' | 'all' | 'one'
 
 const SEEK_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
 const FADE_MS = 400
+// Без плавности остаётся короткая рампа: резкая остановка звука на ненулевой громкости даёт щелчок.
+const QUICK_FADE_MS = 30
+
+function fadeMs(): number {
+  return getPrefs().smoothPlayback ? FADE_MS : QUICK_FADE_MS
+}
 const audioSlot = String(Date.now())
 
 function smoothstep(t: number) {
@@ -84,7 +90,8 @@ function makeEnvelope(read: () => { audio: HTMLAudioElement | null; level: numbe
         done?.()
         return
       }
-      env = { from, to: target, start: performance.now(), dur: FADE_MS }
+      const dur = fadeMs()
+      env = { from, to: target, start: performance.now(), dur }
       paint()
       let settled = false
       const finish = () => {
@@ -105,7 +112,7 @@ function makeEnvelope(read: () => { audio: HTMLAudioElement | null; level: numbe
         frame = window.requestAnimationFrame(step)
       }
       frame = window.requestAnimationFrame(step)
-      timer = window.setTimeout(finish, FADE_MS + 40)
+      timer = window.setTimeout(finish, dur + 40)
     },
   }
 }

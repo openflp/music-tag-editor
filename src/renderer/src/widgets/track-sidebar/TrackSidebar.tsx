@@ -166,7 +166,7 @@ function isDirty(track: TrackVm, plan: ReturnType<typeof editorPlan>): boolean {
   return trackDirty(toView(track), plan)
 }
 
-// TODO: move to the i18n packs (needs keys in @/shared/i18n)
+// The Russian text is a key: notify() translates it through the dictionary in @/shared/i18n (refreshFailed).
 const MSG = {
   refreshFailed: 'Не удалось обновить список'
 } as const

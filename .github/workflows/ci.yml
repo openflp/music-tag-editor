@@ -22,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npx stylelint "src/**/*.css"
+      - run: npm run lint:css
       - run: npm test
       - run: npm run build
 

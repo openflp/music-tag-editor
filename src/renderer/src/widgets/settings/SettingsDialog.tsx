@@ -27,6 +27,7 @@ import {
   setNumberStart,
   setNumberWidth,
   setRememberVolume,
+  setSmoothPlayback,
   setShowFormatBadges,
   setLanguageOrder,
   chordFromEvent,
@@ -44,7 +45,7 @@ import { languagePacks, menuLocaleOf, removeLanguagePack, saveLanguagePack, useI
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Collapse as SharedCollapse } from '@/shared/ui/collapse'
 import { HelpTip } from '@/shared/ui/help-tip'
-import { CheckIcon, ChevronRightIcon, CloseIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
+import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, DownloadIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, TriangleAlertIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 
 const SIDE_MIN = 148
 const SIDE_MAX = 260
@@ -140,13 +141,14 @@ function sectionItems(id: SectionId, pack: Pack, extra: string[]): string[] {
     return [pack.settingsOperators, pack.settingsCustom, pack.settingsBuiltin, pack.settingsNumbering, pack.settingsNumberStart, pack.settingsNumberWidth, ...NAME_TOKENS.map((item) => item.token), ...extra]
   }
   if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmClose, pack.settingsConfirmReset, pack.settingsConfirmClear]
-  if (id === 'playback') return [pack.settingsPlayback, pack.settingsRememberVolume, pack.settingsThrottle]
+  if (id === 'playback') return [pack.settingsPlayback, pack.settingsRememberVolume, pack.settingsSmooth, pack.settingsThrottle]
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,
     ...(isMac ? [] : [`${pack.settingsMenu} ${pack.settingsMenuIcon} ${pack.settingsMenuBar}`]),
     pack.settingsFormatBadges,
     pack.settingsHardware,
+    pack.settingsLowMemory,
     pack.settingsOnTop,
     pack.settingsRestore,
     pack.settingsMaxFiles
@@ -391,6 +393,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
 
   const operatorsOn = operatorsEnabled(prefs)
   const hardwarePending = app.settings.hardwareAcceleration !== app.hardwareAccelerationLive
+  const lowMemoryPending = app.settings.lowMemory !== app.lowMemoryLive
 
   return (
     <FindContext.Provider value={needle}>
@@ -657,6 +660,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
             {section === 'playback' ? (
               <section className="settings-page">
                 <SettingSwitch title={pack.settingsRememberVolume} hint={pack.settingsRememberVolumeHint} on={prefs.rememberVolume} onChange={setRememberVolume} />
+                <SettingSwitch title={pack.settingsSmooth} hint={pack.settingsSmoothHint} on={prefs.smoothPlayback} onChange={setSmoothPlayback} />
                 <SettingSwitch
                   title={pack.settingsThrottle}
                   hint={pack.settingsThrottleHint}
@@ -705,6 +709,12 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                   hint={hardwarePending ? pack.settingsHardwareRestart : pack.settingsHardwareHint}
                   on={app.settings.hardwareAcceleration}
                   onChange={(next) => setAppSetting('hardwareAcceleration', next)}
+                />
+                <SettingSwitch
+                  title={pack.settingsLowMemory}
+                  hint={lowMemoryPending ? pack.settingsLowMemoryRestart : pack.settingsLowMemoryHint}
+                  on={app.settings.lowMemory}
+                  onChange={(next) => setAppSetting('lowMemory', next)}
                 />
                 <SettingSwitch
                   title={pack.settingsOnTop}
@@ -1163,12 +1173,15 @@ function sameReleases(left: readonly ReleaseInfo[], right: readonly ReleaseInfo[
   })
 }
 
+type UpdateTone = 'idle' | 'checking' | 'ok' | 'new' | 'fail'
+
 function UpdatePage() {
   const { pack, locale } = useI18n()
   const prefs = usePrefs()
   const [current, setCurrent] = useState('')
   const [versions, setVersions] = useState<ReleaseInfo[]>([])
   const [checked, setChecked] = useState(false)
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null)
   const [checking, setChecking] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -1191,6 +1204,7 @@ function UpdatePage() {
       setCurrent((prev) => (prev === result.current ? prev : result.current))
       setVersions((prev) => (sameReleases(prev, result.versions) ? prev : result.versions))
       setChecked(true)
+      setCheckedAt(new Date())
     } catch {
       setFailed(true)
     } finally {
@@ -1205,70 +1219,92 @@ function UpdatePage() {
     return new Intl.DateTimeFormat(menuLocaleOf(locale), { dateStyle: 'medium' }).format(date)
   }
 
+  const timeOf = (date: Date) => new Intl.DateTimeFormat(menuLocaleOf(locale), { timeStyle: 'short' }).format(date)
+
+  const ahead = (item: ReleaseInfo) => Boolean(current) && !item.prerelease && compareVersions(item.version, current) > 0
+  const newest = versions.find((item) => !item.prerelease && ahead(item)) ?? null
+
+  const tone: UpdateTone = checking ? 'checking' : failed ? 'fail' : !checked ? 'idle' : newest ? 'new' : 'ok'
+  const title =
+    tone === 'checking'
+      ? pack.settingsUpdateChecking
+      : tone === 'fail'
+        ? pack.settingsUpdateFail
+        : tone === 'idle'
+          ? pack.settingsUpdateIdle
+          : tone === 'new'
+            ? `${pack.settingsUpdateNewer}: ${newest?.version ?? ''}`
+            : versions.length === 0
+              ? pack.settingsUpdateNone
+              : pack.settingsUpdateLatest
+  const detail = [
+    `${pack.settingsUpdateCurrent}: ${current || '—'}`,
+    checkedAt && !checking ? pack.settingsUpdateCheckedAt.replace('{time}', timeOf(checkedAt)) : ''
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   const noteOf = (item: ReleaseInfo) => {
     if (item.prerelease) return pack.settingsUpdatePrerelease
     if (current && compareVersions(item.version, current) === 0) return pack.settingsUpdateCurrentBadge
     return ''
   }
 
-  const ahead = (item: ReleaseInfo) => Boolean(current) && !item.prerelease && compareVersions(item.version, current) > 0
-
-  const status = failed
-    ? pack.settingsUpdateFail
-    : !checked
-      ? ''
-      : versions.length === 0
-        ? pack.settingsUpdateNone
-        : hasNewer(current, versions)
-          ? pack.settingsUpdateNewer
-          : pack.settingsUpdateLatest
+  const checkButton = (primary: boolean) => (
+    <button type="button" className={primary ? 'btn primary' : 'btn'} disabled={checking} onClick={() => void check()}>
+      <RefreshIcon className={checking ? 'settings-spin' : undefined} />
+      <span><Hl text={pack.settingsUpdateCheck} /></span>
+    </button>
+  )
 
   return (
-    <section className="settings-page">
-      <div className="settings-row">
-        <span className="settings-row-copy">
-          <RowTitle title={pack.settingsUpdateCurrent} />
+    <section className="settings-page update-page">
+      <div className={`update-card is-${tone}`}>
+        <span className="update-icon" aria-hidden="true">
+          {tone === 'ok' ? <CircleCheckIcon /> : tone === 'new' ? <DownloadIcon /> : tone === 'fail' ? <TriangleAlertIcon /> : <RefreshIcon className={tone === 'checking' ? 'settings-spin' : undefined} />}
         </span>
-        <span className="settings-version">{current || '—'}</span>
+        <div className="update-copy" role={tone === 'fail' ? 'alert' : 'status'}>
+          <strong>{title}</strong>
+          <span>{detail}</span>
+        </div>
+        <div className="settings-actions update-actions">
+          {tone === 'new' && newest ? (
+            <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.openRelease(newest.tag)}>
+              <OpenExternalIcon />
+              <span><Hl text={pack.settingsUpdateRelease} /></span>
+            </button>
+          ) : null}
+          {checkButton(tone !== 'new')}
+          <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
+            <OpenExternalIcon />
+            <span><Hl text={pack.settingsUpdateOpen} /></span>
+          </button>
+        </div>
       </div>
       <SettingSwitch title={pack.settingsUpdateStartup} hint={pack.settingsUpdateStartupHint} on={prefs.checkUpdates} onChange={setCheckUpdates} />
-      <div className="settings-actions">
-        <button type="button" className="btn primary" disabled={checking} onClick={() => void check()}>
-          <RefreshIcon className={checking ? 'settings-spin' : undefined} />
-          <span><Hl text={pack.settingsUpdateCheck} /></span>
-        </button>
-        <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
-          <OpenExternalIcon />
-          <span><Hl text={pack.settingsUpdateOpen} /></span>
-        </button>
-      </div>
-      {checking ? <p className="sr-only" role="status">{pack.settingsUpdateChecking}</p> : null}
-      {status ? <p className="settings-hint" role={failed ? 'alert' : 'status'}>{status}</p> : null}
       {versions.length > 0 ? (
-        <table className="settings-table">
-          <thead>
-            <tr>
-              <th>{pack.settingsUpdateVersion}</th>
-              <th>{pack.settingsUpdateWhen}</th>
-              <th className="col-note"><span className="sr-only">{pack.settingsUpdates}</span></th>
-              <th className="col-fit"><span className="sr-only">{pack.settingsUpdateRelease}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {versions.map((item) => (
-              <tr key={item.tag}>
-                <td><span className="clip">{item.version}</span></td>
-                <td><span className="clip">{dateOf(item.publishedAt)}</span></td>
-                <td className="note">{ahead(item) ? <span className="settings-tag">{pack.settingsUpdateAhead}</span> : noteOf(item)}</td>
-                <td>
-                  <button type="button" className="icon-btn" aria-label={pack.settingsUpdateRelease} onClick={() => void window.musicTagEditor?.openRelease(item.tag)}>
-                    <OpenExternalIcon />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="update-list" aria-label={pack.settingsUpdates}>
+          <li className="update-head" aria-hidden="true">
+            <span>{pack.settingsUpdateVersion}</span>
+            <span>{pack.settingsUpdateWhen}</span>
+            <span />
+            <span />
+          </li>
+          {versions.map((item) => {
+            const newer = ahead(item)
+            const note = noteOf(item)
+            return (
+              <li key={item.tag} className={newer ? 'update-row is-new' : item.version === current ? 'update-row is-current' : 'update-row'}>
+                <span className="clip update-version">{item.version}</span>
+                <span className="clip update-date">{dateOf(item.publishedAt)}</span>
+                <span className="update-note">{newer ? <span className="settings-tag">{pack.settingsUpdateAhead}</span> : note}</span>
+                <button type="button" className="icon-btn" aria-label={`${pack.settingsUpdateRelease} ${item.version}`} onClick={() => void window.musicTagEditor?.openRelease(item.tag)}>
+                  <OpenExternalIcon />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       ) : null}
     </section>
   )

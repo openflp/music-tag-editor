@@ -65,6 +65,8 @@ interface Prefs {
   confirmReset: boolean
   confirmClearLoad: boolean
   rememberVolume: boolean
+  /** Плавное появление и затухание звука при пуске, паузе и смене трека */
+  smoothPlayback: boolean
   volume: number
   showFormatBadges: boolean
   languageOrder: string[]
@@ -88,6 +90,7 @@ function empty(): Prefs {
     confirmReset: true,
     confirmClearLoad: true,
     rememberVolume: true,
+    smoothPlayback: true,
     volume: 80,
     showFormatBadges: true,
     languageOrder: []
@@ -119,6 +122,7 @@ function read(): Prefs {
       confirmReset: flag(parsed.confirmReset, true),
       confirmClearLoad: flag(parsed.confirmClearLoad, true),
       rememberVolume: flag(parsed.rememberVolume, true),
+      smoothPlayback: flag(parsed.smoothPlayback, true),
       volume: clamp(parsed.volume, 0, 100, 80),
       showFormatBadges: flag(parsed.showFormatBadges, true),
       languageOrder: Array.isArray(parsed.languageOrder)
@@ -324,6 +328,10 @@ export function setConfirmReset(on: boolean): void {
 
 export function setConfirmClearLoad(on: boolean): void {
   write({ ...current, confirmClearLoad: on })
+}
+
+export function setSmoothPlayback(on: boolean): void {
+  write({ ...current, smoothPlayback: on })
 }
 
 export function setRememberVolume(on: boolean): void {

@@ -79,6 +79,14 @@ function MenubarContent({
         collisionPadding={collisionPadding}
         className={cn("z-50 origin-(--radix-menubar-content-transform-origin) overflow-x-hidden overflow-y-auto", className)}
         {...props}
+        onFocusOutside={(event) => {
+          props.onFocusOutside?.(event)
+          // Наведение на соседний пункт строки меню открывает его и переводит туда фокус, пока это меню ещё
+          // закрывается (играет анимация выхода и оно остаётся в DOM). Для него это «фокус снаружи», и оно
+          // закрывало всю строку меню. Переход фокуса внутри одной строки меню закрытием не считаем.
+          const target = event.target
+          if (target instanceof Element && target.closest('[data-slot="menubar-content"], [data-slot="menubar-trigger"]')) event.preventDefault()
+        }}
       />
     </MenubarPortal>
   )

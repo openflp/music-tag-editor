@@ -89,13 +89,22 @@ let allowClose = false
 let quitting = false // идёт выход из приложения (Cmd+Q / app.quit)
 let pendingQuit = false // закрытие окна прервано подтверждением; после него надо дойти до выхода
 let hardwareLive = true
+let lowMemoryLive = false
 
 try {
-  hardwareLive = readAppSettings().hardwareAcceleration
+  const startup = readAppSettings()
+  hardwareLive = startup.hardwareAcceleration
+  lowMemoryLive = startup.lowMemory
 } catch (error) {
   console.error(error)
 }
 if (!hardwareLive) app.disableHardwareAcceleration()
+if (lowMemoryLive) {
+  // Режим экономии памяти. Переключатели Chromium читаются при запуске, поэтому смена настройки требует перезапуска.
+  // Звуковой сервис живёт внутри основного процесса (минус отдельный процесс), V8 чаще собирает мусор в молодом поколении.
+  app.commandLine.appendSwitch('disable-features', 'AudioServiceOutOfProcess,SpareRendererForSitePerProcess')
+  app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=1 --max-lazy')
+}
 
 // Пути из командной строки: пункты «Открыть с помощью» и «Открыть папку» в Проводнике.
 // Принимаются только существующие папки и аудиофайлы поддерживаемых форматов (та же проверка, что у IPC).
@@ -903,11 +912,11 @@ function registerIpc(): void {
     locale = payload === 'ru' ? 'ru' : 'en'
     buildMenu()
   })
-  ipcMain.handle(IPC.getAppSettings, () => ({ settings: readAppSettings(), hardwareAccelerationLive: hardwareLive }))
+  ipcMain.handle(IPC.getAppSettings, () => ({ settings: readAppSettings(), hardwareAccelerationLive: hardwareLive, lowMemoryLive }))
   ipcMain.handle(IPC.setAppSettings, (_event, payload: unknown) => {
     const settings = writeAppSettings(assertAppSettings(payload))
     applyLiveSettings(settings)
-    return { settings, hardwareAccelerationLive: hardwareLive }
+    return { settings, hardwareAccelerationLive: hardwareLive, lowMemoryLive }
   })
   ipcMain.handle(IPC.loadLanguagePack, async () => {
     const picked = await dialog.showOpenDialog({

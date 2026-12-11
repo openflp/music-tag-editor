@@ -1,8 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { CoverArt } from '@shared/types'
+import { isLowMemory } from '@/features/settings/app-settings'
 
 // ───── полные обложки (для формы, плеера, записи): маленький LRU ─────
-const FULL_LIMIT = 6
+const fullLimit = (): number => (isLowMemory() ? 2 : 6)
 const full = new Map<string, CoverArt>()
 const inflight = new Map<string, Promise<CoverArt>>()
 
@@ -48,7 +49,7 @@ export function loadFullCover(cover: CoverArt, paths: string[]): Promise<CoverAr
     pending = fetchFull(cover, paths)
       .then((value) => {
         full.set(key, value)
-        while (full.size > FULL_LIMIT) full.delete(full.keys().next().value as string)
+        while (full.size > fullLimit()) full.delete(full.keys().next().value as string)
         return value
       })
       .finally(() => inflight.delete(key))
@@ -64,7 +65,7 @@ export function plainCover(cover: CoverArt): CoverArt {
 
 // ───── миниатюры для строк списка ─────
 const THUMB_WIDTH = 96
-const THUMB_LIMIT = 600
+const thumbLimit = (): number => (isLowMemory() ? 80 : 600)
 const BATCH = 12
 const DEBOUNCE_MS = 90
 
@@ -125,7 +126,7 @@ async function makeThumb(cover: CoverArt): Promise<string> {
 function remember(key: string, url: string): void {
   attempts.delete(key)
   thumbs.set(key, url)
-  while (thumbs.size > THUMB_LIMIT) {
+  while (thumbs.size > thumbLimit()) {
     thumbs.delete(thumbs.keys().next().value as string)
   }
 }

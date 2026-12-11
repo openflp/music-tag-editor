@@ -6,8 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+Current version. The changes below are everything that is part of it.
+
 ### Added
 
+- Smooth transition from the start window to the editor: the start window fades out, then the header and the form slide in. Disabled with the system "reduce motion" setting.
+- Animation for dropdown menus, the menu bar, submenus, context menus and select lists (fade, a small shift from the anchor side and a slight scale). Disabled with "reduce motion".
+- A spinner is shown in the comment and lyrics fields while the Monaco editor is loading on the first open of the tab (it stays until the editor draws its first frame, so there is no empty frame in between).
+- Player: the setting "Smooth start and stop" (Settings → Playback, on by default). When off, play, pause and track switching react almost instantly (a 30 ms ramp is kept against clicks) instead of fading over 0.4 s.
+- Low memory mode (Settings → Application, applied after a restart): plain text boxes instead of Monaco for the comment and lyrics, the analysis worker is stopped when it finishes, smaller cover caches, and a lighter Chromium configuration. In a test it saves about 20% of memory.
 - Detune (tuning offset from A = 440 Hz, in cents) in the Rhythm section of the Information tab. Shown for a single track, not written to tags.
 - Screenshot and a detailed description of features, safe writing, shortcuts and privacy in the English and Russian README.
 - Windows installer page with checkboxes for the Explorer context menu entries (audio files and folders) and for the desktop and Start menu shortcuts.
@@ -17,6 +26,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Smaller installer: only the packages the main process loads at run time (`electron-store`, `music-metadata`, `node-taglib-sharp`, `custom-electron-titlebar`) stay in `dependencies`. Everything the renderer needs is already bundled by Vite and moved to `devDependencies`, so it is no longer packed into `app.asar` a second time (`app.asar` went from about 256 MB to about 42 MB). Checked on a packaged build: tags are read and written, analysis, settings and the Monaco chunk work.
+- The strings for expanding and collapsing sections in the Information tab and the "could not refresh the list" message moved into the language packs (they were hard-coded, so custom language packs could not translate them).
+- New script `npm run lint:css`; the CI pipeline and CONTRIBUTING use it. Documentation: screenshot refreshed, architecture notes updated (analysis, low memory mode, undo bursts, dependencies, animations).
+- Removed the unused `RhythmBar` component.
+- Settings → Updates is rebuilt: a status card (not checked yet, checking, up to date, newer version available, error) with the current version, the time of the last check and context buttons (the newest version is opened with one button), and a list of releases with version, date and badges instead of a table.
+- The Monaco editor is now loaded as a separate chunk only when the Comment or Lyrics tab is opened, which lowers memory use at startup for everyone (about 30 MB less when idle in a test).
 - Error notifications no longer disappear on a timer: they stay until closed with the cross (no timer bar either). The same error shown again replaces the previous notification instead of stacking. Success and update notifications still expire.
 - The copyright holder in the license, `package.json` and the installer is now Open FLP.
 - Buttons in the language pack toolbar use deterministic text centering, which fixes shifted labels in packaged builds.
@@ -24,6 +39,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Menu bar mode: with one menu open (for example File), hovering another one (Edit) closed the whole menu instead of switching to it. The menu that was closing treated the focus moving to the neighbour as a click outside. Moving between menus of the same bar no longer closes it.
+- The Monaco loading spinner flashed for a moment on every switch between tabs. It is now shown only while the editor loads for the first time.
+- Text in buttons (for example "Check" and "Open releases" in the settings) sat 1–3 px below the centre and shifted at different screen scales. The label was trimmed to cap height with `text-box` and moved by a fixed `top: 1px`, which was tuned for one button size and one scale (the Languages page already needed its own override). The label is now a line as high as the button's inner area, with no `text-box` and no `top` offset, so every `.btn` is centred the same way. Buttons with another height set `--btn-h`.
+- Settings: the "Maximum files" stepper had a different width from the select below it (138 px against 132 px). Both now use one `--settings-control-w` width.
+- Typing lag in the fields of the Main tab and in other text fields (file name mask, folder, numbers) with long file lists. On every keystroke the editor took a full snapshot of the drafts of all files and recalculated the labels of all undo and redo steps for the top bar, so the cost grew with the list size. Now a series of typing in one field is a single undo step (a pause of more than 1.2 s or another action starts a new one), and the step labels are calculated only when the history menu is opened. With 1500 files the input handler time dropped from about 35 ms to about 11 ms per keystroke (from 41 to 15 ms with all files selected), and long tasks while typing almost disappeared.
 - Windows installer: the Explorer context menu entries ("Open with Music Tag Editor", "Open folder with Music Tag Editor") now use a separate `icon.ico` shipped in the `resources` folder instead of icon index 0 of the exe, so the entries get the application icon.
 - Refreshing the list when the source folder is gone or unavailable (deleted, unplugged drive, offline network share) no longer wipes the list and unsaved edits and no longer adds a fake row named after the folder. The list stays as it is, an error is shown, and the files reappear on the next refresh once the folder is back.
 - Save status panel (`side-status`): after a write that ended with an error it kept showing "Writing N of N" with a half-filled progress bar instead of the result ("File was not written"). A late progress event from the global listener restored the progress after the write had finished; it is now applied only while saving.

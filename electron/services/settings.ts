@@ -51,6 +51,7 @@ export function readAppSettings(): AppSettings {
   const item = raw && typeof raw === 'object' ? raw : DEFAULT_APP_SETTINGS
   return {
     hardwareAcceleration: asBool(item.hardwareAcceleration, DEFAULT_APP_SETTINGS.hardwareAcceleration),
+    lowMemory: asBool(item.lowMemory, DEFAULT_APP_SETTINGS.lowMemory),
     backgroundThrottling: asBool(item.backgroundThrottling, DEFAULT_APP_SETTINGS.backgroundThrottling),
     alwaysOnTop: asBool(item.alwaysOnTop, DEFAULT_APP_SETTINGS.alwaysOnTop),
     restoreBounds: asBool(item.restoreBounds, DEFAULT_APP_SETTINGS.restoreBounds),

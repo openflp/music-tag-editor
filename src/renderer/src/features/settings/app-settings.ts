@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_APP_SETTINGS, type AppSettings, type AppSettingsSnapshot } from '@shared/types'
 
-let current: AppSettingsSnapshot = { settings: DEFAULT_APP_SETTINGS, hardwareAccelerationLive: true }
+let current: AppSettingsSnapshot = { settings: DEFAULT_APP_SETTINGS, hardwareAccelerationLive: true, lowMemoryLive: false }
 let touched = false
 const listeners = new Set<() => void>()
 
@@ -11,6 +11,11 @@ function emit(): void {
 
 export function getAppSettings(): AppSettingsSnapshot {
   return current
+}
+
+/** Режим экономии, с которым запущено приложение (меняется только перезапуском). */
+export function isLowMemory(): boolean {
+  return current.lowMemoryLive
 }
 
 export function subscribeAppSettings(listener: () => void): () => void {

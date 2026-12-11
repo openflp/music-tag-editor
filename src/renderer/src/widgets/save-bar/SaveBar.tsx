@@ -215,18 +215,24 @@ function useSaveState() {
   return { saving, progress, writeErrors }
 }
 
+const NO_STEPS: string[] = []
+
 function HistoryButton({
   label,
   disabled,
   icon,
-  steps,
+  count,
+  getSteps,
   onStep,
   onOnce
 }: {
   label: string
   disabled: boolean
   icon: ReactNode
-  steps: string[]
+  /** сколько шагов в истории (дёшево, нужно для доступности кнопки) */
+  count: number
+  /** подписи шагов считаются только при открытом меню: на каждую букву в поле их пересчитывать нельзя */
+  getSteps: () => string[]
   onStep: (index: number) => void
   onOnce: () => void
 }) {
@@ -240,6 +246,7 @@ function HistoryButton({
   }, [open])
   const [query, setQuery] = useState('')
   const name = label.split(' · ')[0]
+  const steps = useMemo(() => (open ? getSteps() : NO_STEPS), [open, count])
   return (
     <Popover.Root
       open={open}
@@ -268,7 +275,7 @@ function HistoryButton({
             }}
             onContextMenu={(event) => {
               event.preventDefault()
-              if (!disabled && steps.length) setOpen(true)
+              if (!disabled && count) setOpen(true)
             }}
           >
             {icon}
@@ -339,8 +346,8 @@ export function TrackHeader() {
   const redoTo = useEditor((state) => state.redoTo)
   const canUndo = useEditor((state) => state.undo.length > 0)
   const canRedo = useEditor((state) => state.redo.length > 0)
-  const undoSteps = useEditor((state) => historyEntries(state, locale).undo)
-  const redoSteps = useEditor((state) => historyEntries(state, locale).redo)
+  const undoCount = useEditor((state) => state.undo.length)
+  const redoCount = useEditor((state) => state.redo.length)
   const startSave = useStartSave()
   const liveDirty = useEditor((state) => dirtyCount(state))
   const drafts = useEditor((state) => draftCount(state))
@@ -438,17 +445,19 @@ export function TrackHeader() {
           label={pack.undoKey}
           disabled={saving || !canUndo}
           icon={<UndoIcon />}
-          steps={undoSteps}
+          count={undoCount}
+          getSteps={() => historyEntries(useEditor.getState(), locale).undo}
           onOnce={undoOnce}
-          onStep={(index) => undoTo(undoSteps.length - 1 - index)}
+          onStep={(index) => undoTo(undoCount - 1 - index)}
         />
         <HistoryButton
           label={pack.redoKey}
           disabled={saving || !canRedo}
           icon={<RedoIcon />}
-          steps={redoSteps}
+          count={redoCount}
+          getSteps={() => historyEntries(useEditor.getState(), locale).redo}
           onOnce={redoOnce}
-          onStep={(index) => redoTo(redoSteps.length - 1 - index)}
+          onStep={(index) => redoTo(redoCount - 1 - index)}
         />
         <Hint label={undoAllTip} align="end">
           <button type="button" className="icon-btn" aria-label={pack.undoAll} aria-keyshortcuts={ariaChord(undoAllKey) || undefined} onClick={reset} disabled={saving || drafts === 0}>

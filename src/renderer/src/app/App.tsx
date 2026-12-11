@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { coverFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode } from '@/features/editor/lib/drop'
 import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
 import { useEditorBindings } from '@/features/editor/lib/use-bindings'
@@ -23,8 +23,8 @@ import { loadAppSettings } from '@/features/settings/app-settings'
 import { shortcutMatches, syncShortcuts } from '@/features/settings/prefs'
 import { syncLocale } from '@/shared/i18n'
 
-// TODO: перенести сообщения в языковые пакеты (необходимы ключи в @/shared/i18n).
-// Сообщения об ошибках, возникающих при перетаскивании файлов в окно приложения.
+// Сообщения об ошибках при перетаскивании файлов в окно. Текст задан по-русски как ключ: notify() переводит его
+// через словарь в @/shared/i18n (dropNoTrack, errCoverImage, errText, pathFail, errFormat).
 const MSG = {
   pickTrack: 'Сначала выберите трек',
   badCover: 'Обложка должна быть изображением',
@@ -51,6 +51,16 @@ function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; 
   return { files, mode, count: items.length }
 }
 
+// Переход из стартового окна в редактор: стартовое окно гаснет (HERO_OUT_MS), затем редактор выезжает.
+const HERO_OUT_MS = 170
+const EDITOR_IN_MS = 520
+
+type StagePhase = 'empty' | 'leaving' | 'editor'
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 /**
  * Корневой компонент приложения: заголовок окна, боковая панель, редактор, плеер,
  * диалоги и командная палитра. Здесь же обрабатывается перетаскивание файлов в окно.
@@ -68,6 +78,46 @@ export function App() {
   const [sidebar, setSidebar] = useState(readSidebarWidth)
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [playerOpen, setPlayerOpen] = useState(readPlayerOpen)
+  const [phase, setPhase] = useState<StagePhase>(hasTracks ? 'editor' : 'empty')
+  const [opening, setOpening] = useState(false)
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
+  const stageTimers = useRef<number[]>([])
+
+  // Плавный переход «стартовое окно → редактор». Обратно (список очищен) стартовое окно просто появляется.
+  useEffect(() => {
+    const clear = () => {
+      stageTimers.current.forEach((timer) => window.clearTimeout(timer))
+      stageTimers.current = []
+    }
+    if (!hasTracks) {
+      clear()
+      setPhase('empty')
+      setOpening(false)
+      return
+    }
+    if (phaseRef.current !== 'empty') return
+    if (prefersReducedMotion()) {
+      setPhase('editor')
+      return
+    }
+    clear()
+    setPhase('leaving')
+    stageTimers.current = [
+      window.setTimeout(() => {
+        setPhase('editor')
+        setOpening(true)
+      }, HERO_OUT_MS),
+      window.setTimeout(() => setOpening(false), HERO_OUT_MS + EDITOR_IN_MS)
+    ]
+  }, [hasTracks])
+
+  useEffect(
+    () => () => {
+      stageTimers.current.forEach((timer) => window.clearTimeout(timer))
+    },
+    []
+  )
 
   // Первичная инициализация: локаль, сочетания клавиш и настройки приложения.
   useEffect(() => {
@@ -257,14 +307,15 @@ export function App() {
         <div className={sidebarOpen ? 'workspace' : 'workspace sidebar-closed'}>
           <TrackSidebar loading={loading} collapsed={!sidebarOpen} />
           <SidebarResizer width={sidebar} onWidth={setSidebar} collapsed={!sidebarOpen} />
-          <div className={playerOpen ? 'editor player-on' : 'editor'}>
-            {hasTracks ? (
+          <div className={`${playerOpen ? 'editor player-on' : 'editor'}${opening ? ' is-opening' : ''}`}>
+            {phase === 'editor' ? (
               <>
                 <TrackHeader />
                 <MetadataForm />
               </>
             ) : (
               <EmptyStage
+                leaving={phase === 'leaving'}
                 onOpenFiles={() => void openDialog()}
                 onOpenFolder={() => void openFolder()}
                 onOpenRecent={(path) => void openRecentFolder(path)}

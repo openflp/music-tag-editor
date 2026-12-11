@@ -274,8 +274,34 @@ function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' |
   })
 }
 
+// Серия ввода в одно поле одним выделением — один шаг отката. Раньше каждая буква снимала полный снимок
+// черновиков всех треков (и вытесняла настоящие шаги: 30 букв — и вся история пуста). Серия обрывается паузой
+// или любым другим действием, которое пишет в историю через pushUndo.
+const TYPING_BURST_MS = 1200
+let typingBurst: { field: string; at: number; selected: readonly string[] } | null = null
+
 function pushUndo(state: EditorState): { undo: UndoSnap[]; redo: UndoSnap[] } {
+  typingBurst = null
   return { undo: [...state.undo, takeSnap(state)].slice(-30), redo: [] }
+}
+
+function pushFieldUndo(state: EditorState, field: string): { undo: UndoSnap[]; redo: UndoSnap[] } | Record<string, never> {
+  const now = Date.now()
+  const burst = typingBurst
+  const continues =
+    burst !== null &&
+    burst.field === field &&
+    burst.selected === state.selected &&
+    now - burst.at < TYPING_BURST_MS &&
+    state.undo.length > 0 &&
+    state.redo.length === 0
+  if (continues) {
+    typingBurst = { field, at: now, selected: state.selected }
+    return {}
+  }
+  const next = pushUndo(state)
+  typingBurst = { field, at: now, selected: state.selected }
+  return next
 }
 
 function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'> {
@@ -1182,7 +1208,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (applyField && state.applyAll[field as (typeof APPLY_FIELDS)[number]]) {
       if (sameValue(state.applyValues[field], value)) return
       set({
-        ...pushUndo(state),
+        ...pushFieldUndo(state, field),
         applyValues: { ...state.applyValues, [field]: value }
       })
       return
@@ -1190,7 +1216,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (targets.every((track) => sameValue(track.draft[field], value))) return
     const paths = new Set(targets.map((track) => track.path))
     set({
-      ...pushUndo(state),
+      ...pushFieldUndo(state, field),
       tracks: state.tracks.map((track) =>
         paths.has(track.path) ? { ...track, draft: { ...track.draft, [field]: value } } : track
       )
@@ -1341,13 +1367,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   setFileMask: (mask) =>
     set((state) => {
       if (state.fileMask === mask) return state
-      return { ...pushUndo(state), fileMask: mask }
+      return { ...pushFieldUndo(state, 'fileMask'), fileMask: mask }
     }),
 
   setFileDir: (directory) =>
     set((state) => {
       if (state.fileDir === directory) return state
-      return { ...pushUndo(state), fileDir: directory }
+      return { ...pushFieldUndo(state, 'fileDir'), fileDir: directory }
     }),
 
   setFileAll: (on) =>
@@ -1363,7 +1389,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const fileNumbers = { ...state.fileNumbers }
       if (clean) fileNumbers[path] = clean
       else delete fileNumbers[path]
-      return { ...pushUndo(state), fileNumbers }
+      return { ...pushFieldUndo(state, `fileNumber:${path}`), fileNumbers }
     }),
 
   reshuffleNumbers: () =>

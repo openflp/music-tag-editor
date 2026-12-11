@@ -585,17 +585,20 @@ export function DragOverlay({ mode, count }: { mode: DropMode | null; count: num
 }
 
 export function EmptyStage({
+  leaving = false,
   onOpenFiles,
   onOpenFolder,
   onOpenRecent
 }: {
+  /** идёт переход в редактор: окно гаснет и не принимает нажатий */
+  leaving?: boolean
   onOpenFiles: () => void
   onOpenFolder: () => void
   onOpenRecent: (path: string) => void
 }) {
   const { pack } = useI18n()
   return (
-    <div className="empty-stage">
+    <div className={leaving ? 'empty-stage is-leaving' : 'empty-stage'} aria-hidden={leaving || undefined}>
       <div className="empty-hero">
         <div className="empty-mark">
           <img alt="" draggable={false} src={`${import.meta.env.BASE_URL}icon-mono.png`} />
