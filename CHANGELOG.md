@@ -6,9 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-13
+
+### Added
+
+- File preview in the sidebar: hold the pointer over a file for about a second and a card with the cover, title, artist, album, format, duration, bitrate, sample rate, size and the full path (long paths wrap at the folder separators) appears. A neighbouring file is shown faster (about 0.25 s). The card hides on scroll, click, drag, key press and when the pointer leaves the list.
+- Tooltips for the buttons on the Updates page (Check, Open releases, Open release and the version links).
+
+### Changed
+
+- The application icon is now drawn in the accent colour (taken from the repository).
+- Settings → Updates: the status icon is removed from the card; the state is shown by the title and the colour of the card.
+- Check on the Updates page: repeated clicks no longer start extra checks. A click while a check is running is ignored, the spinner stays for at least 0.6 s, and the button is inactive for 4 s after a check (its tooltip says so). After a failed check the main process rejects new attempts for 15 s instead of asking GitHub again.
+- Menu checkboxes and radio items no longer reserve a column on the right. The tick follows the label of a checked item, and the keyboard shortcut stays at the right edge, aligned with the other items.
+
+### Fixed
+
+- The undo and redo history menu (right click on the buttons) is as wide as its content, up to 380 px, so longer step names fit.
+
 ## [0.1.0] - 2026-12-11
 
-Current version. The changes below are everything that is part of it.
+First public release.
 
 ### Added
 

@@ -733,9 +733,9 @@ textarea {
 }
 
 .hist-menu {
-  width: var(--radix-popper-anchor-width);
+  width: max-content;
   min-width: min(220px, var(--radix-popper-available-width, 220px));
-  max-width: var(--radix-popper-available-width, none);
+  max-width: min(380px, var(--radix-popper-available-width, 380px));
   max-height: min(320px, var(--radix-popper-available-height));
   padding: 5px 0 0;
   overflow: hidden;
@@ -854,7 +854,6 @@ textarea {
   [data-slot="context-menu-radio-item"]
 ) {
   position: relative;
-  padding-right: 32px;
 }
 
 [data-slot="select-item"] { padding-right: 28px; }
@@ -946,6 +945,7 @@ textarea {
   [data-slot="dropdown-menu-shortcut"],
   [data-slot="context-menu-shortcut"]
 ) {
+  order: 2;
   margin-left: auto;
   padding-left: 24px;
   color: var(--faint);
@@ -1012,17 +1012,20 @@ textarea {
 }
 
 .menu-tick {
-  position: absolute;
-  top: 50%;
-  right: 10px;
+  /* Галочка идёт сразу за подписью, а сочетание клавиш остаётся у правого края, как у остальных пунктов.
+     Место под галочку занимает только отмеченный пункт: у неотмеченного span пустой и скрыт. */
+  order: 1;
+  flex: none;
   display: flex;
   width: 16px;
   height: 16px;
+  margin-left: 6px;
   align-items: center;
   justify-content: center;
-  transform: translateY(-50%);
   pointer-events: none;
 }
+
+.menu-tick:empty { display: none; }
 
 .menu-tick svg {
   width: 16px;
@@ -2633,11 +2636,15 @@ label.menu-item { cursor: pointer; }
 }
 
 .btn:disabled,
+.btn[aria-disabled="true"],
 .mask-token:disabled { opacity: 0.45; cursor: default; }
 
-.btn:disabled:hover { background: var(--card); }
+/* aria-disabled вместо disabled: у недоступной кнопки остаётся подсказка (отключённый button не получает указатель). */
+.btn:disabled:hover,
+.btn[aria-disabled="true"]:hover { background: var(--card); }
 
-.btn.primary:disabled:hover { background: var(--accent); color: var(--on-accent); }
+.btn.primary:disabled:hover,
+.btn.primary[aria-disabled="true"]:hover { background: var(--accent); color: var(--on-accent); }
 
 .icon-check {
   width: 28px;
@@ -8570,9 +8577,8 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
   --update-tone: var(--muted);
   --update-tone-bg: var(--fill-2);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
   padding: 14px;
   border: 1px solid var(--hairline);
   border-radius: var(--r-card);
@@ -8585,26 +8591,17 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .update-card.is-new { --update-tone: var(--accent); --update-tone-bg: rgb(var(--accent-rgb) / 0.14); border-color: rgb(var(--accent-rgb) / 0.45); }
 .update-card.is-fail { --update-tone: var(--danger); --update-tone-bg: rgb(251 129 129 / 0.12); border-color: rgb(251 129 129 / 0.4); }
 
-.update-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: var(--update-tone);
-  background: var(--update-tone-bg);
-  transition: color 0.2s ease, background-color 0.2s ease;
-}
-
-.update-icon svg { width: 20px; height: 20px; }
-
 .update-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
-.update-copy strong { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; }
+.update-copy strong { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; transition: color 0.2s ease; }
 
 .update-copy span { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; font-variant-numeric: tabular-nums; }
 
-.update-actions { grid-column: 1 / -1; margin-top: 8px; }
+.update-card.is-new .update-copy strong { color: var(--accent); }
+
+.update-card.is-fail .update-copy strong { color: var(--danger); }
+
+.update-actions { margin-top: 8px; }
 
 .update-list {
   margin: 0;
@@ -8643,3 +8640,93 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .update-note { color: var(--muted); font-size: var(--fs-sm); }
 
 .update-row .icon-btn { justify-self: end; }
+
+/* ════════════════════════════════════════════════════════════════
+   ПРЕДПРОСМОТР ФАЙЛА
+   Карточка при наведении на строку списка (появляется с задержкой).
+   ════════════════════════════════════════════════════════════════ */
+
+.track-preview {
+  position: fixed;
+  z-index: var(--z-tip);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  min-width: 260px;
+  max-width: 380px;
+  padding: 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-item);
+  background: var(--menu-glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--menu-shadow, 0 8px 24px rgb(0 0 0 / 0.35));
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  pointer-events: none;
+  animation: ui-fade-in 0.16s ease both;
+}
+
+.track-preview-head { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+
+.track-preview-cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-ctl);
+  object-fit: cover;
+  background: var(--fill-2);
+  color: var(--muted);
+}
+
+.track-preview-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.track-preview-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.track-preview-copy span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-preview-copy .track-preview-sub { color: var(--faint); }
+
+.track-preview p { margin: 0; }
+
+.track-preview-facts { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+.track-preview-error { color: var(--danger); font-size: var(--fs-sm); }
+
+.track-preview-file {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.track-preview-path {
+  color: var(--faint);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-preview { animation: none; }
+}

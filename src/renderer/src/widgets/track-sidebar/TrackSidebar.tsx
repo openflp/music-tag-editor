@@ -18,6 +18,7 @@ import { copyAllPaths, copySourceDir, copyTracks } from '@/features/editor/lib/c
 import { currentReadEpoch, editorPlan, useEditor, type TrackVm } from '@/features/editor/model/store'
 import { ariaChord, formatChord, usePrefs, useShortcut, type ShortcutId } from '@/features/settings/prefs'
 import { SidebarStatus } from '@/widgets/save-bar/SaveBar'
+import { TrackPreview } from './TrackPreview'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -989,6 +990,7 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       </div>
       </div>
       <SidebarStatus />
+      <TrackPreview listRef={listRef} plan={plan} />
       </div>
     </aside>
   )

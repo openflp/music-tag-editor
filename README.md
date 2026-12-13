@@ -46,7 +46,7 @@ MP3, WAV, OGG, OGA, Opus, FLAC, M4A, AAC, AIF, AIFF and WMA.
 The window has a file list on the left and the editor on the right.
 
 1. **Add files.** Drag audio files or folders onto the window, use the **+** button, or press `Ctrl+O` (files) or `Ctrl+Shift+O` (folder). On Windows you can also use the "Open with" entry in Explorer. By default the list holds up to 5000 files; the limit is configurable in the settings, and `0` removes it.
-2. **Select tracks.** Click a track, or select several with `Shift` / `Ctrl` and `Ctrl+A`. The list can be filtered, and the file name badge shows the format.
+2. **Select tracks.** Click a track, or select several with `Shift` / `Ctrl` and `Ctrl+A`. Hold the pointer over a file for a second to see a preview card with its cover, tags and path. The list can be filtered, and the file name badge shows the format.
 3. **Edit tags.** The editor has five tabs:
    - **Main**: cover art, title, artist, genre, track number and total, album, album artist, year, disc number and total.
    - **Comment**: a free-text comment with a code-style editor.

@@ -45,7 +45,7 @@ import { languagePacks, menuLocaleOf, removeLanguagePack, saveLanguagePack, useI
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Collapse as SharedCollapse } from '@/shared/ui/collapse'
 import { HelpTip } from '@/shared/ui/help-tip'
-import { CheckIcon, ChevronRightIcon, CircleCheckIcon, CloseIcon, DownloadIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, TriangleAlertIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
+import { CheckIcon, ChevronRightIcon, CloseIcon, ExpandIcon, ImportIcon, MoreIcon, OpenExternalIcon, PlusIcon, RefreshIcon, RestoreIcon, SampleIcon, SearchIcon, SettingsIcon, ShrinkIcon, TrashIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 
 const SIDE_MIN = 148
 const SIDE_MAX = 260
@@ -1175,6 +1175,11 @@ function sameReleases(left: readonly ReleaseInfo[], right: readonly ReleaseInfo[
 
 type UpdateTone = 'idle' | 'checking' | 'ok' | 'new' | 'fail'
 
+// Частые нажатия на «Проверить»: пока идёт запрос, повторный клик игнорируется, у спиннера есть минимальная
+// длительность (иначе на кэшированном ответе он мигает), а после проверки кнопка на несколько секунд неактивна.
+const MIN_CHECK_MS = 600
+const CHECK_COOLDOWN_MS = 4000
+
 function UpdatePage() {
   const { pack, locale } = useI18n()
   const prefs = usePrefs()
@@ -1183,33 +1188,58 @@ function UpdatePage() {
   const [checked, setChecked] = useState(false)
   const [checkedAt, setCheckedAt] = useState<Date | null>(null)
   const [checking, setChecking] = useState(false)
+  const [cooling, setCooling] = useState(false)
   const [failed, setFailed] = useState(false)
+  const busy = useRef(false)
+  const coolRef = useRef(false)
+  const alive = useRef(true)
+  const coolTimer = useRef(0)
 
   useEffect(() => {
-    let live = true
+    alive.current = true
     void window.musicTagEditor?.appVersion().then((version) => {
-      if (live) setCurrent(version)
+      if (alive.current) setCurrent(version)
     }).catch(() => undefined)
     return () => {
-      live = false
+      alive.current = false
+      window.clearTimeout(coolTimer.current)
     }
   }, [])
 
   const check = async () => {
-    if (!window.musicTagEditor || checking) return
+    // ref, а не состояние: два быстрых клика приходят до перерисовки, и состояние ещё «не занято»
+    if (!window.musicTagEditor || busy.current || coolRef.current) return
+    busy.current = true
     setChecking(true)
     setFailed(false)
+    const started = performance.now()
+    let result: Awaited<ReturnType<typeof window.musicTagEditor.checkUpdates>> | null = null
     try {
-      const result = await window.musicTagEditor.checkUpdates()
-      setCurrent((prev) => (prev === result.current ? prev : result.current))
-      setVersions((prev) => (sameReleases(prev, result.versions) ? prev : result.versions))
+      result = await window.musicTagEditor.checkUpdates()
+    } catch {
+      result = null
+    }
+    const rest = MIN_CHECK_MS - (performance.now() - started)
+    if (rest > 0) await new Promise((resolve) => window.setTimeout(resolve, rest))
+    busy.current = false
+    if (!alive.current) return
+    if (result) {
+      const fresh = result
+      setCurrent((prev) => (prev === fresh.current ? prev : fresh.current))
+      setVersions((prev) => (sameReleases(prev, fresh.versions) ? prev : fresh.versions))
       setChecked(true)
       setCheckedAt(new Date())
-    } catch {
+    } else {
       setFailed(true)
-    } finally {
-      setChecking(false)
     }
+    setChecking(false)
+    setCooling(true)
+    coolRef.current = true
+    window.clearTimeout(coolTimer.current)
+    coolTimer.current = window.setTimeout(() => {
+      coolRef.current = false
+      if (alive.current) setCooling(false)
+    }, CHECK_COOLDOWN_MS)
   }
 
   const dateOf = (iso: string) => {
@@ -1251,34 +1281,37 @@ function UpdatePage() {
   }
 
   const checkButton = (primary: boolean) => (
-    <button type="button" className={primary ? 'btn primary' : 'btn'} disabled={checking} onClick={() => void check()}>
-      <RefreshIcon className={checking ? 'settings-spin' : undefined} />
-      <span><Hl text={pack.settingsUpdateCheck} /></span>
-    </button>
+    <Hint label={cooling && !checking ? pack.settingsUpdateWait : pack.settingsUpdateCheckHint} side="top" align="start">
+      <button type="button" className={primary ? 'btn primary' : 'btn'} aria-disabled={checking || cooling} onClick={() => void check()}>
+        <RefreshIcon className={checking ? 'settings-spin' : undefined} />
+        <span><Hl text={pack.settingsUpdateCheck} /></span>
+      </button>
+    </Hint>
   )
 
   return (
     <section className="settings-page update-page">
       <div className={`update-card is-${tone}`}>
-        <span className="update-icon" aria-hidden="true">
-          {tone === 'ok' ? <CircleCheckIcon /> : tone === 'new' ? <DownloadIcon /> : tone === 'fail' ? <TriangleAlertIcon /> : <RefreshIcon className={tone === 'checking' ? 'settings-spin' : undefined} />}
-        </span>
         <div className="update-copy" role={tone === 'fail' ? 'alert' : 'status'}>
           <strong>{title}</strong>
           <span>{detail}</span>
         </div>
         <div className="settings-actions update-actions">
           {tone === 'new' && newest ? (
-            <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.openRelease(newest.tag)}>
-              <OpenExternalIcon />
-              <span><Hl text={pack.settingsUpdateRelease} /></span>
-            </button>
+            <Hint label={pack.settingsUpdateReleaseHint} side="top" align="start">
+              <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.openRelease(newest.tag)}>
+                <OpenExternalIcon />
+                <span><Hl text={pack.settingsUpdateRelease} /></span>
+              </button>
+            </Hint>
           ) : null}
           {checkButton(tone !== 'new')}
-          <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
-            <OpenExternalIcon />
-            <span><Hl text={pack.settingsUpdateOpen} /></span>
-          </button>
+          <Hint label={pack.settingsUpdateOpenHint} side="top" align="start">
+            <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
+              <OpenExternalIcon />
+              <span><Hl text={pack.settingsUpdateOpen} /></span>
+            </button>
+          </Hint>
         </div>
       </div>
       <SettingSwitch title={pack.settingsUpdateStartup} hint={pack.settingsUpdateStartupHint} on={prefs.checkUpdates} onChange={setCheckUpdates} />
@@ -1298,9 +1331,11 @@ function UpdatePage() {
                 <span className="clip update-version">{item.version}</span>
                 <span className="clip update-date">{dateOf(item.publishedAt)}</span>
                 <span className="update-note">{newer ? <span className="settings-tag">{pack.settingsUpdateAhead}</span> : note}</span>
-                <button type="button" className="icon-btn" aria-label={`${pack.settingsUpdateRelease} ${item.version}`} onClick={() => void window.musicTagEditor?.openRelease(item.tag)}>
-                  <OpenExternalIcon />
-                </button>
+                <Hint label={`${pack.settingsUpdateRelease} ${item.version}`} side="left">
+                  <button type="button" className="icon-btn" aria-label={`${pack.settingsUpdateRelease} ${item.version}`} onClick={() => void window.musicTagEditor?.openRelease(item.tag)}>
+                    <OpenExternalIcon />
+                  </button>
+                </Hint>
               </li>
             )
           })}

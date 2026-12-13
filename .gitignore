@@ -29,6 +29,9 @@ coverage/
 
 # Tests
 tests/tmp/
+# Temporary copies left next to fixtures by a safe write that was interrupted (sample.m4a.tmp.m4a is a real fixture)
+tests/fixtures/*.tmp.*
+!tests/fixtures/sample.m4a.tmp.m4a
 
 # Editors and OS
 .idea/

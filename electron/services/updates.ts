@@ -8,9 +8,13 @@ const HEADERS = {
 
 const FAIL = 'Не удалось проверить обновления'
 const CACHE_MS = 5 * 60 * 1000
+// После неудачной проверки повторный запрос в течение этого времени сразу отклоняется: иначе частые нажатия
+// «Проверить» без сети или при лимите GitHub (60 запросов в час без токена) только множат неудачные обращения.
+const FAIL_COOLDOWN_MS = 15 * 1000
 
 let cached: { at: number; versions: ReleaseInfo[] } | null = null
 let pending: Promise<ReleaseInfo[]> | null = null
+let failedAt = 0
 
 async function readJson(url: string): Promise<unknown> {
   if (!isReleaseApiUrl(url)) throw new Error(FAIL)
@@ -56,11 +60,17 @@ async function loadVersions(): Promise<ReleaseInfo[]> {
 
 export function fetchVersions(): Promise<ReleaseInfo[]> {
   if (cached && Date.now() - cached.at < CACHE_MS) return Promise.resolve(cached.versions)
+  if (!pending && failedAt && Date.now() - failedAt < FAIL_COOLDOWN_MS) return Promise.reject(new Error(FAIL))
   if (!pending) {
     pending = loadVersions()
       .then((versions) => {
         cached = { at: Date.now(), versions }
+        failedAt = 0
         return versions
+      })
+      .catch((error: unknown) => {
+        failedAt = Date.now()
+        throw error
       })
       .finally(() => {
         pending = null
