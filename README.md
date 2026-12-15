@@ -6,7 +6,7 @@ English | [Русский](README.ru.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A free desktop editor for audio file tags and cover art. It runs on Windows, macOS and Linux and is built with Electron, React and TypeScript.
-
+ 
 ![Music Tag Editor: a five-track album open in the editor](docs/images/screenshot.png)
 
 Drop a folder or a few files onto the window, edit the tags of one track or of the whole selection, and save. Only the fields you actually changed are written to disk, so the rest of the file stays untouched.
