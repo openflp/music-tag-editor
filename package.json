@@ -34,7 +34,7 @@
   "dependencies": {
     "custom-electron-titlebar": "^4.4.1",
     "electron-store": "^8.2.0",
-    "music-metadata": "^12.3.4",
+    "music-metadata": "^13.1.0",
     "node-taglib-sharp": "^6.0.3"
   },
   "devDependencies": {
