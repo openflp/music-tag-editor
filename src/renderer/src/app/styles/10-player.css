@@ -7,20 +7,22 @@
   position: absolute;
   /* Слой над содержимым редактора и ниже тостов, меню и диалогов (см. токены --z-*). */
   z-index: var(--z-player);
-  left: 8px;
-  right: 8px;
+  /* По бокам плеер стоит на одной линии с вкладками и содержимым редактора. */
+  left: var(--fx-pad-x, 8px);
+  right: var(--fx-pad-x, 8px);
   bottom: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 6px 8px 6px 6px;
+  padding: 6px 10px 6px 6px;
   min-width: 0;
-  background: var(--card);
+  /* Плеер плавает над карточками формы (--card), поэтому он на ступень светлее, с тихой рамкой и плотной тенью. */
+  background: var(--pop);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-lift);
   transition: transform 240ms var(--ease-panel), opacity 180ms ease;
-  border-radius: var(--r-panel);
+  border-radius: var(--r-pill);
   min-height: var(--player-h);
 }
 
@@ -38,6 +40,8 @@
   align-items: center;
   gap: 4px 8px;
   padding: 6px;
+  /* Две строки: полная пилюля срезала бы углы с обложкой и временем. */
+  border-radius: var(--r-panel);
 }
 
 /* Обложка видна и в компактном режиме, даже когда узкий редактор её скрывает (см. @container editor 440px). */
@@ -63,9 +67,9 @@
   padding: 12px 0;
   overflow: visible;
   border: 1px solid var(--line);
-  border-radius: var(--r-item);
-  background: var(--card);
-  box-shadow: var(--shadow-float);
+  border-radius: var(--r-pill);
+  background: var(--pop);
+  box-shadow: var(--shadow-lift);
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 4px);
@@ -137,9 +141,8 @@
   display: grid;
   place-items: center;
   background: var(--chrome);
-  border: 1px solid var(--line);
-  /* Концентрично скруглению плеера: радиус плеера минус отступ 6px и рамка 1px. */
-  border-radius: calc(var(--r-panel) - 7px);
+  /* Круг: концентрично скруглению пилюли. */
+  border-radius: var(--r-pill);
 }
 
 .player-art img {
@@ -200,7 +203,7 @@
 .player-skip,
 .player-play,
 .player-aux {
-  border-radius: var(--r-btn);
+  border-radius: var(--r-pill);
 }
 
 .player-aux { width: 28px; height: 28px; }
@@ -215,7 +218,7 @@
   color: var(--text);
 }
 
-.player-skip:hover { background: var(--line); color: var(--text); }
+.player-skip:hover { background: var(--fill-2); color: var(--text); }
 
 .player-skip:focus,
 .player-play:focus,
@@ -231,17 +234,17 @@
 .player-play {
   width: 30px;
   height: 30px;
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.player-play:hover:not(:disabled),
-.player-play.on { background: var(--white); color: var(--bg); }
+.player-play:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+.player-play.on { background: var(--accent); color: var(--on-accent); }
 
 /* Состояние disabled: внешний вид не изменяется при наведении (переопределяет .icon-btn:disabled:hover и .player-play:hover). */
 
 .player .player-play:disabled,
-.player .player-play:disabled:hover { background: var(--text); color: var(--bg); }
+.player .player-play:disabled:hover { background: var(--accent); color: var(--on-accent); }
 
 .player-seek {
   flex: 1 1 auto;
