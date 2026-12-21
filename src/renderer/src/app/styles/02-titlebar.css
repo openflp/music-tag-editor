@@ -231,7 +231,13 @@
   transform: translateX(-100%);
   height: 24px;
   -webkit-app-region: drag;
+  /* Двойной клик и клавиши меняют ширину сайдбара с анимацией: переключатель едет вместе с его краем
+     (те же длительность и кривая, что --sb-dur и --sb-ease; здесь эти переменные не видны). */
+  transition: left 300ms cubic-bezier(0.32, 0.72, 0, 1);
 }
+
+/* Пока разделитель тянут, переключатель следует за курсором без задержки. */
+html.col-resizing #mte-titlebar-view-host { transition: none; }
 
 .titlebar-view {
   display: flex;

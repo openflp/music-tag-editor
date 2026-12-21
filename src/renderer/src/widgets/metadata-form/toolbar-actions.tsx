@@ -1,12 +1,13 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
-import { CopyIcon, FileIcon, FolderOutIcon, MoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { CheckIcon, CopyIcon, FileIcon, FolderOutIcon, MoreIcon, TrashIcon } from '@/shared/ui/icons'
 import { copyTracks } from '@/features/editor/lib/copy'
 import { currentTrackPath } from '@/features/editor/model/helpers'
 import { selectionTracks, useEditor } from '@/features/editor/model/store'
 import { useI18n } from '@/shared/i18n'
+import { hidePill, movePill } from '@/shared/ui/pill-group'
 
 export const TOOLBAR_SLOT_ID = 'mte-toolbar-slot'
 
@@ -18,7 +19,8 @@ export interface ToolbarAction {
   destructive?: boolean
   /** Кнопка прямо в toolbar; остальные действия — остальные — в меню «…» */
   hot?: boolean
-  run: () => void
+  /** Копирование возвращает true при успехе: тогда кнопка в toolbar показывает галочку */
+  run: () => void | Promise<boolean>
 }
 
 const FALLBACK_BUTTON_PX = 24
@@ -33,7 +35,8 @@ function fitHot(host: HTMLElement, hotCount: number, hasRest: boolean, pinned: n
   const gap = Number.isFinite(gapValue) ? gapValue : FALLBACK_GAP_PX
   const sample = host.querySelector<HTMLElement>('[data-toolbar-hot], [data-toolbar-more]')
   const button = sample && sample.offsetWidth > 0 ? sample.offsetWidth : FALLBACK_BUTTON_PX
-  const width = host.clientWidth - pinned * (button + gap)
+  // 4px: внутренние поля пилюли вокруг кнопок
+  const width = host.clientWidth - 4 - pinned * (button + gap)
   const all = hotCount * button + (hotCount - 1) * gap
   if (all <= width && !hasRest) return hotCount
   // «…» занимает кнопку и зазор перед собой
@@ -80,6 +83,36 @@ function useFileActions(): ToolbarAction[] {
   ]
 }
 
+// Копирование с той же сменой значка на галочку, что и на вкладке «Информация» (.copy-swap).
+function CopyToolbarButton({ label, disabled, run }: Pick<ToolbarAction, 'label' | 'disabled' | 'run'>) {
+  const { pack } = useI18n()
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1600)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+  return (
+    <Hint label={copied ? pack.copied : label}>
+      <button
+        type="button"
+        className={copied ? 'icon-btn copy-swap copied' : 'icon-btn copy-swap'}
+        data-toolbar-hot=""
+        aria-label={copied ? pack.copied : label}
+        disabled={disabled}
+        onClick={() => void Promise.resolve(run()).then((ok) => { if (ok) setCopied(true) })}
+      >
+        <span className="copy-swap-icon copy">
+          <CopyIcon />
+        </span>
+        <span className="copy-swap-icon check">
+          <CheckIcon />
+        </span>
+      </button>
+    </Hint>
+  )
+}
+
 // Действия активной вкладки, перенесённые в toolbar редактора
 export function ToolbarActions({ actions }: { actions: ToolbarAction[] }) {
   const { pack } = useI18n()
@@ -116,8 +149,16 @@ export function ToolbarActions({ actions }: { actions: ToolbarAction[] }) {
   const menu = unique([...hot.slice(shown), ...rest])
   const fileActions = unique(allFileActions)
   return createPortal(
-    <>
-      {buttons.map(({ label, Icon, disabled, run }) => (
+    <div
+      className="pill-group toolbar-group"
+      onPointerOver={(event) => movePill(event.currentTarget, event.target)}
+      onPointerLeave={(event) => hidePill(event.currentTarget)}
+      onFocus={(event) => { if (event.target.matches(':focus-visible')) movePill(event.currentTarget, event.target) }}
+      onBlur={(event) => hidePill(event.currentTarget)}
+    >
+      {buttons.map(({ label, Icon, disabled, run }) => Icon === CopyIcon ? (
+        <CopyToolbarButton key={label} label={label} disabled={disabled} run={run} />
+      ) : (
         <Hint key={label} label={label}>
           <button type="button" className="icon-btn" data-toolbar-hot="" aria-label={label} disabled={disabled} onClick={run}>
             <Icon />
@@ -148,7 +189,7 @@ export function ToolbarActions({ actions }: { actions: ToolbarAction[] }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-    </>,
+    </div>,
     host
   )
 }

@@ -111,10 +111,13 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
       const value = row.kind === 'index' ? [row.left.value, row.right.value].filter((item) => item !== null).join('/') : String(row.value ?? '')
       return value ? [`${row.label}: ${value}`] : []
     })
-    void navigator.clipboard
+    return navigator.clipboard
       .writeText(lines.join('\n'))
-      .then(() => notify({ kind: 'ok', text: pack.copied }))
-      .catch(() => notify({ kind: 'err', text: pack.copyFail }))
+      .then(() => true)
+      .catch(() => {
+        notify({ kind: 'err', text: pack.copyFail })
+        return false
+      })
   }
   return (
     <div className="info-pane tag-table">

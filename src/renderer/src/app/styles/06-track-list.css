@@ -291,6 +291,21 @@
 .folder-item.track-in .track-clip,
 .folder-item.track-out .track-clip { overflow: hidden; }
 
+/* Дерево: при разворачивании и сворачивании папки строки размываются, как секции таблицы (.settings-collapse).
+   Отдельные кадры, чтобы обычный список остался без блюра. */
+.list-body[data-view="tree"] :is(.track-item, .folder-item).track-in { animation-name: track-in, tree-blur-in; }
+.list-body[data-view="tree"] :is(.track-item, .folder-item).track-out { animation-name: track-out, tree-blur-out; }
+
+@keyframes tree-blur-in {
+  from { filter: blur(6px); }
+  to { filter: blur(0); }
+}
+
+@keyframes tree-blur-out {
+  from { filter: blur(0); }
+  to { filter: blur(6px); }
+}
+
 .track-list.defer-in { --defer-delay: 220ms; }
 
 .track-list.bulk :is(.track-item, .folder-item):not(.track-in):not(.track-out) {

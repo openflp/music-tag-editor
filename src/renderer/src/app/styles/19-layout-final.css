@@ -358,7 +358,7 @@
 }
 
 @container editor (max-width: 340px) {
-  .player { gap: 8px; padding-right: 8px; }
+  .player { gap: 8px; }
   .player-seek { gap: 6px; }
 }
 

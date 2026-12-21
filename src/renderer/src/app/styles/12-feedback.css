@@ -120,10 +120,6 @@
   color: var(--text);
 }
 
-.hist-menu [data-slot="command-item"][data-selected="true"] .hist-count {
-  color: var(--on-accent-2);
-}
-
 .hist-menu [data-slot="command-item"][data-selected="true"] .hist-mark {
   color: var(--on-accent);
 }
@@ -145,13 +141,6 @@
   -webkit-mask-image: none;
   mask-image: none;
   animation: none;
-}
-
-.hist-count {
-  flex: none;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
 }
 
 .hist-mark {
@@ -294,6 +283,9 @@
 .copy-swap:hover .copy-swap-icon.copy { color: var(--text); }
 
 .copy-swap.copied:hover .copy-swap-icon.check { color: var(--ok); }
+
+/* В toolbar значок копирования того же цвета, что и соседние кнопки. */
+[data-toolbar-hot] .copy-swap-icon.copy { color: inherit; }
 
 .side-status-toggle svg {
   transition: transform 0.2s ease;

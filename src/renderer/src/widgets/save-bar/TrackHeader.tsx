@@ -7,6 +7,7 @@ import { TOOLBAR_SLOT_ID } from '@/widgets/metadata-form/toolbar-actions'
 import { CheckIcon, RedoIcon, RestoreIcon, UndoIcon } from '@/shared/ui/icons'
 import { ariaChord, formatChord, useShortcut } from '@/features/settings/prefs'
 import { useI18n } from '@/shared/i18n'
+import { hidePill, movePill } from '@/shared/ui/pill-group'
 import { HistoryButton } from './HistoryButton'
 import { useStartSave } from './save-state'
 
@@ -83,24 +84,32 @@ export function TrackHeader() {
   return (
     <header className="track-head with-toolbar">
       <div className="head-actions" role="toolbar" aria-label={pack.fileOps}>
-        <HistoryButton
-          label={pack.undoKey}
-          disabled={saving || !canUndo}
-          icon={<UndoIcon />}
-          count={undoCount}
-          getSteps={() => historyEntries(useEditor.getState(), locale).undo}
-          onOnce={undoOnce}
-          onStep={(index) => undoTo(undoCount - 1 - index)}
-        />
-        <HistoryButton
-          label={pack.redoKey}
-          disabled={saving || !canRedo}
-          icon={<RedoIcon />}
-          count={redoCount}
-          getSteps={() => historyEntries(useEditor.getState(), locale).redo}
-          onOnce={redoOnce}
-          onStep={(index) => redoTo(redoCount - 1 - index)}
-        />
+        <div
+          className="pill-group toolbar-group"
+          onPointerOver={(event) => movePill(event.currentTarget, event.target)}
+          onPointerLeave={(event) => hidePill(event.currentTarget)}
+          onFocus={(event) => { if (event.target.matches(':focus-visible')) movePill(event.currentTarget, event.target) }}
+          onBlur={(event) => hidePill(event.currentTarget)}
+        >
+          <HistoryButton
+            label={pack.undoKey}
+            disabled={saving || !canUndo}
+            icon={<UndoIcon />}
+            count={undoCount}
+            getSteps={() => historyEntries(useEditor.getState(), locale).undo}
+            onOnce={undoOnce}
+            onStep={(index) => undoTo(undoCount - 1 - index)}
+          />
+          <HistoryButton
+            label={pack.redoKey}
+            disabled={saving || !canRedo}
+            icon={<RedoIcon />}
+            count={redoCount}
+            getSteps={() => historyEntries(useEditor.getState(), locale).redo}
+            onOnce={redoOnce}
+            onStep={(index) => redoTo(redoCount - 1 - index)}
+          />
+        </div>
         <span className="tool-sep" />
         <div id={TOOLBAR_SLOT_ID} className="toolbar-slot" />
         <Hint label={undoAllTip} align="end">

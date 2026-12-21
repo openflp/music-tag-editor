@@ -185,7 +185,7 @@
 }
 
 @container editor (max-width: 340px) {
-  .player { gap: 4px; padding-right: 6px; }
+  .player { gap: 4px; }
   .player-seek { grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 4px; }
 }
 

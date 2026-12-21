@@ -476,10 +476,13 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
     void navigator.clipboard.writeText(value).catch(() => notify({ kind: 'err', text: pack.copyFail }))
   }
   const copyAll = () => {
-    void navigator.clipboard
+    return navigator.clipboard
       .writeText(text)
-      .then(() => notify({ kind: 'ok', text: pack.copied }))
-      .catch(() => notify({ kind: 'err', text: pack.copyFail }))
+      .then(() => true)
+      .catch(() => {
+        notify({ kind: 'err', text: pack.copyFail })
+        return false
+      })
   }
   const exportInfo = () => {
     const name = `${baseName(tracks[0]?.path || 'info').replace(/\.[^.]+$/, '')}.txt`

@@ -7,23 +7,44 @@
   position: absolute;
   /* Слой над содержимым редактора и ниже тостов, меню и диалогов (см. токены --z-*). */
   z-index: var(--z-player);
-  /* По бокам плеер стоит на одной линии с вкладками и содержимым редактора. */
-  left: var(--fx-pad-x, 8px);
-  right: var(--fx-pad-x, 8px);
-  bottom: 8px;
+  /* Полоса прижата к краям редактора и сливается с подложкой окна. */
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 6px 10px 6px 6px;
+  /* Внутренние поля держат элементы на одной линии с вкладками и содержимым редактора. */
+  padding: 6px var(--fx-pad-x, 8px);
   min-width: 0;
-  /* Плеер плавает над карточками формы (--card), поэтому он на ступень светлее, с тихой рамкой и плотной тенью. */
-  background: var(--pop);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lift);
-  transition: transform 240ms var(--ease-panel), opacity 180ms ease;
-  border-radius: var(--r-pill);
+  background: var(--panel);
+  transition: transform 240ms var(--ease-panel), visibility 0s;
   min-height: var(--player-h);
+}
+
+/* Вогнутые углы над плеером: содержимое редактора выглядит как карточка со скруглённым низом. */
+.player::before,
+.player::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: var(--r-panel);
+  height: var(--r-panel);
+  background: var(--panel);
+  pointer-events: none;
+}
+
+.player::before {
+  left: 0;
+  -webkit-mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
+  mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
+}
+
+.player::after {
+  right: 0;
+  -webkit-mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
+  mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
 }
 
 /* ── Компактный режим (класс ставит Player по ширине полосы) ──
@@ -39,9 +60,7 @@
     "seek seek seek";
   align-items: center;
   gap: 4px 8px;
-  padding: 6px;
-  /* Две строки: полная пилюля срезала бы углы с обложкой и временем. */
-  border-radius: var(--r-panel);
+  padding-block: 6px;
 }
 
 /* Обложка видна и в компактном режиме, даже когда узкий редактор её скрывает (см. @container editor 440px). */
@@ -127,10 +146,28 @@
 .player.is-compact .player-controls { grid-area: controls; }
 .player.is-compact .player-seek { grid-area: seek; padding: 0 6px 2px; }
 
+/* Тень, ползунок и нижний запас таблицы едут вместе с плеером: то же время и та же кривая. */
+.info-pane .info-scroll > .cmd-edge.bottom { transition: bottom 240ms var(--ease-panel), opacity 0.6s ease; }
+.info-pane .info-scroll > .cmd-edge.bottom.on { transition: bottom 240ms var(--ease-panel), opacity 0.15s ease; }
+.info-pane .info-scroll > .cmd-rail-y { transition: bottom 240ms var(--ease-panel), opacity 180ms ease; }
+.info-pane .info-scroll .prop-table { transition: padding-bottom 240ms var(--ease-panel); }
+
+/* Плеер перекрывает низ прокручиваемой таблицы: нижнюю тень и конец ползунка поднимаем над ним. */
+.editor:has(.player:not(.player-off)) .info-pane .info-scroll > .cmd-edge.bottom {
+  bottom: var(--player-band, var(--player-h));
+  border-radius: 0;
+}
+
+.editor:has(.player:not(.player-off)) .info-pane .info-scroll > .cmd-rail-y {
+  bottom: calc(var(--player-band, var(--player-h)) + var(--r-panel));
+}
+
 .player.player-off {
-  transform: translateY(calc(100% + 16px));
-  opacity: 0;
+  /* Полоса уезжает целиком вместе с вогнутыми углами, без затухания: полупрозрачной она «плыла» над контентом. */
+  transform: translateY(calc(100% + var(--r-panel)));
+  visibility: hidden;
   pointer-events: none;
+  transition: transform 240ms var(--ease-panel), visibility 0s 240ms;
 }
 
 .player-art {
@@ -140,9 +177,9 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: var(--chrome);
-  /* Круг: концентрично скруглению пилюли. */
-  border-radius: var(--r-pill);
+  /* На ступень светлее полосы (--panel): иначе квадрат без обложки сливается с фоном. */
+  background: var(--card);
+  border-radius: var(--r-item);
 }
 
 .player-art img {
@@ -175,6 +212,8 @@
 
 .player-volume-rail {
   display: block;
+  /* Скрыта и по прозрачности: иначе при переходе в компактный режим всплывающий ползунок гаснет из видимого состояния. */
+  opacity: 0;
   width: 0;
   overflow: hidden;
   transition: width 280ms var(--ease-panel);
@@ -184,6 +223,7 @@
 .player-volume.hot .player-volume-rail,
 .player-volume:has(:focus-visible) .player-volume-rail {
   width: 108px;
+  opacity: 1;
 }
 
 .player-volume .player-bar {

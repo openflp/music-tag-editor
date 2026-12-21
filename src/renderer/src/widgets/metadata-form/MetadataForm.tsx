@@ -11,12 +11,12 @@ import { SheetTabs } from './sheet-tabs'
 import { SHEET_TABS, useSheetTab } from '@/features/editor/lib/sheet-tab'
 import type { SheetTab } from '@shared/types'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
-import { CoverIcon, DownloadIcon, EyeIcon, FolderOpenIcon, ImageIcon, MoreIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { CoverIcon, DownloadIcon, EyeIcon, FolderOpenIcon, ImageIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
 import { HelpButton, HelpTip } from '@/shared/ui/help-tip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { useCoverActions } from './cover-actions'
+import { hidePill, movePill } from '@/shared/ui/pill-group'
 import { TagTable, extraRows, type TagRow } from './TagTable'
 import { InfoPane } from './info-pane'
 import { ToolbarActions } from './toolbar-actions'
@@ -54,40 +54,42 @@ function TrackCover() {
   const { cover, disabled, canRemove, replace, remove, download } = useCoverActions()
   const [view, setView] = useState(false)
   return (
-    <div className="form-row">
+    <div className="form-row cover-row">
       <span className="form-label">{pack.cover}</span>
       <div className="cover-value">
         <button type="button" className="cover-thumb-btn" aria-label={pack.viewCover} disabled={!cover} onClick={() => setView(true)}>
           {cover ? <img alt="" src={coverSrc(cover.mime, cover.dataBase64)} /> : <CoverIcon />}
         </button>
-        <DropdownMenu>
-          <Hint label={pack.menuMore} align="end">
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="icon-btn cover-more" aria-label={pack.menuMore}>
-                <MoreIcon />
-              </button>
-            </DropdownMenuTrigger>
-          </Hint>
-          <DropdownMenuContent align="end" sideOffset={4}>
-            <DropdownMenuItem disabled={!cover} onSelect={() => setView(true)}>
+        <div
+          className="pill-group cover-actions"
+          role="group"
+          aria-label={pack.cover}
+          onPointerOver={(event) => movePill(event.currentTarget, event.target)}
+          onPointerLeave={(event) => hidePill(event.currentTarget)}
+          onFocus={(event) => { if (event.target.matches(':focus-visible')) movePill(event.currentTarget, event.target) }}
+          onBlur={(event) => hidePill(event.currentTarget)}
+        >
+          <Hint label={pack.viewCover}>
+            <button type="button" className="cover-action" aria-label={pack.viewCover} disabled={!cover} onClick={() => setView(true)}>
               <EyeIcon />
-              {pack.viewCover}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={disabled} onSelect={() => void replace()}>
+            </button>
+          </Hint>
+          <Hint label={pack.replaceCover}>
+            <button type="button" className="cover-action" aria-label={pack.replaceCover} disabled={disabled} onClick={() => void replace()}>
               <ImageIcon />
-              {pack.replaceCover}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={disabled || !cover} onSelect={() => { if (cover) void download(cover) }}>
+            </button>
+          </Hint>
+          <Hint label={pack.saveCover}>
+            <button type="button" className="cover-action" aria-label={pack.saveCover} disabled={disabled || !cover} onClick={() => { if (cover) void download(cover) }}>
               <DownloadIcon />
-              {pack.saveCover}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={disabled || !canRemove} onSelect={remove}>
+            </button>
+          </Hint>
+          <Hint label={pack.removeCover}>
+            <button type="button" className="cover-action" aria-label={pack.removeCover} disabled={disabled || !canRemove} onClick={remove}>
               <TrashIcon />
-              {pack.removeCover}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </button>
+          </Hint>
+        </div>
       </div>
       <Dialog open={view} onOpenChange={setView}>
         <DialogContent className="cover-dialog" data-no-track-nav="">

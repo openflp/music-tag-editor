@@ -117,7 +117,6 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
                       {options.map((item) => (
                         <CommandItem key={`f-${item.value}`} value={item.value} onSelect={() => choose(item.value)}>
                           <span className="hist-value">{item.value}</span>
-                          <span className="hist-count">{item.count}</span>
                           <span className="hist-mark">{sameText(item.value, current) ? <CheckIcon /> : null}</span>
                         </CommandItem>
                       ))}
