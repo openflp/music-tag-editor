@@ -97,7 +97,8 @@
     },
     {
       "files": [
-        "**/styles.css"
+        "**/styles.css",
+        "**/styles/*.css"
       ],
       "rules": {
         "no-duplicate-selectors": [

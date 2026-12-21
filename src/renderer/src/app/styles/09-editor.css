@@ -1,0 +1,284 @@
+/* ════════════════════════════════════════════════════════════════
+   РЕДАКТОР: страница, вкладки и кнопки
+   Контейнер страницы, полоса вкладок, флажки, базовые стили кнопок .btn.
+   ════════════════════════════════════════════════════════════════ */
+
+.sheet {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-tabs {
+  flex: none;
+  align-self: stretch;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  gap: 2px;
+  height: 34px;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 3px;
+  background: var(--fill-1);
+  border: 0;
+  border-bottom: 0;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px var(--line);
+  position: relative;
+  display: flex;
+  overflow: hidden;
+}
+
+.sheet-tabs > .sheet-tab {
+  position: relative;
+  border: 0;
+  font: 500 var(--fs-md)/1 var(--font);
+  box-shadow: none;
+  cursor: pointer;
+  transition: color 0.22s ease, background-color 0.22s ease;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.sheet-tabs > .sheet-tab:hover { color: var(--text); }
+
+.sheet-tabs > .sheet-tab:focus,
+.sheet-tabs > .sheet-tab:focus-visible { outline: none; }
+
+.sheet-tabs > .sheet-tab:focus-visible {
+  color: var(--text);
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+  box-shadow: none;
+  
+}
+
+.icon-btn.accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-btn.accent:hover { background: var(--accent-hover); color: var(--on-accent); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  white-space: nowrap;
+  height: var(--btn-h);
+  border: 1px solid var(--field-line);
+  background: var(--card);
+  color: var(--text);
+  padding: 0 14px;
+  border-radius: var(--r-btn);
+
+  --btn-h: 28px;
+  --btn-icon: 16px;   /* иконки — 16px (родная сетка Codicons), иначе размываются */
+  --btn-pad: 14px;
+  --btn-pad-icon: 10px;
+  gap: 6px;
+  padding-inline: var(--btn-pad);
+  min-width: max-content;
+}
+
+.btn:hover { background: var(--hover-solid); }
+
+.btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  padding: 0 16px;
+
+  --btn-pad: 16px;
+  --btn-pad-icon: 12px;
+  padding-inline: var(--btn-pad);
+}
+
+.btn.primary:hover { background: var(--accent-hover); }
+
+.btn.ghost {
+  background: none;
+  border-color: transparent;
+  color: var(--link);
+}
+
+.btn.ghost:hover { background: rgb(var(--link-rgb) / 0.08); }
+
+.btn.ghost:disabled:hover { background: none; color: var(--link); }
+
+/* ════════════════════════════════════════════════════════════════
+   РЕДАКТОР: сцена и обложка
+   Сцена редактора, колонка обложки, рамка, подсказки и инструменты обложки.
+   ════════════════════════════════════════════════════════════════ */
+
+.stage {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px 0;
+  align-items: stretch;
+}
+
+.stage-empty {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  padding: 24px;
+  text-align: center;
+}
+
+.cover-col {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(210px, 40%);
+}
+
+.cover-col::-webkit-scrollbar { width: 0; height: 0; }
+
+.cover-art {
+  width: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-card);
+  background: linear-gradient(145deg, var(--track), var(--surface));
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-cover);
+  overflow: hidden;
+  position: relative;
+  color: var(--muted);
+}
+
+.cover-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.cover-art > svg { width: 64px; height: 64px; }
+
+.cover-frame {
+  position: relative;
+  width: 100%;
+}
+
+.cover-shade,
+.cover-hint,
+.cover-note {
+  position: absolute;
+  pointer-events: none;
+}
+
+.cover-shade {
+  inset: 0;
+  background: var(--cover-shade);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.cover-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cover-hint {
+  left: 10px;
+  right: 10px;
+  bottom: 48px;
+  z-index: 2;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--white);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.cover-note {
+  left: 8px;
+  right: 8px;
+  bottom: 10px;
+  z-index: 2;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  transition: opacity 0.16s ease;
+}
+
+.cover-tools {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.cover-tool,
+.cover-more {
+  background: var(--cover-btn);
+  color: var(--white);
+  border: 1px solid var(--fill-3);
+}
+
+.cover-tool:hover,
+.cover-more:hover,
+.cover-more.on {
+  background: var(--cover-btn-hot);
+  color: var(--white);
+}
+
+.cover-more {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+}
+
+.menu.cover-pop {
+  inset: auto auto calc(100% + 8px) 0;
+  min-width: 240px;
+  z-index: 5;
+}
+
+.player audio { display: none; }

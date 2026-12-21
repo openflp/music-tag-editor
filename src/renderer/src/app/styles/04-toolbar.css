@@ -1,0 +1,147 @@
+/* ════════════════════════════════════════════════════════════════
+   ПАНЕЛЬ ИНСТРУМЕНТОВ, КНОПКИ-ИКОНКИ И ПОДСКАЗКИ
+   Панель .toolbar, переключаемые иконки (.icon-swap), кнопки .icon-btn, хост и пузырь подсказки.
+   ════════════════════════════════════════════════════════════════ */
+
+.toolbar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toolbar-gap { flex: 1; }
+
+.tabler-icon,
+.cd-icon {
+  display: block;
+  flex: none;
+  max-width: none;
+}
+
+.icon-swap {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  flex: none;
+}
+
+/* Замена иконки (обновить ↔ стоп) идёт ступенями: уходящая гаснет и уменьшается за 120 мс, приходящая появляется
+   следом (задержка 70 мс) с лёгким поворотом. Раньше обе иконки менялись одновременно, и в середине перехода
+   на кнопке было два полупрозрачных значка. */
+.icon-swap > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity 120ms var(--ease-std),
+    transform 140ms var(--ease-std),
+    filter 120ms var(--ease-std);
+}
+
+/* Вернувшаяся первая иконка ждёт, пока уйдёт вторая. */
+.icon-swap > svg:first-child {
+  transition-delay: 70ms;
+  transition-duration: 160ms, 260ms, 160ms;
+  transition-timing-function: var(--ease-std), var(--ease-panel), var(--ease-std);
+}
+
+.icon-swap > svg:last-child {
+  opacity: 0;
+  transform: rotate(70deg) scale(0.5);
+  filter: blur(1.5px);
+}
+
+.icon-swap.is-stop > svg:first-child {
+  opacity: 0;
+  transform: rotate(-70deg) scale(0.5);
+  filter: blur(1.5px);
+  transition-delay: 0s;
+  transition-duration: 120ms, 140ms, 120ms;
+  transition-timing-function: var(--ease-std);
+}
+
+.icon-swap.is-stop > svg:last-child {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition-delay: 70ms;
+  transition-duration: 160ms, 260ms, 160ms;
+  transition-timing-function: var(--ease-std), var(--ease-panel), var(--ease-std);
+}
+
+.swap-label {
+  display: grid;
+}
+
+.swap-label > span {
+  grid-area: 1 / 1;
+  transition: opacity 180ms ease;
+}
+
+.swap-label > span:last-child { opacity: 0; }
+
+.swap-label.is-stop > span:first-child { opacity: 0; }
+
+.swap-label.is-stop > span:last-child { opacity: 1; }
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  padding: 0;
+  /* Свой transition перекрывает базовый из эффекта нажатия (там :where), поэтому scale и translate повторены здесь. */
+  transition:
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay),
+    background-color 140ms var(--ease-std),
+    color 140ms var(--ease-std),
+    opacity 180ms var(--ease-std);
+}
+
+.icon-btn:hover,
+.icon-btn.on,
+.icon-btn[data-state="open"] { background: var(--line); color: var(--text); }
+
+.icon-btn:disabled { opacity: 0.4; }
+
+.icon-btn:disabled:hover { background: none; color: var(--muted); }
+
+.icon-btn.accent:disabled:hover { background: var(--accent); color: var(--on-accent); }
+
+.icon-btn.on,
+.icon-btn[data-state="open"] { background: var(--fill-3); }
+
+.hint-host { display: inline-flex; max-width: 100%; }
+
+.hint-host > :disabled { pointer-events: none; }
+
+.tip-bubble {
+  z-index: var(--z-tip);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  margin: 0;
+  text-align: left;
+  white-space: normal;
+  user-select: none;
+  pointer-events: none;
+  gap: 10px;
+  max-width: 260px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-item);
+  background: var(--menu-bg);
+  color: var(--text);
+  font: 500 var(--fs-sm)/1.35 var(--font);
+  letter-spacing: 0.005em;
+  box-shadow: var(--shadow-pop);
+  transform-origin: var(--radix-tooltip-content-transform-origin, center);
+  animation: tip-pop-in 150ms var(--ease) both;
+
+}

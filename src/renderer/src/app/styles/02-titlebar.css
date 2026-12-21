@@ -1,0 +1,358 @@
+/* ════════════════════════════════════════════════════════════════
+   ЗАГОЛОВОК ОКНА (TITLEBAR): размеры и системные кнопки
+   Геометрия заголовка, левой и правой групп, системных кнопок окна.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Ширина системных кнопок окна (свернуть, развернуть, закрыть) в правой части заголовка.
+   Значение определяется в следующем порядке приоритета:
+   1) явно заданная переменная --mte-overlay-width;
+   2) фактическая ширина Window Controls Overlay (env(titlebar-area-*));
+   3) минимум 138px, который применяется только в Windows.
+   При отсутствии overlay (Linux с кнопками библиотеки) отступ равен 0. */
+
+/* Селектор с классом платформы перекрывает .cet-titlebar.cet-windows из cet.css без !important. */
+.cet-titlebar.cet-windows,
+.cet-titlebar.cet-linux,
+.cet-titlebar.cet-darwin,
+.cet-titlebar.cet-freebsd,
+.cet-titlebar {
+  --mte-overlay-auto: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  --mte-overlay-floor: 0px;
+  --mte-overlay-eff: var(--mte-overlay-width, max(var(--mte-overlay-auto), var(--mte-overlay-floor)));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(
+      calc(var(--mte-panel-buttons-width, 92px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px)),
+      1fr
+    );
+  align-items: center;
+  justify-content: stretch;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  padding: 0;
+  overflow: visible;
+  /* Прозрачный: левая часть заголовка лежит поверх списка, который заходит в зону заголовка. */
+  background: transparent;
+  font-family: var(--font);
+  line-height: 1;
+  -webkit-app-region: drag;
+  /* Слой ниже диалогов. Свойство isolation ограничивает действие z-index кнопок окна пределами заголовка. */
+  z-index: var(--z-titlebar);
+  isolation: isolate;
+}
+
+.cet-titlebar.cet-windows { --mte-overlay-floor: 138px; }
+
+/* Библиотека красит заголовок inline-стилем (в том числе при потере фокуса окна), и он закрывал бы список под заголовком. */
+.cet-titlebar {
+  /* stylelint-disable-next-line declaration-no-important */
+  background-color: transparent !important;
+}
+
+.cet-container {
+  top: 34px;
+  /* Список поднимается на высоту заголовка (отрицательный margin) и не должен обрезаться контейнером. */
+  overflow: visible;
+  background: var(--bg);
+}
+
+.cet-title { display: none; }
+
+.cet-window-controls {
+  height: 34px;
+  flex-shrink: 0;
+}
+
+/* Иконки приложения в заголовке нет: на её месте стоит меню. cet подставляет <link rel="icon"> сам,
+   поэтому элемент скрыт принудительно. */
+.cet-icon {
+  display: none !important;
+}
+
+/* Кнопки окна, которые рисует cet (Linux и прочие, кроме Windows и macOS): фиксированные 46px и центрирование
+   без зависимости от rem, поэтому ширина группы предсказуема и совпадает с резервом в сетке. */
+.cet-titlebar.cet-windows .cet-control-icon,
+.cet-titlebar.cet-linux .cet-control-icon,
+.cet-titlebar.cet-freebsd .cet-control-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+}
+
+.cet-titlebar.cet-windows .cet-control-icon svg,
+.cet-titlebar.cet-linux .cet-control-icon svg,
+.cet-titlebar.cet-freebsd .cet-control-icon svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+  flex: none;
+  fill: currentcolor;
+}
+
+.cet-titlebar.cet-windows.inactive .cet-control-icon:not(.cet-control-close):hover {
+  background-color: var(--line);
+}
+
+.cet-titlebar.cet-windows.inactive .cet-control-close:hover {
+  background-color: var(--win-close);
+}
+
+.cet-titlebar.cet-windows.inactive .cet-control-close:hover svg {
+  fill: var(--white);
+}
+
+/* Windows: кнопки окна рисует ОС (titleBarOverlay). Встроенные кнопки cet скрыты навсегда: на каждую смену фокуса
+   cet на миг делает их видимыми (show) до ответа main, и правая группа прыгала на 138px. !important перекрывает inline display. */
+:root[data-platform="win32"] .cet-window-controls {
+  display: none !important;
+}
+
+/* Полосы изменения размера cet сам показывает и прячет при maximize; границу окна обрабатывает Electron,
+   поэтому полосы всегда скрыты (иначе состояние зависело от того, разворачивали ли окно). */
+.cet-resizer {
+  display: none !important;
+}
+
+#mte-titlebar-left,
+#mte-titlebar-center,
+#mte-titlebar-right {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  z-index: 2;
+  -webkit-app-region: drag;
+}
+
+/* Геометрия левой группы: [меню] с левого края (на месте бывшей иконки приложения).
+   Кнопка меню 38×22: отступ 6px сверху и снизу (#mte-titlebar-menu-host).
+   Смещение top: 1px компенсирует отклонение отрисовки на 1px вверх относительно расчётного положения. */
+
+#mte-titlebar-left {
+  gap: 0;
+  top: 1px;
+  /* Иконка меню стоит ровно над иконками «Новый» и «Поиск» в sidebar: отступ sidebar (--editor-gap) + поле sidebar 10px
+     + поле кнопки «Новый» 10px − поле иконки в кнопке меню 6px ((28 − 16) / 2). На macOS перекрывается правилом ниже. */
+  padding-left: calc(var(--editor-gap) + 14px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#mte-titlebar-center {
+  overflow: visible;
+  justify-content: center;
+  container-type: inline-size;
+  container-name: mte-titlebar-center;
+}
+
+#mte-titlebar-right {
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-width: calc(var(--mte-panel-buttons-width, 92px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px));
+  padding-right: var(--mte-overlay-eff);
+  overflow: hidden;
+}
+
+/* Linux: кнопки окна отображаются библиотекой cet внутри #mte-titlebar-right, а cet.css задаёт им margin-left: auto,
+   из-за чего они отделяются от правой группы. Кнопки прижимаются вплотную; выравнивание flex-end уже установлено. */
+
+#mte-titlebar-right .cet-window-controls {
+  margin-left: 0;
+}
+
+#mte-titlebar-menu-host {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  height: 34px;
+  flex: none;
+  /* Тот же зазор 2px до следующей кнопки, что и между кнопками группы навигации. */
+  margin-right: 2px;
+  overflow: hidden;
+  padding: 6px 0;
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+}
+
+.title-file-nav {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  /* Промежуток между кнопками является областью перетаскивания окна; no-drag назначен только самим кнопкам. */
+  -webkit-app-region: drag;
+}
+
+.title-file-nav .icon-btn {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  -webkit-app-region: no-drag;
+}
+
+/* Левая группа над списком: [меню] [список] [назад] [вперёд]. */
+#mte-titlebar-nav-host {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  height: 34px;
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+}
+
+#mte-titlebar-nav-host .icon-btn {
+  width: 28px;
+  height: 22px;
+  margin: 0;
+  -webkit-app-region: no-drag;
+  border-radius: var(--r-btn-sm);
+}
+
+#mte-titlebar-nav-host .title-file-nav .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+
+/* Вид списка (дерево / список): у правого края сайдбара. fixed, потому что левая группа обрезает содержимое
+   (overflow: hidden), а край сайдбара задаёт --sbw. Окно сайдбара стартует с x = 0. */
+#mte-titlebar-view-host {
+  position: fixed;
+  /* 6px сверху, как у остальных кнопок заголовка (22px по центру 34px); раньше было 4px и кнопка липла к краю окна. */
+  top: 6px;
+  left: calc(var(--editor-gap) + var(--sbw) - 10px);   /* sidebar отстоит от края окна на --editor-gap */
+  z-index: 3;
+  transform: translateX(-100%);
+  height: 24px;
+  -webkit-app-region: drag;
+}
+
+.titlebar-view {
+  display: flex;
+  translate: 0 0;
+  transition: opacity calc(var(--sb-dur, 300ms) * 0.7) var(--sb-ease, var(--ease-std)), translate var(--sb-dur, 300ms) var(--sb-ease, var(--ease-std));
+}
+
+.titlebar-view[data-open='false'] {
+  opacity: 0;
+  translate: -12px 0;
+  pointer-events: none;
+}
+
+#mte-titlebar-view-host .view-switch {
+  margin: 0;
+  -webkit-app-region: no-drag;
+}
+
+#mte-titlebar-panels-host {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  height: 100%;
+  padding: 7px 4px 0 0;
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+}
+
+#mte-titlebar-panels-host .icon-btn {
+  width: 28px;
+  height: 22px;
+  margin: 0;
+  -webkit-app-region: no-drag;
+  border-radius: var(--r-btn-sm);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ЗАГОЛОВОК ОКНА: строка поиска
+   Поле поиска в заголовке окна и связанные с ним элементы.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Наведение без изменения фона: значок смещается вверх, окрашивается в акцентный цвет и получает свечение. */
+
+/* ════════════════════════════════════════════════════════════════
+   ЗАГОЛОВОК ОКНА: меню (menubar)
+   Пункты меню в левой части заголовка окна.
+   ════════════════════════════════════════════════════════════════ */
+
+.mte-titlebar-menubar {
+  -webkit-app-region: drag;
+  position: relative;
+  height: 22px;
+  margin: 0;
+  align-items: center;
+  flex: none;
+  max-width: 100%;
+  gap: 2px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  scrollbar-width: none;
+  width: 100%;
+  min-width: 0;
+}
+
+.mte-titlebar-menubar::-webkit-scrollbar { display: none; }
+
+.mte-titlebar-menubar [data-slot="menubar-trigger"] {
+  position: relative;
+  z-index: 1;
+  height: 22px;
+  flex: none;
+  background: none;
+  color: var(--text);
+  padding: 0 10px;
+  font-size: var(--fs-md);
+  font-weight: 400;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease;
+  border-radius: var(--r-sm);
+}
+
+/* Наведение как у обычных кнопок (.icon-btn:hover → --line); открытое меню — как .icon-btn[data-state="open"]. */
+.mte-titlebar-menubar [data-slot="menubar-trigger"]:hover { background: var(--line); }
+
+.mte-titlebar-menubar [data-slot="menubar-trigger"][aria-expanded="true"] { background: var(--fill-3); }
+
+.mte-titlebar-menubar [data-slot="menubar-trigger"][aria-hidden="true"] {
+  position: absolute;
+  z-index: 0;
+  visibility: hidden;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+.mte-titlebar-menubar .mte-menu-overflow {
+  width: 22px;
+  min-width: 22px;
+  justify-content: center;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mte-titlebar-menubar .mte-menu-overflow.is-menu {
+  width: 28px;
+  min-width: 28px;
+  height: 22px;
+  border-radius: var(--r-btn-sm);
+}
+
+.mte-titlebar-menubar .mte-menu-overflow.is-menu:hover { background: var(--line); }
+
+.mte-titlebar-menubar .mte-menu-overflow.is-menu[aria-expanded="true"] { background: var(--fill-3); }
+
+.mte-titlebar-menubar .mte-menu-overflow:hover,
+.mte-titlebar-menubar .mte-menu-overflow[aria-expanded="true"] {
+  color: var(--text);
+}

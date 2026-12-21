@@ -1,368 +1,51 @@
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  startTransition,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode
-} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, startTransition, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { CoverImg } from '@/entities/track/cover-thumb'
-import { formatBadge } from '@/entities/track/lib'
-import { copyAllPaths, copySourceDir, copyTracks } from '@/features/editor/lib/copy'
-import { currentReadEpoch, editorPlan, useEditor, type TrackVm } from '@/features/editor/model/store'
-import { ariaChord, formatChord, usePrefs, useShortcut, type ShortcutId } from '@/features/settings/prefs'
+import { copyAllPaths, copySourceDir } from '@/features/editor/lib/copy'
+import { currentReadEpoch, dirtyFolders, editorPlan, isStartScreen, trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
+import { buildRows, hiddenBy, type TreeRow } from '@/features/editor/lib/folders'
+import { useSideView } from '@/features/editor/lib/side-view'
+import { recentKey } from '@/features/editor/lib/recent-folders'
+import { ariaChord, formatChord, usePrefs, useShortcut } from '@/features/settings/prefs'
 import { SidebarStatus } from '@/widgets/save-bar/SaveBar'
 import { TrackPreview } from './TrackPreview'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { openNewPicker } from '@/widgets/chrome/new-picker'
+import { DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
-import { FadeText } from '@/shared/ui/fade-text'
-import {
-  ArtistIcon,
-  CopyIcon,
-  CreatedIcon,
-  DurationIcon,
-  EyeOffIcon,
-  FileIcon,
-  FilePlusIcon,
-  FilterIcon,
-  FolderIcon,
-  FolderOutIcon,
-  ModifiedIcon,
-  CoverIcon,
-  MoreIcon,
-  NoteIcon,
-  OrderIcon,
-  PauseIcon,
-  PlayIcon,
-  PlusIcon,
-  RefreshStopIcon,
-  SortNameIcon,
-  TrashIcon
-} from '@/shared/ui/icons'
-import { shownTrackArtist, shownTrackTitle, trackDirty } from '@shared/plan'
-import { getLocale, tr, useI18n } from '@/shared/i18n'
+import { ClearListIcon, CopyIcon, EyeOffIcon, FileIcon, FilterIcon, FolderIcon, PlusIcon, RefreshStopIcon, SearchIcon } from '@/shared/ui/icons'
+import { getLocale, useI18n } from '@/shared/i18n'
 import { contentSpan, thumbBox, virtualRange } from '@/shared/ui/scroll-metrics'
-
-type SideSort = 'open' | 'name' | 'title' | 'artist' | 'created' | 'modified' | 'duration'
-
-const ROW = 46
-const OVERSCAN = 24
-// окно строк двигается шагами по WINDOW_STEP, а не на каждую строку
-const WINDOW_STEP = 4
-// постоянная времени сглаживания ползунка (мс): за это время он проходит ~63% пути к новой высоте списка
-const THUMB_EASE_MS = 110
-// padding-bottom у .track-list по умолчанию. Входит в высоту прокрутки, но не в строки.
-// Реальное значение читается в measure(): при открытом статус-баре оно 64 или 160px.
-const LIST_TAIL = 10
-const NO_PATHS: ReadonlySet<string> = new Set()
-// больше стольких новых строк за раз — это «пачка», без анимации появления
-const BULK_ROWS = 24
-const TRACK_MS = 200
-const HEAD_MS = 220
-
-type ExitRow = { track: TrackVm; index: number }
-
-type ListMotion = {
-  ready: boolean
-  generation: number
-  paths: string[]
-  entered: ReadonlySet<string>
-  exits: ExitRow[]
-  above: number
-  defer: boolean
-}
-
-function samePaths(left: readonly string[], right: readonly string[]): boolean {
-  if (left === right) return true
-  if (left.length !== right.length) return false
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
-  return true
-}
-
-function sameFiles(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false
-  const known = new Set(left)
-  return right.every((path) => known.has(path))
-}
-
-function viewportRows(list: HTMLElement | null): { first: number; last: number } {
-  if (!list || list.clientHeight <= 0) return { first: 0, last: 0 }
-  return {
-    first: Math.floor(list.scrollTop / ROW),
-    last: Math.ceil((list.scrollTop + list.clientHeight) / ROW)
-  }
-}
-
-function placeExits(visible: TrackVm[], exits: readonly ExitRow[], above: number): { track: TrackVm; leaving: boolean }[] {
-  const rows = visible.map((track) => ({ track, leaving: false }))
-  for (const exit of exits) {
-    const at = Math.min(rows.length, Math.max(0, exit.index - above))
-    rows.splice(at, 0, { track: exit.track, leaving: true })
-  }
-  return rows
-}
-
-const SORT_ICON: Record<SideSort, ReactNode> = {
-  open: <OrderIcon />,
-  name: <SortNameIcon />,
-  title: <NoteIcon />,
-  artist: <ArtistIcon />,
-  created: <CreatedIcon />,
-  modified: <ModifiedIcon />,
-  duration: <DurationIcon />
-}
-
-function fileLabel(path: string): string {
-  return path.split(/[/\\]/).pop() || path
-}
-
-// Ключ сортировки считается один раз на трек (O(n)), а не заново на каждое из ~n·log n сравнений:
-// раньше каждое сравнение гоняло regex-split пути и localeCompare с новыми options.
-function sortKey(track: TrackVm, sort: SideSort): string | number {
-  if (sort === 'name') return fileLabel(track.path)
-  if (sort === 'title') return track.draft.title || fileLabel(track.path)
-  if (sort === 'artist') return track.draft.artist
-  if (sort === 'created') return track.tech.createdMs ?? 0
-  if (sort === 'modified') return track.tech.modifiedMs ?? 0
-  if (sort === 'duration') return track.tech.durationMs ?? 0
-  return 0
-}
-
-function compareKeys(left: string | number, right: string | number, sort: SideSort, text: (a: string, b: string) => number): number {
-  // даты и длительность: новые/длинные первыми
-  if (typeof left === 'number' || typeof right === 'number') return Number(right) - Number(left)
-  if (sort === 'artist') return compareArtist(left, right, text)
-  return text(left, right)
-}
-
-function toView(track: TrackVm) {
-  return {
-    path: track.path,
-    error: track.error,
-    original: track.original,
-    draft: track.draft,
-    originalCover: track.originalCover,
-    draftCover: track.draftCover
-  }
-}
-
-function isDirty(track: TrackVm, plan: ReturnType<typeof editorPlan>): boolean {
-  return trackDirty(toView(track), plan)
-}
+import { BULK_ROWS, ExitRow, FOLDER_CHROME, HEAD_MS, LIST_TAIL, ListMotion, NAME_CAP, NO_PATHS, OVERSCAN, ROW, Row, STICKY_SHARE, SideSort, THUMB_EASE_MS, TRACK_MIN, TRACK_MS, TREE_INDENT, WINDOW_STEP, compareKeys, placeExits, sameFiles, samePaths, sortKey, textWidth, viewportRows } from './list-model'
+import { FolderMenuContent, FolderRow, FolderTarget } from './FolderRow'
+import { SORT_ICON, ToolMenu } from './ToolMenu'
+import { smoothWheel } from './smooth-wheel'
+import { StickyFolders, StickyHandle } from './StickyFolders'
+import { TrackMenuContent } from './TrackMenu'
+import { TrackRow } from './TrackRow'
 
 // The Russian text is a key: notify() translates it through the dictionary in @/shared/i18n (refreshFailed).
 const MSG = {
   refreshFailed: 'Не удалось обновить список'
 } as const
 
-function MenuChord({ id, menu }: { id: ShortcutId; menu: 'context' | 'drop' }) {
-  const chord = useShortcut(id)
-  if (!chord) return null
-  const label = formatChord(chord)
-  if (menu === 'context') return <ContextMenuShortcut>{label}</ContextMenuShortcut>
-  return <DropdownMenuShortcut>{label}</DropdownMenuShortcut>
-}
-
-// Tracks without an artist go last instead of first.
-function compareArtist(a: string, b: string, text: (a: string, b: string) => number): number {
-  if (!a && !b) return 0
-  if (!a) return 1
-  if (!b) return -1
-  return text(a, b)
-}
-
-function ToolMenu({
-  label,
-  disabled,
-  align,
-  icon,
-  pressed,
-  children
-}: {
-  label: string
-  disabled?: boolean
-  align: 'start' | 'end'
-  icon: ReactNode
-  pressed?: boolean
-  children: ReactNode
-}) {
-  return (
-    <DropdownMenu>
-      <Hint label={label} align={align}>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className={pressed ? 'icon-btn on' : 'icon-btn'} aria-label={label} aria-pressed={pressed} disabled={disabled}>
-            {icon}
-          </button>
-        </DropdownMenuTrigger>
-      </Hint>
-      <DropdownMenuContent align={align} aria-label={label}>
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-type RowProps = {
-  track: TrackVm
-  plan: ReturnType<typeof editorPlan>
-  active: boolean
-  leaving: boolean
-  entering: boolean
-  tabIndex: number
-  pos: number
-  size: number
-  showFormat: boolean
-  onPick: (path: string, event: ReactMouseEvent) => void
-}
-
-// Строка списка вынесена в memo: при скролле окно сдвигается на одну строку, и раньше
-// перерисовывались все ~50 видимых строк (с FadeText, shownTrackTitle, trackDirty).
-// Теперь — только вошедшие в окно.
-const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, showFormat, onPick }: RowProps) {
-  const { pack } = useI18n()
-  const view = toView(track)
-  const title = shownTrackTitle(view, plan)
-  const artist = shownTrackArtist(view, plan)
-  const dirty = isDirty(track, plan)
-  const cover = track.draftCover
-  const motionClass = leaving ? 'track-out' : entering ? 'track-in' : ''
-  return (
-    <li
-      className={motionClass ? `track-item ${motionClass}` : 'track-item'}
-      role="presentation"
-      data-selected={active ? 'true' : 'false'}
-      aria-hidden={leaving ? true : undefined}
-      inert={leaving ? true : undefined}
-    >
-      <div className="track-clip">
-        <button
-          type="button"
-          role="option"
-          aria-selected={active}
-          aria-setsize={size}
-          aria-posinset={pos}
-          tabIndex={tabIndex}
-          data-selected={active ? 'true' : 'false'}
-          draggable
-          data-path={track.path}
-          className={active ? 'track-row selected' : 'track-row'}
-          onClick={(event) => onPick(track.path, event)}
-        >
-          {cover ? (
-            <CoverImg cover={cover} className="thumb" iconSize={16} />
-          ) : (
-            <span className="thumb" aria-hidden="true">
-              <CoverIcon size={16} />
-            </span>
-          )}
-          <span className="track-copy">
-            <span className="track-title">
-              <span className={dirty ? 'head-dirty on' : 'head-dirty'}>
-                <span>
-                  <span
-                    className="dirty"
-                    role={dirty ? 'img' : undefined}
-                    aria-label={dirty ? pack.dirty : undefined}
-                    aria-hidden={dirty ? undefined : true}
-                  />
-                </span>
-              </span>
-              <FadeText>{title}</FadeText>
-            </span>
-            <span className={track.error ? 'track-sub error' : 'track-sub'}>
-              <FadeText>{(track.error ? tr(track.error) : '') || artist || pack.noArtist}</FadeText>
-            </span>
-          </span>
-          <span className={showFormat ? 'track-badge on' : 'track-badge'}>
-            <span>
-              <span className="badge">{formatBadge(track.format)}</span>
-            </span>
-          </span>
-        </button>
-      </div>
-    </li>
-  )
-})
-
-// Одно контекстное меню на весь список (аудит A1). ContextMenuContent всегда держит
-// Portal + Presence; меню на каждой из 32+ строк давало 64 вложенных dispatch на первом
-// коммите и «Maximum update depth exceeded». Здесь меню одно, а путь строки берётся в момент ПКМ.
-function TrackMenuContent({ path, group, broken }: { path: string | null; group: boolean; broken: boolean }) {
-  const remove = useEditor((state) => state.remove)
-  const removeSelected = useEditor((state) => state.removeSelected)
-  const revealFile = useEditor((state) => state.revealFile)
-  const openFile = useEditor((state) => state.openFile)
-  const requestPlay = useEditor((state) => state.requestPlay)
-  const nowPlaying = useEditor((state) => state.nowPlaying)
-  const { pack } = useI18n()
-  if (!path) return null
-  const playing = nowPlaying === path
-  return (
-    <ContextMenuContent>
-      <ContextMenuItem disabled={broken} onSelect={() => requestPlay(path)}>
-        {playing ? <PauseIcon /> : <PlayIcon />}
-        {playing ? pack.pause : pack.play}
-        <MenuChord id="play" menu="context" />
-      </ContextMenuItem>
-      <ContextMenuItem onSelect={() => void revealFile(path)}>
-        <FolderOutIcon />
-        {pack.revealFile}
-        <MenuChord id="reveal" menu="context" />
-      </ContextMenuItem>
-      <ContextMenuItem onSelect={() => void openFile(path)}>
-        <FileIcon />
-        {pack.openFile}
-        <MenuChord id="openFile" menu="context" />
-      </ContextMenuItem>
-      <ContextMenuItem onSelect={() => void copyTracks('files', path)}>
-        <CopyIcon />
-        {group ? pack.copyFiles : pack.copyFile}
-        <MenuChord id="copyFiles" menu="context" />
-      </ContextMenuItem>
-      <ContextMenuItem onSelect={() => void copyTracks('paths', path)}>
-        <CopyIcon />
-        {group ? pack.copyPaths : pack.copyPath}
-        <MenuChord id="copyPath" menu="context" />
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem variant="destructive" onSelect={() => (group ? removeSelected() : remove(path))}>
-        <TrashIcon />
-        {group ? pack.removeMany : pack.removeOne}
-        <MenuChord id="remove" menu="context" />
-      </ContextMenuItem>
-    </ContextMenuContent>
-  )
-}
-
-export function TrackSidebar({ loading, collapsed = false }: { loading: boolean; collapsed?: boolean }) {
+export function TrackSidebar({ loading, collapsed = false, onPalette }: { loading: boolean; collapsed?: boolean; onPalette: () => void }) {
   const tracks = useEditor((state) => state.tracks)
   const selected = useEditor((state) => state.selected)
   const plan = useEditor(editorPlan)
-  const requestClear = useEditor((state) => state.requestClear)
+  const planFor = useEditor(trackPlans)
+  const dirty = useEditor(dirtyFolders)
+  const folders = useEditor((state) => state.folders)
+  const closed = useEditor((state) => state.closed)
+  const toggleFolder = useEditor((state) => state.toggleFolder)
   const cancelLoad = useEditor((state) => state.cancelLoad)
+  const requestClear = useEditor((state) => state.requestClear)
+  const loadingDirs = useEditor((state) => state.loadingDirs)
   const refresh = useEditor((state) => state.refresh)
   const refreshSource = useEditor((state) => state.refreshSource)
   const openSource = useEditor((state) => state.openSource)
   const sourceDir = useEditor((state) => state.sourceDir)
-  const openDialog = useEditor((state) => state.openDialog)
-  const openFolder = useEditor((state) => state.openFolder)
+  const startScreen = useEditor(isStartScreen)
   const select = useEditor((state) => state.select)
   const setListOrder = useEditor((state) => state.setListOrder)
   const hideBroken = useEditor((state) => state.hideBroken)
@@ -374,9 +57,13 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   // путь строки, на которой открыто контекстное меню (ref — для обработчика, state — для рендера)
   const menuPathRef = useRef<string | null>(null)
   const [menuPath, setMenuPath] = useState<string | null>(null)
+  const [menuFolder, setMenuFolder] = useState<FolderTarget | null>(null)
+  // ПКМ мимо строк (пустое место списка): меню всего списка — папка-источник и пути файлов.
+  const [menuList, setMenuList] = useState(false)
   const { pack } = useI18n()
   const refreshKey = useShortcut('refresh')
-  const clearKey = useShortcut('clear')
+  const paletteKey = useShortcut('palette')
+  const newKey = useShortcut('new')
   const showFormat = usePrefs().showFormatBadges
   const sorts: { id: SideSort; label: string; icon: ReactNode }[] = [
     { id: 'open', label: pack.sortOpen, icon: SORT_ICON.open },
@@ -389,27 +76,35 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   ]
   const picked = useMemo(() => new Set(selected), [selected])
   const [sort, setSort] = useState<SideSort>('open')
+  // Переключатель дерево/список живёт в titlebar (над сайдбаром), здесь только читаем вид.
+  const view = useSideView()
   const [span, setSpan] = useState({ start: 0, end: 32 })
   const spanRef = useRef(span)
   const countRef = useRef(0)
   spanRef.current = span
   const [edges, setEdges] = useState({ top: false, bottom: false })
   const [overflow, setOverflow] = useState(false)
+  const [overflowX, setOverflowX] = useState(false)
   const [barOn, setBarOn] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
+  const stickyRef = useRef<StickyHandle>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const windowRef = useRef<HTMLUListElement>(null)
   const railRef = useRef<HTMLDivElement>(null)
   const thumbRef = useRef<HTMLDivElement>(null)
+  const railXRef = useRef<HTMLDivElement>(null)
+  const thumbXRef = useRef<HTMLDivElement>(null)
+  const dragX = useRef<{ x: number; left: number } | null>(null)
   const hideTimer = useRef(0)
   const drag = useRef<{ y: number; top: number } | null>(null)
   const overThumb = useRef(false)
   const overList = useRef(false)
   const barOnRef = useRef(false)
   const scrollRef = useRef(0)
-  const knownTracks = useRef<readonly TrackVm[]>([])
-  const orderRef = useRef<readonly TrackVm[]>([])
-  const metrics = useRef({ view: 0, rail: 0, tail: LIST_TAIL })
+  const knownRows = useRef<readonly Row[]>([])
+  const orderRef = useRef<readonly Row[]>([])
+  // head — отступ над первой строкой (padding-top .track-list), tail — под последней; строка i начинается на head + i × ROW.
+  const metrics = useRef({ view: 0, rail: 0, head: LIST_TAIL, tail: LIST_TAIL })
   const thumbDraw = useRef(0)
   const shownContent = useRef(0)
   const thumbTime = useRef(0)
@@ -447,28 +142,52 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       .sort((left, right) => compareKeys(left.key, right.key, sort, collator.compare) || left.index - right.index)
       .map((item) => item.track)
   }, [tracks, sort])
-  const visible = useMemo(
+  const shown = useMemo(
     () => (hideBroken ? ordered.filter((track) => !track.error) : ordered),
     [ordered, hideBroken]
+  )
+  const visible = useMemo(
+    () =>
+      view === 'list'
+        ? shown.map((track): TreeRow<TrackVm> => ({ kind: 'track', id: track.path, depth: 0, track }))
+        : buildRows(shown, folders, closed, recentKey, pack.workspace),
+    [shown, folders, closed, pack.workspace, view]
   )
   // Полный порядок (включая скрытые) остаётся в listOrder: копирование и плеер видят все файлы.
   const orderPathsRef = useRef<string[]>([])
   const orderPaths = useMemo(() => {
-    const paths = ordered.map((track) => track.path)
+    const paths =
+      view === 'list'
+        ? ordered.map((track) => track.path)
+        : buildRows(ordered, folders, closed, recentKey, '', true).flatMap((row) => (row.kind === 'track' ? [row.track.path] : []))
     if (samePaths(orderPathsRef.current, paths)) return orderPathsRef.current
     orderPathsRef.current = paths
     return paths
-  }, [ordered])
+  }, [ordered, folders, view])
   // Массив путей: пока порядок не изменился, возвращается ТА ЖЕ ссылка. Не нужно join/split
   // огромной строки, а сравнения ниже (samePaths, deps эффектов) становятся O(1).
   const pathsRef = useRef<string[]>([])
   const nextPaths = useMemo(() => {
-    const paths = visible.map((track) => track.path)
+    const paths = visible.map((row) => row.id)
     if (samePaths(pathsRef.current, paths)) return pathsRef.current
     pathsRef.current = paths
     return paths
   }, [visible])
   orderRef.current = visible
+
+  // Переключение «дерево / список»: набор строк меняется целиком, поэтому холст коротко проявляется.
+  // Только прозрачность: сдвиг и blur родителя .track-window (will-change: transform) оставляли слой
+  // растеризованным в неверном масштабе, и текст списка после переключения выглядел размытым.
+  const lastView = useRef(view)
+  useLayoutEffect(() => {
+    if (lastView.current === view) return
+    lastView.current = view
+    const canvas = canvasRef.current
+    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const run = canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
+    run.onfinish = () => run.cancel()
+    return () => run.cancel()
+  }, [view])
 
   // Окно строк двигается transform'ом, а полная высота задаётся одному контейнеру.
   // Раньше отступы шли через CSS-переменные в adoptedStyleSheets: каждый сдвиг окна инвалидировал стили
@@ -489,8 +208,22 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   const drawThumb = () => {
     const view = metrics.current.view
     const railH = metrics.current.rail
-    const content = contentSpan(countRef.current, ROW, metrics.current.tail)
+    const content = contentSpan(countRef.current, ROW, metrics.current.head + metrics.current.tail)
     const scroll = scrollRef.current
+    // Горизонтальный ползунок: ширина дерева задаётся --tree-min (см. эффект ниже), scrollWidth её учитывает.
+    const box = listRef.current
+    const viewX = box ? box.clientWidth : 0
+    const contentX = box ? box.scrollWidth : 0
+    const canX = viewX > 0 && contentX - viewX > 1
+    setOverflowX((prev) => (prev === canX ? prev : canX))
+    const thumbX = thumbXRef.current
+    const railW = railXRef.current?.clientWidth ?? 0
+    if (box && canX && thumbX && railW > 0) {
+      const width = Math.max(48, Math.min(railW, (viewX / contentX) * railW))
+      const left = (box.scrollLeft / Math.max(1, contentX - viewX)) * Math.max(0, railW - width)
+      thumbX.style.width = `${width}px`
+      thumbX.style.transform = `translate3d(${left}px, 0, 0)`
+    }
     const max = content - view
     const can = max > 1 && view > 0
     const top = can && scroll > 2
@@ -539,7 +272,7 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     const count = countRef.current
     const view = metrics.current.view || el.clientHeight
     if (view && metrics.current.view !== view) metrics.current.view = view
-    const raw = virtualRange(el.scrollTop, view, count, ROW, OVERSCAN)
+    const raw = virtualRange(Math.max(0, el.scrollTop - metrics.current.head), view, count, ROW, OVERSCAN)
     const next = {
       start: Math.floor(raw.start / WINDOW_STEP) * WINDOW_STEP,
       end: Math.min(count, Math.ceil(raw.end / WINDOW_STEP) * WINDOW_STEP)
@@ -553,22 +286,24 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     // Все видимые строки уже отрисованы (запас OVERSCAN ещё не выбран): сдвиг окна не срочный.
     // Монтируем новые строки в transition: прокрутка не ждёт коммит и не «застревает» на пачке строк.
     // Пустое место на экране возможно только если окно не покрывает видимое — тогда синхронно, как раньше.
-    const seen = virtualRange(el.scrollTop, view, count, ROW, 0)
+    const seen = virtualRange(Math.max(0, el.scrollTop - metrics.current.head), view, count, ROW, 0)
     if (seen.start >= current.start && seen.end <= current.end) startTransition(() => setSpan(next))
     else flushSync(() => setSpan(next))
   }
 
   const reveal = () => {
-    const max = contentSpan(countRef.current, ROW, metrics.current.tail) - metrics.current.view
-    if (max <= 1) return
+    const max = contentSpan(countRef.current, ROW, metrics.current.head + metrics.current.tail) - metrics.current.view
+    const box = listRef.current
+    const maxX = box ? box.scrollWidth - box.clientWidth : 0
+    if (max <= 1 && maxX <= 1) return
     if (!barOnRef.current) {
       barOnRef.current = true
       setBarOn(true)
     }
     window.clearTimeout(hideTimer.current)
-    if (overList.current || overThumb.current || drag.current) return
+    if (overList.current || overThumb.current || drag.current || dragX.current) return
     hideTimer.current = window.setTimeout(() => {
-      if (overList.current || overThumb.current || drag.current) return
+      if (overList.current || overThumb.current || drag.current || dragX.current) return
       barOnRef.current = false
       setBarOn(false)
     }, 800)
@@ -580,8 +315,11 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       metrics.current.view = el.clientHeight
       // .list-pane:has(.side-status.on) увеличивает padding-bottom списка (64/160px). Меняется content-box,
       // ResizeObserver срабатывает и сюда приходит новое значение; в горячем пути (scroll) этого чтения нет.
-      const tail = Number.parseFloat(getComputedStyle(el).paddingBottom)
+      const style = getComputedStyle(el)
+      const tail = Number.parseFloat(style.paddingBottom)
       metrics.current.tail = Number.isFinite(tail) ? tail : LIST_TAIL
+      const head = Number.parseFloat(style.paddingTop)
+      metrics.current.head = Number.isFinite(head) ? head : LIST_TAIL
     }
     const rail = railRef.current
     if (rail) metrics.current.rail = rail.clientHeight
@@ -597,18 +335,22 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
       scrollRef.current = el.scrollTop
       // Окно строк — в том же кадре, что и scrollTop, иначе виден пустой промежуток.
       latest.current.syncWindow(true)
+      stickyRef.current?.update()
       latest.current.scheduleThumb()
       latest.current.reveal()
     }
     el.addEventListener('scroll', onScroll, { passive: true })
+    const stopWheel = smoothWheel(el, ROW, onScroll)
     const observer = new ResizeObserver(() => {
       latest.current.measure()
       latest.current.syncWindow(false)
       latest.current.scheduleThumb()
+      stickyRef.current?.update()
     })
     observer.observe(el)
     latest.current.measure()
     return () => {
+      stopWheel()
       el.removeEventListener('scroll', onScroll)
       observer.disconnect()
     }
@@ -620,16 +362,40 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     paintWindow(span.start, countRef.current)
   })
 
+  // Ширина содержимого дерева: самая широкая строка по глубине вложенности и (ограниченной) длине имени папки.
+  // Если она больше видимой ширины, список получает горизонтальную прокрутку; прикреплённые папки лежат в том же
+  // прокручиваемом контейнере и едут вместе с содержимым.
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    let width = 0
+    if (view === 'tree') {
+      const style = getComputedStyle(el)
+      const font = `600 ${style.getPropertyValue('--fs-md').trim() || style.fontSize} ${style.fontFamily}`
+      for (const row of visible) {
+        const indent = row.depth * TREE_INDENT
+        const need =
+          row.kind === 'folder'
+            ? indent + FOLDER_CHROME + row.segments.length * 8 + Math.min(NAME_CAP, textWidth(row.name, font))
+            : indent + TRACK_MIN
+        if (need > width) width = need
+      }
+    }
+    if (width > 0) el.style.setProperty('--tree-min', `${Math.ceil(width)}px`)
+    else el.style.removeProperty('--tree-min')
+    latest.current.scheduleThumb()
+  }, [visible, view])
+
   useLayoutEffect(() => {
     measure()
     syncWindow(false)
     scheduleThumb()
-  }, [overflow])
+  }, [overflow, overflowX])
 
   useLayoutEffect(() => {
     syncWindow(false)
     scheduleThumb()
-  }, [tracks.length, sort, hideBroken, loading])
+  }, [visible.length, sort, hideBroken, loading])
 
   useLayoutEffect(() => {
     if (scrollGen.current === motion.generation) return
@@ -647,19 +413,27 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list || !focus) return
-    const index = orderRef.current.findIndex((track) => track.path === focus)
+    const index = orderRef.current.findIndex((row) => row.id === focus)
     if (index < 0) return
-    const top = index * ROW
+    const top = metrics.current.head + index * ROW
     const bottom = top + ROW
     const view = metrics.current.view || list.clientHeight
-    if (top < list.scrollTop) list.scrollTop = top
+    // Первая строка — до самого верха, вместе с отступом над ней.
+    if (top < list.scrollTop) list.scrollTop = index === 0 ? 0 : top
     else if (bottom > list.scrollTop + view) list.scrollTop = bottom - view
     else return
     scrollRef.current = list.scrollTop
-  }, [focus])
+  }, [focus, closed])
+
+  // Переход к файлу из свёрнутой папки (поиск, история) раскрывает путь до него.
+  useEffect(() => {
+    if (!focus) return
+    const state = useEditor.getState()
+    for (const dir of state.closed) if (hiddenBy(focus, [dir], state.folders, recentKey)) toggleFolder(dir)
+  }, [focus, toggleFolder])
 
   useLayoutEffect(() => {
-    knownTracks.current = visible
+    knownRows.current = visible
   }, [visible])
 
   useEffect(() => {
@@ -701,9 +475,36 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     if (!state || !el || !rail || !thumb) return
     const view = metrics.current.view || el.clientHeight
     const railH = metrics.current.rail || rail.clientHeight
-    const max = contentSpan(countRef.current, ROW, metrics.current.tail) - view
+    const max = contentSpan(countRef.current, ROW, metrics.current.head + metrics.current.tail) - view
     const travel = Math.max(1, railH - thumbDraw.current)
     el.scrollTop = state.top + ((event.clientY - state.y) / travel) * max
+  }
+
+  const onThumbXDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const el = listRef.current
+    if (!el) return
+    dragX.current = { x: event.clientX, left: el.scrollLeft }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+    thumbXRef.current?.classList.add('dragging')
+    reveal()
+  }
+
+  const onThumbXMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = dragX.current
+    const el = listRef.current
+    const rail = railXRef.current
+    const thumb = thumbXRef.current
+    if (!state || !el || !rail || !thumb) return
+    const max = el.scrollWidth - el.clientWidth
+    const travel = Math.max(1, rail.clientWidth - thumb.getBoundingClientRect().width)
+    el.scrollLeft = state.left + ((event.clientX - state.x) / travel) * max
+  }
+
+  const onThumbXUp = () => {
+    dragX.current = null
+    thumbXRef.current?.classList.remove('dragging')
+    reveal()
   }
 
   const onThumbUp = () => {
@@ -756,14 +557,14 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
         const { first, last } = viewportRows(listRef.current)
         motion.paths.forEach((path, index) => {
           if (nextSet.has(path)) return
-          const track = knownTracks.current[index]
-          if (!track) return
+          const row = knownRows.current[index]
+          if (!row) return
           if (index < first) {
             above += 1
             return
           }
           if (index >= last) return
-          exits.push({ track, index })
+          exits.push({ row, index })
         })
         exits.sort((left, right) => left.index - right.index)
       }
@@ -779,15 +580,30 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     }
   }
 
-  const spinning = loading || refreshing
   const placed = motion.exits.length ? placeExits(visible, motion.exits, motion.above) : null
   countRef.current = placed ? placed.length : visible.length
   const rows = placed
     ? placed.slice(span.start, span.end)
-    : visible.slice(span.start, span.end).map((track) => ({ track, leaving: false }))
-  const headOpen = tracks.length > 0 || motion.exits.length > 0 || loading
+    : visible.slice(span.start, span.end).map((row) => ({ row, leaving: false }))
   const anchor = focus ?? selected.at(-1) ?? null
-  const anchorShown = anchor !== null && rows.some((row) => row.track.path === anchor)
+  const anchorShown = anchor !== null && rows.some((item) => item.row.id === anchor)
+
+  // Активная направляющая: вертикальная линия под папкой, в которой лежит выбранный файл. Её рисуют все строки
+  // этой папки, включая вложенные: у них номер колонки совпадает с глубиной папки.
+  const lit = useMemo(() => {
+    if (view !== 'tree' || anchor === null) return null
+    const at = visible.findIndex((row) => row.id === anchor)
+    const track = visible[at]
+    if (!track || track.kind !== 'track') return null
+    let from = at - 1
+    while (from >= 0 && !(visible[from]!.kind === 'folder' && visible[from]!.depth < track.depth)) from -= 1
+    const folder = visible[from]
+    if (!folder) return null
+    const ids = new Set<string>()
+    for (let index = from + 1; index < visible.length && visible[index]!.depth > folder.depth; index += 1) ids.add(visible[index]!.id)
+    return { ids, col: folder.depth }
+  }, [visible, anchor, view])
+  const litOf = (id: string): number => (lit?.ids.has(id) ? lit.col : -1)
 
   const reload = () => {
     if (refreshing || saving) return
@@ -802,7 +618,7 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
     const hadTracks = useEditor.getState().tracks.length > 0
     void (async () => {
       try {
-        if (useEditor.getState().sourceDir) await refreshSource()
+        if (useEditor.getState().folders.length) await refreshSource()
         if (!cancelled() && hadTracks && useEditor.getState().tracks.length) await refresh()
       } catch (error: unknown) {
         if (!cancelled()) useEditor.getState().notify({ kind: 'err', text: error instanceof Error && error.message ? error.message : MSG.refreshFailed })
@@ -829,85 +645,100 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
 
   const refreshLabel = reading ? pack.stopLoad : pack.refresh
   const refreshTip = !reading && refreshKey ? `${pack.refresh} · ${formatChord(refreshKey)}` : refreshLabel
-  const clearTip = clearKey ? `${pack.clearList} · ${formatChord(clearKey)}` : pack.clearList
   const hasBroken = tracks.some((track) => track.error)
+  // Кнопки строки папки: обновить и «фильтры» (сортировка, скрытие битых файлов, действия с папкой).
+  const folderTools = (
+    <>
+      <Hint label={refreshTip} align="end">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={refreshLabel}
+          aria-keyshortcuts={!reading && refreshKey ? ariaChord(refreshKey) : undefined}
+          disabled={!reading && ((!tracks.length && !sourceDir) || saving)}
+          onClick={reading ? stopReading : reload}
+        >
+          <RefreshStopIcon stop={reading} />
+        </button>
+      </Hint>
+      <ToolMenu label={pack.sort} disabled={!tracks.length && !sourceDir} align="end" pressed={sort !== 'open' || hideBroken} icon={<FilterIcon />}>
+        <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SideSort)}>
+          {sorts.map((item) => (
+            <DropdownMenuRadioItem key={item.id} value={item.id}>
+              {item.icon}
+              {item.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem checked={hideBroken} disabled={!hasBroken && !hideBroken} onCheckedChange={(next) => setHideBroken(next)}>
+          <EyeOffIcon />
+          {pack.hideBroken}
+        </DropdownMenuCheckboxItem>
+      </ToolMenu>
+    </>
+  )
+
+  // Действия со списком целиком: в фильтре им не место, они в контекстном меню шапки списка и пустого места списка.
+  // У папок свои «в проводнике» и «копировать путь» (FolderMenuContent), здесь они относятся к папке-источнику.
+  const listMenu = (
+    <ContextMenuContent>
+      <ContextMenuItem disabled={!sourceDir} onSelect={() => void openSource()}>
+        <FolderIcon />
+        {pack.folderInExplorer}
+      </ContextMenuItem>
+      <ContextMenuItem disabled={!sourceDir} onSelect={() => void copySourceDir()}>
+        <CopyIcon />
+        {pack.copyFolderPath}
+      </ContextMenuItem>
+      <ContextMenuItem disabled={!tracks.length} onSelect={() => void copyAllPaths()}>
+        <FileIcon />
+        {pack.copyFilePaths}
+      </ContextMenuItem>
+    </ContextMenuContent>
+  )
+
+  // Шапка списка (счётчик, обновить, фильтр, очистить) только в виде «список» и не на стартовом экране.
+  const barOpen = view === 'list' && !startScreen
 
   return (
     <aside className="sidebar" aria-hidden={collapsed} inert={collapsed ? true : undefined}>
-      <div className="toolbar">
-        <ToolMenu label={pack.addFiles} align="start" icon={<PlusIcon />}>
-          <DropdownMenuItem onSelect={() => void openDialog()}>
-            <FilePlusIcon />
-            {pack.files}
-            <MenuChord id="open" menu="drop" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void openFolder()}>
-            <FolderIcon />
-            {pack.folder}
-            <MenuChord id="folder" menu="drop" />
-          </DropdownMenuItem>
-        </ToolMenu>
-        <Hint label={refreshTip} align="start">
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={refreshLabel}
-            aria-keyshortcuts={!reading && refreshKey ? ariaChord(refreshKey) : undefined}
-            disabled={!reading && ((!tracks.length && !sourceDir) || saving)}
-            onClick={reading ? stopReading : reload}
-          >
-            <RefreshStopIcon stop={reading} />
-          </button>
-        </Hint>
-        <ToolMenu label={pack.sort} disabled={!tracks.length} align="start" pressed={sort !== 'open'} icon={<FilterIcon />}>
-          <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SideSort)}>
-            {sorts.map((item) => (
-              <DropdownMenuRadioItem key={item.id} value={item.id}>
-                {item.icon}
-                {item.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </ToolMenu>
-        <span className="toolbar-gap" />
-        <ToolMenu label={pack.more} align="end" disabled={!sourceDir && !tracks.length} pressed={hideBroken} icon={<MoreIcon />}>
-          <DropdownMenuCheckboxItem
-            checked={hideBroken}
-            disabled={!hasBroken && !hideBroken}
-            onCheckedChange={(next) => setHideBroken(next)}
-          >
-            <EyeOffIcon />
-            {pack.hideBroken}
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={!sourceDir} onSelect={() => void openSource()}>
-            <FolderIcon />
-            {pack.folderInExplorer}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!sourceDir} onSelect={() => void copySourceDir()}>
-            <CopyIcon />
-            {pack.copyFolderPath}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!tracks.length} onSelect={() => void copyAllPaths()}>
-            <FileIcon />
-            {pack.copyFilePaths}
-          </DropdownMenuItem>
-        </ToolMenu>
+      <button type="button" className="sidebar-search sidebar-new" aria-label={pack.addFiles} aria-keyshortcuts={ariaChord(newKey) || undefined} onClick={() => openNewPicker(pack)}>
+        <PlusIcon />
+        <span>{pack.newItem}</span>
+        {newKey ? <ShortcutKeys className="sidebar-search-key" shortcut={formatChord(newKey)} /> : null}
+      </button>
+      <button type="button" className="sidebar-search" aria-label={pack.searchLong} aria-keyshortcuts={ariaChord(paletteKey) || undefined} onClick={onPalette}>
+        <SearchIcon />
+        <span>{pack.search}</span>
+        {paletteKey ? <ShortcutKeys className="sidebar-search-key" shortcut={formatChord(paletteKey)} /> : null}
+      </button>
+      <div className="view-bar" data-open={barOpen ? 'true' : 'false'} aria-hidden={barOpen ? undefined : true} inert={barOpen ? undefined : true}>
+        <ContextMenu>
+        <ContextMenuTrigger asChild>
+        <div className="view-tools">
+          {folderTools}
+          <Hint label={pack.clearList} align="end">
+            <button type="button" className="icon-btn" aria-label={pack.clearList} disabled={!tracks.length && !loading} onClick={requestClear}>
+              <ClearListIcon />
+            </button>
+          </Hint>
+          <span className="list-head-label">
+            <span className={reading ? 'head-spin on' : 'head-spin'}>
+              <span>
+                <span className="list-spinner" role={reading ? 'status' : undefined} aria-label={reading ? pack.reading : undefined} aria-hidden={reading ? undefined : true} />
+              </span>
+            </span>
+          </span>
+        </div>
+        </ContextMenuTrigger>
+        {listMenu}
+        </ContextMenu>
       </div>
       <div className="list-pane">
-      <div className={headOpen ? 'list-head on' : 'list-head'}>
-        <div>
-          <span className="list-head-label">
-            <span>{pack.files} · <span className="list-count">{hideBroken ? visible.length : tracks.length}</span></span>
-            {spinning ? <span className="list-spinner" role="status" aria-label={pack.refreshing} /> : null}
-          </span>
-          <Hint label={clearTip} align="end">
-            <button type="button" className="list-clear" aria-keyshortcuts={clearKey ? ariaChord(clearKey) : undefined} onClick={requestClear}>{pack.clear}</button>
-          </Hint>
-        </div>
-      </div>
       <div
         className="list-body"
+        data-view={view}
         onPointerEnter={() => {
           overList.current = true
           reveal()
@@ -936,40 +767,115 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
           const row = target instanceof Element ? target.closest('.track-row') : null
           const path = row instanceof HTMLElement ? row.dataset.path : undefined
           if (!path) {
-            // ПКМ мимо строки: меню не открываем (Radix пропускает свой обработчик при defaultPrevented)
-            event.preventDefault()
+            // ПКМ по папке или сегменту компактной цепочки: своё меню. Остальное — мимо строки, меню не открываем.
+            const part = target instanceof Element ? target.closest('[data-folder-dir]') : null
+            if (part instanceof HTMLElement) {
+              menuPathRef.current = null
+              setMenuPath(null)
+              setMenuList(false)
+              setMenuFolder({
+                dir: part.dataset.folderDir ?? '',
+                toggleDir: part.dataset.folderToggle ?? part.dataset.folderDir ?? '',
+                path: part.dataset.folderPath ?? '',
+                name: part.dataset.folderName ?? '',
+                open: part.dataset.folderOpen === '1',
+                closable: part.dataset.folderClosable === '1'
+              })
+              return
+            }
+            // Мимо строк: меню всего списка.
+            menuPathRef.current = null
+            setMenuPath(null)
+            setMenuFolder(null)
+            setMenuList(true)
             return
           }
+          setMenuList(false)
+          setMenuFolder(null)
           menuPathRef.current = path
           setMenuPath(path)
         }}
       >
+      {view === 'tree' ? (
+        <StickyFolders
+          ref={stickyRef}
+          rows={visible}
+          scroll={() => scrollRef.current}
+          head={() => metrics.current.head}
+          limit={() => Math.max(1, Math.floor(metrics.current.view / ROW / STICKY_SHARE))}
+          render={(row, level, index) => (
+            <FolderRow
+              row={row}
+              dirty={dirty.has(row.dir)}
+              tools={folderTools}
+              toolCount={2}
+              lit={litOf(row.id)}
+              leaving={false}
+              entering={false}
+              loading={row.root && loadingDirs.includes(row.dir)}
+              stuck={(toggleToo) => {
+                const el = listRef.current
+                if (!el) return
+                const top = Math.max(0, (index - level) * ROW)
+                // Пока папка стоит на своём месте, слот ведёт себя как обычная строка: клик раскрывает и сворачивает.
+                if (el.scrollTop <= top) toggleFolder(row.dir)
+                else if (toggleToo) {
+                  el.scrollTop = top
+                  toggleFolder(row.dir)
+                } else el.scrollTo({ top, behavior: 'smooth' })
+              }}
+            />
+          )}
+        />
+      ) : null}
       <div ref={canvasRef} className="track-canvas">
       <ul ref={windowRef} className="track-window" role="listbox" aria-multiselectable="true" aria-label={pack.tracks}>
-        {rows.map(({ track, leaving }, i) => (
-          <TrackRow
-            key={track.path}
-            track={track}
-            plan={plan}
-            active={picked.has(track.path)}
-            leaving={leaving}
-            entering={motion.entered.has(track.path)}
-            tabIndex={anchorShown ? (track.path === anchor ? 0 : -1) : i === 0 ? 0 : -1}
-            pos={span.start + i + 1}
-            size={visible.length}
-            showFormat={showFormat}
-            onPick={pick}
-          />
-        ))}
+        {rows.map(({ row, leaving }, i) =>
+          row.kind === 'folder' ? (
+            <FolderRow
+              key={row.id}
+              row={row}
+              dirty={dirty.has(row.dir)}
+              tools={folderTools}
+              toolCount={2}
+              lit={litOf(row.id)}
+              leaving={leaving}
+              entering={motion.entered.has(row.id)}
+              loading={row.root && loadingDirs.includes(row.dir)}
+            />
+          ) : (
+            <TrackRow
+              key={row.id}
+              track={row.track}
+              plan={planFor(row.id)}
+              active={picked.has(row.id)}
+              leaving={leaving}
+              entering={motion.entered.has(row.id)}
+              tabIndex={anchorShown ? (row.id === anchor ? 0 : -1) : i === 0 ? 0 : -1}
+              pos={span.start + i + 1}
+              size={visible.length}
+              showFormat={showFormat}
+              depth={row.depth}
+              lit={litOf(row.id)}
+              onPick={pick}
+            />
+          )
+        )}
       </ul>
       </div>
       </div>
       </ContextMenuTrigger>
-      <TrackMenuContent path={menuPath} group={menuPath !== null && picked.has(menuPath) && selected.length > 1} broken={menuBroken} />
+      {menuFolder ? (
+        <FolderMenuContent target={menuFolder} />
+      ) : menuList ? (
+        listMenu
+      ) : (
+        <TrackMenuContent path={menuPath} group={menuPath !== null && picked.has(menuPath) && selected.length > 1} broken={menuBroken} />
+      )}
       </ContextMenu>
       <div className={edges.bottom ? 'list-edge bottom on' : 'list-edge bottom'} />
       {overflow ? (
-        <div ref={railRef} className={barOn ? 'list-rail live' : 'list-rail'}>
+        <div ref={railRef} className={`${barOn ? 'list-rail live' : 'list-rail'}${overflowX ? ' cross' : ''}`}>
           <div
             ref={thumbRef}
             className="list-thumb"
@@ -984,6 +890,25 @@ export function TrackSidebar({ loading, collapsed = false }: { loading: boolean;
             onPointerDown={onThumbDown}
             onPointerMove={onThumbMove}
             onPointerUp={onThumbUp}
+          />
+        </div>
+      ) : null}
+      {overflowX ? (
+        <div ref={railXRef} className={`${barOn ? 'list-rail-x live' : 'list-rail-x'}${overflow ? ' cross' : ''}`}>
+          <div
+            ref={thumbXRef}
+            className="list-thumb-x"
+            onPointerEnter={() => {
+              overThumb.current = true
+              window.clearTimeout(hideTimer.current)
+            }}
+            onPointerLeave={() => {
+              overThumb.current = false
+              reveal()
+            }}
+            onPointerDown={onThumbXDown}
+            onPointerMove={onThumbXMove}
+            onPointerUp={onThumbXUp}
           />
         </div>
       ) : null}

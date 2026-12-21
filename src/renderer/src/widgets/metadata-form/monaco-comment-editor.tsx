@@ -4,9 +4,9 @@ import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import { registerEditHost, type EditActions } from '@/shared/lib/edit-actions'
 import { getPack, useI18n } from '@/shared/i18n'
 
-const THEME = 'mte-comment'
+export const THEME = 'mte-comment'
 
-function ensureMonaco(): void {
+export function ensureMonaco(): void {
   const scope = globalThis as typeof globalThis & { MonacoEnvironment?: { getWorker: () => Worker } }
   if (!scope.MonacoEnvironment) {
     scope.MonacoEnvironment = {
@@ -16,26 +16,27 @@ function ensureMonaco(): void {
       base: 'vs-dark',
       inherit: true,
       rules: [],
+      // Monaco принимает только #RRGGBB(AA): значения продублированы из tokens.css, держите их в синхроне.
       colors: {
-        'editor.background': '#141414',
+        'editor.background': '#1f1f1f', // --input
         'editor.foreground': '#f5f5f7',
-        'editorGutter.background': '#141414',
+        'editorGutter.background': '#1f1f1f',
         'editorLineNumber.foreground': '#6a6a6a',
         'editorLineNumber.activeForeground': '#b5b5b8',
-        'editor.lineHighlightBackground': '#1c1c1c',
+        'editor.lineHighlightBackground': '#252525', // --card
         'editorCursor.foreground': '#f5f5f7',
-        'editor.selectionBackground': '#0a74e6',
-        'editor.inactiveSelectionBackground': '#0a74e666',
-        'editorPlaceholder.foreground': '#8e8e93',
-        'scrollbarSlider.background': '#ffffff22',
-        'scrollbarSlider.hoverBackground': '#ffffff33',
-        'scrollbarSlider.activeBackground': '#ffffff44'
+        'editor.selectionBackground': '#1b6ec0',
+        'editor.inactiveSelectionBackground': '#1b6ec066',
+        'editorPlaceholder.foreground': '#919197', // --faint поверх --input
+        'scrollbarSlider.background': '#ffffff24', // --thumb-bg
+        'scrollbarSlider.hoverBackground': '#ffffff42', // --thumb-bg-hot
+        'scrollbarSlider.activeBackground': '#4a4a4a' // --thumb-active (--gray-4)
       }
     })
   }
 }
 
-function monacoActions(editor: monaco.editor.IStandaloneCodeEditor): EditActions {
+export function monacoActions(editor: monaco.editor.IStandaloneCodeEditor): EditActions {
   const readOnly = Boolean(editor.getRawOptions().readOnly)
   const selection = editor.getSelection()
   const picked = Boolean(selection && !selection.isEmpty())

@@ -1,540 +1,26 @@
-import type { CoverArt, HistoryMap, TagField, TrackSnapshot, TrackTags, TrackTech, WriteJob } from '@shared/types'
+import type { HistoryMap, TrackSnapshot, WriteJob } from '@shared/types'
 import { noteFileVisit, stepFileNav } from '@shared/file-nav'
 import { collectHistory } from '@shared/history'
 import { APPLY_FIELDS, emptyHistory, emptyTags } from '@shared/types'
-import { candidatesFor, loadFullCover, plainCover } from '@/entities/track/cover-cache'
-import { buildJobs, coverSame, numberingActive, preparePlan, previewJobsChunked, sameValue, trackDirty, uniformField, type PlanState, type PlanTrack, type WriteChange } from '@shared/plan'
+import { buildJobs, coverSame, previewJobsChunked, sameValue, uniformField } from '@shared/plan'
 import { hasNumberToken, orderWrites } from '@shared/filename'
-import { getPrefs, planTokens, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
-import type { PreviewWords } from '@shared/plan'
+import { getPrefs, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
 import { perFrame } from '@/features/editor/lib/per-frame'
-import { rememberFolder } from '@/features/editor/lib/recent-folders'
-import { getLocale, getPack, tr } from '@/shared/i18n'
+import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
+import { WORKSPACE, addRoot, rootKey } from '@/features/editor/lib/folders'
+import { getSideView, subscribeSideView } from '@/features/editor/lib/side-view'
+import { getPack, tr } from '@/shared/i18n'
 import { toast as pushToast } from '@/components/ui/toast'
 import { create } from 'zustand'
 
-export interface TrackVm {
-  path: string
-  format: string
-  error?: string
-  original: TrackTags
-  draft: TrackTags
-  originalCover: CoverArt | null
-  draftCover: CoverArt | null
-  tech: TrackTech
-  // false — tech.facts/encoder/tagTypes ещё не прочитаны (список читается «легко»)
-  detailed?: boolean
-}
-
-interface UndoSnap {
-  drafts: Record<string, TrackTags>
-  covers: Record<string, CoverArt | null>
-  applyAll: PlanState['applyAll']
-  applyValues: TrackTags
-  applyCover: boolean
-  sharedCover: CoverArt | null
-  fileMask: string
-  fileDir: string
-  fileAll: boolean
-  fileNumbers: Record<string, string>
-  fileNumberSeed: number
-}
-
-export interface Toast {
-  kind: 'ok' | 'err' | 'update'
-  text: string
-  id?: number
-  /** Тег релиза: у тоста обновления открывает страницу этой версии. */
-  tag?: string
-}
-
-interface EditorState {
-  tracks: TrackVm[]
-  selected: string[]
-  anchor: string | null
-  focus: string | null
-  filePast: string[]
-  fileFuture: string[]
-  listOrder: string[]
-  hideBroken: boolean
-  nowPlaying: string | null
-  playCommand: { id: number; type: 'play' | 'pause'; path: string } | null
-  applyAll: PlanState['applyAll']
-  applyValues: TrackTags
-  applyCover: boolean
-  sharedCover: CoverArt | null
-  history: HistoryMap
-  loading: boolean
-  saving: boolean
-  progress: { current: number; total: number; path: string } | null
-  writeErrors: { path: string; error: string; code?: string }[]
-  undo: UndoSnap[]
-  redo: UndoSnap[]
-  fileMask: string
-  fileDir: string
-  fileAll: boolean
-  fileNumbers: Record<string, string>
-  fileNumberSeed: number
-  sourceDir: string | null
-  savePreview: WriteChange[] | null
-  // Доля готового превью записи (0..1), пока оно считается; null — не считается.
-  savePreviewProgress: number | null
-  // Сколько файлов будет записано: известно сразу, до расчёта превью (заголовок окна не меняется по ходу расчёта).
-  saveTotal: number | null
-  // Файлы, убранные из списка записи в окне подтверждения: изменения остаются в редакторе, но не записываются.
-  saveExcluded: string[]
-  resetAsk: boolean
-  closeAsk: boolean
-  clearAsk: boolean
-  addPaths: (paths: string[]) => Promise<void>
-  openDialog: () => Promise<void>
-  openFolder: () => Promise<void>
-  openRecentFolder: (path: string) => Promise<void>
-  refresh: () => Promise<void>
-  loadDetails: (paths: string[]) => Promise<void>
-  refreshSource: () => Promise<void>
-  revealSource: () => Promise<void>
-  openSource: () => Promise<void>
-  revealCurrent: () => Promise<void>
-  revealFile: (path: string) => Promise<void>
-  openCurrent: () => Promise<void>
-  openFile: (path: string) => Promise<void>
-  clear: () => void
-  cancelLoad: () => void
-  requestClear: () => void
-  confirmClear: (skip: boolean) => void
-  dismissClear: () => void
-  remove: (path: string) => void
-  removeSelected: () => void
-  select: (path: string, mode: 'single' | 'toggle' | 'range') => void
-  selectAll: () => void
-  selectEdge: (edge: 'start' | 'end', extend?: boolean) => void
-  selectDelta: (direction: 1 | -1, extend?: boolean) => void
-  goFileHistory: (direction: 1 | -1) => void
-  setListOrder: (paths: string[]) => void
-  setHideBroken: (on: boolean) => void
-  setTrackOrder: (paths: string[]) => void
-  setField: (field: TagField, value: TrackTags[TagField]) => void
-  setApply: (field: (typeof APPLY_FIELDS)[number], on: boolean) => void
-  setApplyEvery: (on: boolean) => void
-  setApplyScope: (on: boolean) => void
-  setCover: (cover: CoverArt | null) => void
-  setApplyCover: (on: boolean) => void
-  reset: () => void
-  undoOnce: () => void
-  redoOnce: () => void
-  undoTo: (index: number) => void
-  redoTo: (index: number) => void
-  requestSave: () => Promise<void>
-  excludeFromSave: (path: string) => void
-  confirmSave: () => void
-  dismissSave: () => void
-  requestReset: () => void
-  confirmReset: () => void
-  dismissReset: () => void
-  requestClose: () => void
-  confirmClose: () => void
-  dismissClose: () => void
-  setFileMask: (mask: string) => void
-  setFileDir: (directory: string) => void
-  setFileAll: (on: boolean) => void
-  setFileNumber: (path: string, value: string) => void
-  reshuffleNumbers: () => void
-  pickFileDir: () => Promise<void>
-  saveAll: () => Promise<void>
-  saveCopy: (path: string) => Promise<void>
-  notify: (toast: Toast) => void
-  noteRhythm: (path: string, bpm: number, key: string) => void
-  requestPlay: (path: string) => void
-}
-
-const applyOff = (): PlanState['applyAll'] => ({
-  artist: false,
-  album: false,
-  albumArtist: false,
-  genre: false,
-  year: false,
-  comment: false
-})
-
-function writeApply<K extends (typeof APPLY_FIELDS)[number]>(tags: TrackTags, field: K, value: TrackTags[K]): void {
-  tags[field] = value
-}
-
-function fillApply(tags: TrackTags, fields: readonly (typeof APPLY_FIELDS)[number][], tracks: TrackVm[]): void {
-  for (const field of fields) {
-    const values = tracks.map((track) => track.draft[field])
-    const uniform = uniformField(values, sameValue)
-    const fallback = emptyTags()[field]
-    const next = uniform.mixed || uniform.value === null ? fallback : uniform.value
-    writeApply(tags, field, next as TrackTags[typeof field])
-  }
-}
-
-function pathKey(filePath: string): string {
-  const norm = filePath.replaceAll('\\', '/')
-  const platform = window.musicTagEditor?.platform ?? 'win32'
-  return platform === 'linux' ? norm : norm.toLowerCase()
-}
-
-function parentDir(filePath: string): string {
-  const slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
-  return slash > 0 ? filePath.slice(0, slash) : ''
-}
-
-function sharedDir(paths: string[]): string | null {
-  const dirs = new Set(paths.map(parentDir).filter(Boolean))
-  return dirs.size === 1 ? [...dirs][0] : null
-}
-
-function inDir(filePath: string, dir: string): boolean {
-  const root = dir.replace(/[\\/]+$/, '')
-  const key = pathKey(filePath)
-  const base = pathKey(root)
-  return key === base || key.startsWith(`${base}/`)
-}
-
-function tagsOf(snapshot: TrackSnapshot): TrackTags {
-  return {
-    ...emptyTags(),
-    ...snapshot.tags,
-    lyrics: snapshot.tags.lyrics ?? snapshot.tech.lyrics ?? ''
-  }
-}
-
-function toVm(snapshot: TrackSnapshot): TrackVm {
-  const tags = tagsOf(snapshot)
-  return {
-    path: snapshot.path,
-    format: snapshot.format,
-    error: snapshot.error,
-    original: tags,
-    draft: { ...tags },
-    originalCover: snapshot.cover,
-    draftCover: snapshot.cover,
-    tech: snapshot.tech,
-    detailed: snapshot.detailed
-  }
-}
-
-// Обновление с диска не должно терять несохранённый ввод (аудит B3): поля, которые пользователь
-// успел изменить (draft != original), и изменённая обложка остаются, всё остальное берётся с диска.
-function mergeRefreshed(track: TrackVm, snapshot: TrackSnapshot): TrackVm {
-  const next = toVm(snapshot)
-  const draft: TrackTags = { ...next.draft }
-  const keep = <K extends keyof TrackTags>(key: K): void => {
-    if (track.draft[key] !== track.original[key]) draft[key] = track.draft[key]
-  }
-  for (const key of Object.keys(draft) as (keyof TrackTags)[]) keep(key)
-  const coverEdited = track.draftCover !== track.originalCover
-  return { ...next, draft, draftCover: coverEdited ? track.draftCover : next.draftCover }
-}
-
-// Ручные номера файлов не должны переживать удаление строки (аудит E4).
-function withoutNumbers(numbers: Record<string, string>, drop: ReadonlySet<string>): Record<string, string> {
-  let changed = false
-  const next: Record<string, string> = {}
-  for (const [path, value] of Object.entries(numbers)) {
-    if (drop.has(path)) changed = true
-    else next[path] = value
-  }
-  return changed ? next : numbers
-}
-
-function planOf(track: TrackVm): PlanTrack {
-  return {
-    path: track.path,
-    error: track.error,
-    original: track.original,
-    draft: track.draft,
-    originalCover: track.originalCover,
-    draftCover: track.draftCover
-  }
-}
-
-function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'>): PlanState {
-  return preparePlan(state.tracks.map(planOf), {
-    applyAll: state.applyAll,
-    applyValues: state.applyValues,
-    applyCover: state.applyCover,
-    sharedCover: state.sharedCover,
-    fileName: {
-      mask: state.fileMask,
-      directory: state.fileDir,
-      platform: window.musicTagEditor?.platform ?? 'win32',
-      seed: state.fileNumberSeed,
-      fixed: state.fileNumbers,
-      all: state.fileAll,
-      selected: state.selected,
-      start: getPrefs().numberStart,
-      width: getPrefs().numberWidth,
-      tokens: planTokens(),
-      off: getPrefs().builtinOff
-    }
-  })
-}
-
-// Серия ввода в одно поле одним выделением — один шаг отката. Раньше каждая буква снимала полный снимок
-// черновиков всех треков (и вытесняла настоящие шаги: 30 букв — и вся история пуста). Серия обрывается паузой
-// или любым другим действием, которое пишет в историю через pushUndo.
-const TYPING_BURST_MS = 1200
-let typingBurst: { field: string; at: number; selected: readonly string[] } | null = null
-
-function pushUndo(state: EditorState): { undo: UndoSnap[]; redo: UndoSnap[] } {
-  typingBurst = null
-  return { undo: [...state.undo, takeSnap(state)].slice(-30), redo: [] }
-}
-
-function pushFieldUndo(state: EditorState, field: string): { undo: UndoSnap[]; redo: UndoSnap[] } | Record<string, never> {
-  const now = Date.now()
-  const burst = typingBurst
-  const continues =
-    burst !== null &&
-    burst.field === field &&
-    burst.selected === state.selected &&
-    now - burst.at < TYPING_BURST_MS &&
-    state.undo.length > 0 &&
-    state.redo.length === 0
-  if (continues) {
-    typingBurst = { field, at: now, selected: state.selected }
-    return {}
-  }
-  const next = pushUndo(state)
-  typingBurst = { field, at: now, selected: state.selected }
-  return next
-}
-
-function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'> {
-  return {
-    applyAll: snap.applyAll,
-    applyValues: snap.applyValues,
-    applyCover: snap.applyCover,
-    sharedCover: snap.sharedCover,
-    fileMask: snap.fileMask ?? state.fileMask,
-    fileDir: snap.fileDir ?? state.fileDir,
-    fileAll: snap.fileAll ?? state.fileAll,
-    fileNumbers: snap.fileNumbers ?? state.fileNumbers,
-    fileNumberSeed: snap.fileNumberSeed ?? state.fileNumberSeed,
-    tracks: state.tracks.map((track) =>
-      snap.drafts[track.path] ? { ...track, draft: snap.drafts[track.path], draftCover: snap.covers[track.path] } : track
-    )
-  }
-}
-
-function remapSnap(snap: UndoSnap, moved: Map<string, string>): UndoSnap {
-  if (!moved.size) return snap
-  const drafts: UndoSnap['drafts'] = {}
-  const covers: UndoSnap['covers'] = {}
-  for (const [path, draft] of Object.entries(snap.drafts)) {
-    const next = moved.get(path) ?? path
-    drafts[next] = draft
-    covers[next] = snap.covers[path]
-  }
-  const fileNumbers: Record<string, string> = {}
-  for (const [path, value] of Object.entries(snap.fileNumbers ?? {})) fileNumbers[moved.get(path) ?? path] = value
-  return { ...snap, drafts, covers, fileNumbers }
-}
-
-function currentTrackPath(state: EditorState): string | null {
-  if (state.focus && state.selected.includes(state.focus)) return state.focus
-  if (state.anchor && state.selected.includes(state.anchor)) return state.anchor
-  return state.selected[0] ?? null
-}
-
-function samePaths(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
-  return true
-}
-
-function shownTracks(state: EditorState): TrackVm[] {
-  return state.hideBroken ? state.tracks.filter((track) => !track.error) : state.tracks
-}
-
-function viewOrder(state: EditorState): string[] {
-  const pool = shownTracks(state)
-  const known = new Set(pool.map((track) => track.path))
-  const listed = state.listOrder.filter((path) => known.has(path))
-  return listed.length === pool.length && pool.length ? listed : pool.map((track) => track.path)
-}
-
-// Порядок сайдбара совпадает с порядком открытия — новые пути можно дописать, не сортируя всё заново.
-function extendOrder(state: EditorState, added: readonly string[]): string[] | null {
-  const order = state.listOrder
-  if (order.length !== state.tracks.length) return null
-  for (let index = 0; index < order.length; index += 1) {
-    if (order[index] !== state.tracks[index]?.path) return null
-  }
-  if (!added.length) return order
-  return order.length ? [...order, ...added] : [...added]
-}
-
-function span(order: string[], anchor: string, end: string): string[] | null {
-  const start = order.indexOf(anchor)
-  const finish = order.indexOf(end)
-  if (start < 0 || finish < 0) return null
-  const [from, to] = start < finish ? [start, finish] : [finish, start]
-  return order.slice(from, to + 1)
-}
-
-function selectedTracks(state: EditorState): TrackVm[] {
-  const picked = new Set(state.selected)
-  return state.tracks.filter((track) => picked.has(track.path) && !track.error)
-}
-
-function sameCover(left: CoverArt | null | undefined, right: CoverArt | null | undefined): boolean {
-  if (left === right) return true
-  if (!left || !right) return !left && !right
-  return coverSame(left, right)
-}
-
-const STEP_FIELDS = ['title', 'artist', 'album', 'albumArtist', 'genre', 'year', 'trackNumber', 'trackTotal', 'discNumber', 'discTotal', 'comment', 'lyrics'] as const
-
-function stepLabel(field: string): string {
-  const pack = getPack()
-  const labels: Record<string, string> = {
-    title: pack.fieldTitle,
-    artist: pack.fieldArtist,
-    album: pack.fieldAlbum,
-    albumArtist: pack.fieldAlbumArtist,
-    genre: pack.fieldGenre,
-    year: pack.fieldYear,
-    trackNumber: pack.fieldTrack,
-    trackTotal: pack.fieldTrackCount,
-    discNumber: pack.fieldDisc,
-    discTotal: pack.fieldDiscCount,
-    comment: pack.comment,
-    lyrics: pack.infoLyrics
-  }
-  return labels[field] ?? field
-}
-
-function previewWords(): PreviewWords {
-  const pack = getPack()
-  return {
-    empty: pack.previewEmpty,
-    coverRemove: pack.previewCoverRemove,
-    coverReplace: pack.previewCoverReplace,
-    name: pack.previewName,
-    folder: pack.previewFolder,
-    fields: {
-      title: pack.fieldTitle,
-      artist: pack.fieldArtist,
-      album: pack.fieldAlbum,
-      albumArtist: pack.fieldAlbumArtist,
-      genre: pack.fieldGenre,
-      year: pack.fieldYear,
-      trackNumber: pack.fieldTrack,
-      trackTotal: pack.fieldTrackCount,
-      discNumber: pack.fieldDisc,
-      discTotal: pack.fieldDiscCount,
-      comment: pack.comment,
-      lyrics: pack.infoLyrics
-    }
-  }
-}
-
-function describeStep(before: UndoSnap, after: UndoSnap): string {
-  const pack = getPack()
-  const names = new Set<string>()
-  const paths = new Set([...Object.keys(before.drafts), ...Object.keys(after.drafts)])
-  for (const path of paths) {
-    const left = before.drafts[path]
-    const right = after.drafts[path]
-    if (!left || !right) {
-      names.add(pack.stepFiles)
-      continue
-    }
-    for (const field of STEP_FIELDS) {
-      if (left[field] !== right[field]) names.add(stepLabel(field))
-    }
-    if (!sameCover(before.covers[path], after.covers[path])) names.add(pack.stepCover)
-  }
-  if ((before.fileMask ?? '') !== (after.fileMask ?? '')) names.add(pack.fileName)
-  if ((before.fileDir ?? '') !== (after.fileDir ?? '')) names.add(pack.folder)
-  if ((before.fileAll ?? true) !== (after.fileAll ?? true)) names.add(pack.forAllFiles)
-  if ((before.fileNumberSeed ?? 1) !== (after.fileNumberSeed ?? 1) || JSON.stringify(before.fileNumbers ?? {}) !== JSON.stringify(after.fileNumbers ?? {})) {
-    names.add(pack.stepNumber)
-  }
-  if (before.applyCover !== after.applyCover || !sameCover(before.sharedCover, after.sharedCover)) names.add(pack.stepSharedCover)
-  for (const field of Object.keys(before.applyAll ?? {}) as (keyof UndoSnap['applyAll'])[]) {
-    if (before.applyAll[field] !== after.applyAll?.[field]) names.add(pack.stepEveryone(stepLabel(field)))
-  }
-  if (before.applyValues && after.applyValues) {
-    for (const field of STEP_FIELDS) {
-      if (before.applyValues[field] !== after.applyValues[field]) names.add(stepLabel(field))
-    }
-  }
-  if (!names.size) return pack.stepChange
-  return [...names].slice(0, 3).join(', ')
-}
-
-// takeSnap копирует draft КАЖДОГО трека. Раньше кэш держался на identity всего state, а он новый
-// после любого set (клик по строке, пачка загрузки) — снимок пересобирался каждый раз.
-const HISTORY_KEYS = [
-  'undo',
-  'redo',
-  'tracks',
-  'applyAll',
-  'applyValues',
-  'applyCover',
-  'sharedCover',
-  'fileMask',
-  'fileDir',
-  'fileAll',
-  'fileNumbers',
-  'fileNumberSeed'
-] as const
-
-type HistoryInputs = Pick<EditorState, (typeof HISTORY_KEYS)[number]>
-
-let historyCache: { inputs: HistoryInputs; locale: string; entries: { undo: string[]; redo: string[] } } | null = null
-
-function sameHistoryInputs(a: HistoryInputs, b: HistoryInputs): boolean {
-  return HISTORY_KEYS.every((key) => a[key] === b[key])
-}
-
-const EMPTY_HISTORY = { undo: [] as string[], redo: [] as string[] }
-
-export function historyEntries(state: EditorState, locale = getLocale()): { undo: string[]; redo: string[] } {
-  // Пока стеки пустые, снимок всех черновиков не нужен: на пачке загрузки это была копия каждого тега.
-  if (!state.undo.length && !state.redo.length) return EMPTY_HISTORY
-  if (historyCache && historyCache.locale === locale && sameHistoryInputs(historyCache.inputs, state)) return historyCache.entries
-  const current = takeSnap(state)
-  const undo = state.undo.map((snap, index) => describeStep(snap, state.undo[index + 1] ?? current)).reverse()
-  const redo: string[] = []
-  let previous = current
-  for (let index = state.redo.length - 1; index >= 0; index -= 1) {
-    const snap = state.redo[index]
-    redo.push(describeStep(previous, snap))
-    previous = snap
-  }
-  const entries = { undo, redo }
-  historyCache = { inputs: Object.fromEntries(HISTORY_KEYS.map((key) => [key, state[key]])) as HistoryInputs, locale, entries }
-  return entries
-}
-
-function takeSnap(state: EditorState): UndoSnap {
-  const drafts: UndoSnap['drafts'] = {}
-  const covers: UndoSnap['covers'] = {}
-  for (const track of state.tracks) {
-    drafts[track.path] = { ...track.draft }
-    covers[track.path] = track.draftCover
-  }
-  return {
-    drafts,
-    covers,
-    applyAll: { ...state.applyAll },
-    applyValues: { ...state.applyValues },
-    applyCover: state.applyCover,
-    sharedCover: state.sharedCover,
-    fileMask: state.fileMask,
-    fileDir: state.fileDir,
-    fileAll: state.fileAll,
-    fileNumbers: { ...state.fileNumbers },
-    fileNumberSeed: state.fileNumberSeed
-  }
-}
+// Публичный API модуля: реализация разнесена по types.ts (типы), helpers.ts (чистые функции состояния)
+// и selectors.ts (кэшируемые выборки), чтобы остальной код по-прежнему импортировал всё из store.
+export type { TrackVm, Toast } from './types'
+export { historyEntries } from './helpers'
+export { dirtyCount, dirtyFolders, draftCount, editorPlan, isStartScreen, readableTracks, selectionTracks, trackAt, trackPlans } from './selectors'
+import { EditorState, Toast, TrackVm } from './types'
+import { applyOff, applySnap, bake, bulkOf, currentTrackPath, emptyBulk, extendOrder, fillApply, foldersFor, folderTracks, groupFor, inDir, mergeRefreshed, orderIn, pathKey, pickBulk, planOf, planState, previewWords, pushFieldUndo, pushUndo, regroup, remapSnap, resetTypingBurst, samePaths, scoped, selectedTracks, span, takeSnap, toVm, viewOrder, withoutNumbers } from './helpers'
+import { dirtyFolders, draftCount, withFullCovers, bumpPrefsVersion } from './selectors'
 
 function loadMiss(errors: string[], sawTracks: boolean): string {
   if (errors.length) {
@@ -548,21 +34,31 @@ function loadMiss(errors: string[], sawTracks: boolean): string {
 // Первую пачку показываем сразу, дальше копим и сбрасываем реже, чтобы список не дрожал.
 // Номер текущего расчёта превью записи: смена номера отменяет устаревший расчёт.
 let previewToken = 0
+
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
 
 const LOAD_FLUSH_MS = 320
+
 // Сколько ждать сигнала конца потока после ответа main: запасной вариант, чтобы загрузка не зависла навсегда.
 const LOAD_END_WAIT_MS = 4000
+
 let loadSerial = 0
+
 // Как часто событие прогресса записи попадает в стор: полоса сама плавно доезжает между обновлениями.
 const PROGRESS_STORE_MS = 100
+
 const LOAD_FLUSH_ROWS = 240
+
 // сведения «Информации» подгружаем кусками, чтобы не слать тысячи фактов одним сообщением
 const DETAILS_CHUNK = 100
+
 const detailsPending = new Set<string>()
+
 let playSeq = 0
+
 // Длительности совпадают с анимацией [data-slot="toast-bar"] в styles.css.
 const TOAST_MS = 3200
+
 const UPDATE_TOAST_MS = 10000
 
 let errorToast: { text: string; id: string } | null = null
@@ -602,7 +98,9 @@ function showToast(item: Toast): void {
 // Чтения (addPaths / refresh / refreshSource) могут идти одновременно. loading гаснет только когда
 // закончилось ПОСЛЕДНЕЕ из них, иначе первый finally снимает флаг у ещё идущего второго (аудит B4).
 let activeLoads = 0
+
 let readEpoch = 0
+
 // сбрасывают буфер уже полученных, но ещё не показанных треков (нужно при «Стоп», чтобы они не терялись)
 const loadFlushers = new Set<() => void>()
 
@@ -621,10 +119,30 @@ function endLoad(set: (partial: Partial<EditorState>) => void, epoch: number): v
   if (activeLoads === 0) set({ loading: false })
 }
 
+// Какие корни папок читаются (счётчик на ключ: чтения одной папки могут перекрываться).
+const dirLoads = new Map<string, number>()
+
+function dirLoadStart(set: (partial: Partial<EditorState>) => void, keys: string[]): void {
+  if (!keys.length) return
+  for (const key of keys) dirLoads.set(key, (dirLoads.get(key) ?? 0) + 1)
+  set({ loadingDirs: [...dirLoads.keys()] })
+}
+
+function dirLoadEnd(set: (partial: Partial<EditorState>) => void, keys: string[]): void {
+  let changed = false
+  for (const key of keys) {
+    const left = (dirLoads.get(key) ?? 0) - 1
+    if (left > 0) dirLoads.set(key, left)
+    else if (dirLoads.delete(key)) changed = true
+  }
+  if (changed) set({ loadingDirs: [...dirLoads.keys()] })
+}
+
 function abortLibraryRead(set: (partial: Partial<EditorState>) => void): void {
   readEpoch += 1
   activeLoads = 0
-  set({ loading: false })
+  dirLoads.clear()
+  set({ loading: false, loadingDirs: [] })
   window.musicTagEditor?.cancelRead()
 }
 
@@ -649,6 +167,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   sharedCover: null,
   history: emptyHistory(),
   loading: false,
+  loadingDirs: [],
   saving: false,
   progress: null,
   writeErrors: [],
@@ -660,6 +179,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   fileNumbers: {},
   fileNumberSeed: 1,
   sourceDir: null,
+  folders: [],
+  closed: [],
+  grouped: getSideView() === 'tree',
+  active: WORKSPACE,
+  parked: {},
+  closeFolderAsk: null,
   savePreview: null,
   savePreviewProgress: null,
   saveTotal: null,
@@ -699,9 +224,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (!added.length) return state
         const tracks = [...state.tracks, ...added.map(toVm)]
         tracked = tracks.length
-        const sourceDir = state.sourceDir ?? sharedDir(added.map((item) => item.path))
         const listOrder = extendOrder(state, added.map((item) => item.path))
-        const base = { tracks, sourceDir, ...(listOrder ? { listOrder } : {}) }
+        const base = { tracks, ...(listOrder ? { listOrder } : {}) }
         // Выбор, якорь и focus не трогаем повторно: сайдбар иначе прокручивается к первому файлу на каждой пачке.
         if (pinned || state.selected.length) {
           pinned = true
@@ -755,6 +279,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (timer === undefined) timer = setTimeout(flush, LOAD_FLUSH_MS)
     }
     beginLoad(set)
+    const dirs = fresh.filter((path) => isFolderDrop(path, window.musicTagEditor.platform === 'linux'))
+    if (dirs.length) set((state) => regroup(state, dirs.reduce((list, dir) => addRoot(list, dir, pathKey), state.folders)))
+    const loadingKeys = dirs.map((dir) => rootKey(dir, pathKey))
+    dirLoadStart(set, loadingKeys)
     loadFlushers.add(flush)
     const stop = window.musicTagEditor.onTrackBatch(accept)
     // Ответ readTags приходит по другому каналу, чем пачки, и может обогнать последние из них. Пока не пришёл
@@ -791,6 +319,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       stopEnd()
       flush()
       loadFlushers.delete(flush)
+      dirLoadEnd(set, loadingKeys)
       endLoad(set, epoch)
       if (alive() && !failed && addedOk === 0) showToast({ kind: 'err', text: loadMiss(freshErrors, sawTracks) })
     }
@@ -808,7 +337,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     const dir = paths[0]
     if (!dir) return
     rememberFolder(dir)
-    set({ sourceDir: dir })
     await get().addPaths(paths)
   },
 
@@ -816,7 +344,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     const dir = path.trim()
     if (!dir || !window.musicTagEditor) return
     rememberFolder(dir)
-    set({ sourceDir: dir })
     await get().addPaths([dir])
   },
 
@@ -858,6 +385,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!current.length || get().loading || get().saving || !window.musicTagEditor) return
     const epoch = readEpoch
     beginLoad(set)
+    const loadingKeys = get().folders.map((folder) => rootKey(folder, pathKey))
+    dirLoadStart(set, loadingKeys)
     try {
       const requested = current.map((track) => track.path)
       const snapshots = await window.musicTagEditor.readTags(requested)
@@ -891,16 +420,20 @@ export const useEditor = create<EditorState>((set, get) => ({
     } catch (error) {
       if (epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить файлы' })
     } finally {
+      dirLoadEnd(set, loadingKeys)
       endLoad(set, epoch)
     }
   },
 
   refreshSource: async () => {
-    const dir = get().sourceDir
-    if (!dir || get().loading || get().saving || !window.musicTagEditor) return
+    if (!get().folders.length || get().loading || get().saving || !window.musicTagEditor) return
     const epoch = readEpoch
     beginLoad(set)
+    const loadingKeys = get().folders.map((folder) => rootKey(folder, pathKey))
+    dirLoadStart(set, loadingKeys)
     try {
+      for (const dir of get().folders) {
+      if (epoch !== readEpoch) return
       const snapshots = await window.musicTagEditor.readTags([dir])
       if (epoch !== readEpoch) return
       // Папку не удалось прочитать (удалена, отключён диск или сетевой ресурс): main отвечает одной записью
@@ -908,7 +441,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const root = (value: string): string => pathKey(value.replace(/[\\/]+$/, ''))
       if (snapshots.length && snapshots.every((item) => item.error && root(item.path) === root(dir))) {
         showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => (item.error ? [item.error] : [])), true) })
-        return
+        continue
       }
       if (!snapshots.length) showToast({ kind: 'err', text: 'В папке нет аудиофайлов' })
       else if (snapshots.every((item) => item.error)) showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => item.error ? [item.error] : []), true) })
@@ -932,9 +465,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         const anchor = state.anchor && selected.includes(state.anchor) ? state.anchor : (selected[0] ?? kept[0]?.path ?? null)
         return { tracks: kept, selected: selected.length ? selected : anchor ? [anchor] : [], anchor }
       })
+      }
     } catch (error) {
       if (epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить папку' })
     } finally {
+      dirLoadEnd(set, loadingKeys)
       endLoad(set, epoch)
     }
   },
@@ -1024,6 +559,11 @@ export const useEditor = create<EditorState>((set, get) => ({
       undo: [],
       redo: [],
       sourceDir: null,
+      folders: [],
+      closed: [],
+      active: WORKSPACE,
+      parked: {},
+      closeFolderAsk: null,
       writeErrors: [],
       progress: null,
       // шаблон имени, ручные номера, команда play и диалоги не должны переживать очистку (аудит B2):
@@ -1044,6 +584,68 @@ export const useEditor = create<EditorState>((set, get) => ({
       loading: false
     })
   },
+
+  setGrouped: (on) =>
+    set((state) => {
+      if (state.grouped === on) return {}
+      const tracks = state.tracks.map((track) => bake(track, bulkOf(state, groupFor(state, track.path))))
+      const next = { ...state, grouped: on, tracks }
+      const path = currentTrackPath(next)
+      const active = on && path ? groupFor(next, path) : WORKSPACE
+      const root = on ? state.folders.find((folder) => rootKey(folder, pathKey) === active) : undefined
+      resetTypingBurst()
+      return {
+        tracks,
+        grouped: on,
+        active,
+        parked: {},
+        ...emptyBulk(),
+        fileMask: state.fileMask,
+        fileDir: state.fileDir,
+        fileAll: state.fileAll,
+        ...(on ? { sourceDir: root ?? null } : {})
+      }
+    }),
+
+  toggleFolder: (dir) =>
+    set((state) => ({ closed: state.closed.includes(dir) ? state.closed.filter((item) => item !== dir) : [...state.closed, dir] })),
+
+  requestCloseFolder: (dir) => {
+    if (get().saving) return
+    set({ closeFolderAsk: dir })
+    // Без несохранённых правок спрашивать не о чем.
+    if (!dirtyFolders(get()).has(dir)) get().confirmCloseFolder()
+  },
+
+  confirmCloseFolder: () => {
+    const state = get()
+    const dir = state.closeFolderAsk
+    if (dir === null) return
+    if (state.loading) get().cancelLoad()
+    set((current) => {
+      const drop = new Set(folderTracks(current, dir).map((track) => track.path))
+      const tracks = current.tracks.filter((track) => !drop.has(track.path))
+      const selected = current.selected.filter((path) => !drop.has(path))
+      const next = selected.length ? selected : tracks[0] ? [tracks[0].path] : []
+      const parked = { ...current.parked }
+      delete parked[dir]
+      return {
+        ...(dir === current.active ? emptyBulk() : {}),
+        tracks,
+        parked,
+        folders: current.folders.filter((folder) => rootKey(folder, pathKey) !== dir),
+        closed: current.closed.filter((item) => item !== dir),
+        selected: next,
+        anchor: next[0] ?? null,
+        focus: next[0] ?? null,
+        listOrder: current.listOrder.filter((path) => !drop.has(path)),
+        writeErrors: current.writeErrors.filter((item) => !drop.has(item.path)),
+        closeFolderAsk: null
+      }
+    })
+  },
+
+  dismissCloseFolder: () => set({ closeFolderAsk: null }),
 
   remove: (path) => {
     set((state) => {
@@ -1091,8 +693,9 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   select: (path, mode) => {
     set((state) => {
-      const order = viewOrder(state)
-      if (mode === 'toggle') {
+      const group = groupFor(state, path)
+      const order = orderIn(state, group)
+      if (mode === 'toggle' && (!state.selected.length || group === state.active)) {
         const selected = state.selected.includes(path) ? state.selected.filter((item) => item !== path) : [...state.selected, path]
         return { selected, anchor: path, focus: path }
       }
@@ -1106,7 +709,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   selectAll: () => {
     const state = get()
-    const order = viewOrder(state)
+    const order = orderIn(state, state.active)
     if (!order.length) return
     const anchor = state.anchor && order.includes(state.anchor) ? state.anchor : order[0]
     const focus = state.focus && order.includes(state.focus) ? state.focus : order[order.length - 1]
@@ -1119,8 +722,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const next = edge === 'start' ? order[0] : order.at(-1)
     if (!next) return
     if (extend) {
-      const anchor = state.anchor && order.includes(state.anchor) ? state.anchor : next
-      set({ selected: span(order, anchor, next) ?? [next], anchor, focus: next })
+      const inside = orderIn(state, groupFor(state, next))
+      const anchor = state.anchor && inside.includes(state.anchor) ? state.anchor : next
+      set({ selected: span(inside, anchor, next) ?? [next], anchor, focus: next })
       return
     }
     set({ selected: [next], anchor: next, focus: next })
@@ -1135,8 +739,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const next = order[Math.min(order.length - 1, Math.max(0, index < 0 ? 0 : index + direction))]
     if (!next) return
     if (extend) {
-      const anchor = state.anchor && order.includes(state.anchor) ? state.anchor : next
-      set({ selected: span(order, anchor, next) ?? [next], anchor, focus: next })
+      const inside = orderIn(state, groupFor(state, next))
+      const anchor = state.anchor && inside.includes(state.anchor) ? state.anchor : next
+      set({ selected: span(inside, anchor, next) ?? [next], anchor, focus: next })
       return
     }
     set({ selected: [next], anchor: next, focus: next })
@@ -1306,11 +911,9 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   reset: () => {
     set((state) => ({
-      tracks: state.tracks.map((track) => ({
-        ...track,
-        draft: { ...track.original },
-        draftCover: track.originalCover
-      })),
+      tracks: state.tracks.map((track) =>
+        groupFor(state, track.path) === state.active ? { ...track, draft: { ...track.original }, draftCover: track.originalCover } : track
+      ),
       applyAll: applyOff(),
       applyCover: false,
       sharedCover: null,
@@ -1425,7 +1028,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   requestClose: () => {
     const state = get()
-    if (state.saving || (dirtyCount(state) > 0 && getPrefs().confirmClose)) {
+    if (state.saving || (dirtyFolders(state).size > 0 && getPrefs().confirmClose)) {
       set({ closeAsk: true })
       return
     }
@@ -1441,7 +1044,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   requestSave: async () => {
     if (get().saving || !window.musicTagEditor) return
-    const state = get()
+    const state = scoped(get())
     const plan = planState(state)
     const jobs = buildJobs(state.tracks.map(planOf), plan)
     if (!jobs.length) {
@@ -1502,7 +1105,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   saveAll: async () => {
     if (get().saving || !window.musicTagEditor) return
-    const state = get()
+    const state = scoped(get())
     const plan = planState(state)
     const skip = new Set(state.saveExcluded)
     const jobs = buildJobs(state.tracks.map(planOf), plan).filter((job) => !skip.has(job.path))
@@ -1600,7 +1203,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   saveCopy: async (path) => {
     if (!window.musicTagEditor) return
-    const state = get()
+    const state = scoped(get())
     const job = buildJobs(state.tracks.map(planOf), planState(state)).find((item) => item.path === path)
     if (!job) return
     let sendJob = job
@@ -1656,218 +1259,53 @@ export const useEditor = create<EditorState>((set, get) => ({
 
 }))
 
-// Перед записью/копией заглушки обложек (lazy) заменяются полными байтами из файлов.
-// Если прочитать нельзя или файл изменился — бросаем ошибку: пустую обложку в файл не пишем никогда.
-async function withFullCovers(jobs: WriteJob[], tracks: TrackVm[]): Promise<{ send: WriteJob[]; full: Map<string, CoverArt | null> }> {
-  const full = new Map<string, CoverArt | null>()
-  const send: WriteJob[] = []
-  for (const job of jobs) {
-    const cover = job.cover
-    if (!cover) {
-      send.push(job)
-      continue
-    }
-    const resolved = cover.lazy ? await loadFullCover(cover, candidatesFor(tracks, cover)) : cover
-    full.set(job.path, resolved)
-    send.push({ ...job, cover: plainCover(resolved) })
-  }
-  return { send, full }
-}
-
-export function readableTracks(tracks: TrackVm[]): TrackVm[] {
-  return tracks.filter((track) => !track.error)
-}
-
-type PlanInputs = Parameters<typeof planState>[0]
-
-const PLAN_INPUT_KEYS = [
-  'tracks',
-  'selected',
-  'applyAll',
-  'applyValues',
-  'applyCover',
-  'sharedCover',
-  'fileMask',
-  'fileDir',
-  'fileAll',
-  'fileNumbers',
-  'fileNumberSeed'
-] as const
-
-// planState читает ещё и настройки (нумерация, токены) — их смена должна сбрасывать кэш.
-let prefsVersion = 0
-
-let planCache: { inputs: PlanInputs; version: number; plan: PlanState } | null = null
-
-function samePlanInputs(a: PlanInputs, b: PlanInputs): boolean {
-  return PLAN_INPUT_KEYS.every((key) => a[key] === b[key])
-}
-
-function samePlanInputsExceptTracks(a: PlanInputs, b: PlanInputs): boolean {
-  return PLAN_INPUT_KEYS.every((key) => key === 'tracks' || a[key] === b[key])
-}
-
-function sameTrackPrefix(prev: readonly TrackVm[], next: readonly TrackVm[]): boolean {
-  if (prev.length > next.length) return false
-  for (let index = 0; index < prev.length; index += 1) if (prev[index] !== next[index]) return false
-  return true
-}
-
-let pathIndex: { tracks: readonly TrackVm[]; map: Map<string, TrackVm> } | null = null
-
-export function trackAt(tracks: readonly TrackVm[], path: string): TrackVm | undefined {
-  if (!path) return undefined
-  let index = pathIndex
-  if (!index || !sameTrackPrefix(index.tracks, tracks)) {
-    const map = new Map<string, TrackVm>()
-    for (const track of tracks) map.set(track.path, track)
-    index = { tracks, map }
-  } else if (index.tracks !== tracks) {
-    for (let at = index.tracks.length; at < tracks.length; at += 1) index.map.set(tracks[at].path, tracks[at])
-    index = { tracks, map: index.map }
-  }
-  pathIndex = index
-  return index.map.get(path)
-}
-
-let selectionCache: { tracks: readonly TrackVm[]; selected: readonly string[]; picked: TrackVm[] } | null = null
-
-export function selectionTracks(state: Pick<EditorState, 'tracks' | 'selected'>): TrackVm[] {
-  const cache = selectionCache
-  if (cache && cache.tracks === state.tracks && cache.selected === state.selected) return cache.picked
-  if (cache && cache.selected === state.selected && sameTrackPrefix(cache.tracks, state.tracks)) {
-    selectionCache = { tracks: state.tracks, selected: state.selected, picked: cache.picked }
-    return cache.picked
-  }
-  const want = new Set(state.selected)
-  const picked = state.tracks.filter((track) => want.has(track.path))
-  selectionCache = { tracks: state.tracks, selected: state.selected, picked }
-  return picked
-}
-
-// Кэш по ВХОДАМ плана, а не по identity state: state новый после любого set, а preparePlan — O(n)
-// по всем трекам. Пока треки/выбор/маска не менялись, план — тот же объект (и memo-строки списка
-// не перерисовываются).
-function cachedPlan(state: PlanInputs): PlanState {
-  if (planCache && planCache.version === prefsVersion && samePlanInputs(planCache.inputs, state)) return planCache.plan
-  // Дописанные в конец треки не меняют план, пока в них нет нумерации. Иначе preparePlan
-  // заново обходит все файлы, и memo-строки списка перерисовываются из-за нового объекта плана.
-  if (
-    planCache &&
-    planCache.version === prefsVersion &&
-    samePlanInputsExceptTracks(planCache.inputs, state) &&
-    sameTrackPrefix(planCache.inputs.tracks, state.tracks) &&
-    !planCache.plan.fileName?.numbers
-  ) {
-    const added = state.tracks.slice(planCache.inputs.tracks.length)
-    if (!added.length || !numberingActive(added.map(planOf), planCache.plan)) {
-      planCache = { inputs: { ...planCache.inputs, tracks: state.tracks }, version: planCache.version, plan: planCache.plan }
-      return planCache.plan
-    }
-  }
-  const plan = planState(state)
-  planCache = {
-    inputs: {
-      tracks: state.tracks,
-      selected: state.selected,
-      applyAll: state.applyAll,
-      applyValues: state.applyValues,
-      applyCover: state.applyCover,
-      sharedCover: state.sharedCover,
-      fileMask: state.fileMask,
-      fileDir: state.fileDir,
-      fileAll: state.fileAll,
-      fileNumbers: state.fileNumbers,
-      fileNumberSeed: state.fileNumberSeed
-    },
-    version: prefsVersion,
-    plan
-  }
-  return plan
-}
-
-export function editorPlan(state: EditorState): PlanState {
-  return cachedPlan(state)
-}
-
-let draftCache: {
-  tracks: TrackVm[]
-  applyAll: PlanState['applyAll']
-  applyValues: TrackTags
-  applyCover: boolean
-  sharedCover: CoverArt | null
-  value: number
-} | null = null
-
-export function draftCount(state: Pick<EditorState, 'tracks' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover'>): number {
-  const plan: PlanState = {
-    applyAll: state.applyAll,
-    applyValues: state.applyValues,
-    applyCover: state.applyCover,
-    sharedCover: state.sharedCover
-  }
-  const cache = draftCache
-  if (
-    cache &&
-    cache.tracks === state.tracks &&
-    cache.applyAll === state.applyAll &&
-    cache.applyValues === state.applyValues &&
-    cache.applyCover === state.applyCover &&
-    cache.sharedCover === state.sharedCover
-  ) {
-    return cache.value
-  }
-  if (
-    cache &&
-    cache.applyAll === state.applyAll &&
-    cache.applyValues === state.applyValues &&
-    cache.applyCover === state.applyCover &&
-    cache.sharedCover === state.sharedCover &&
-    sameTrackPrefix(cache.tracks, state.tracks)
-  ) {
-    let value = cache.value
-    for (let index = cache.tracks.length; index < state.tracks.length; index += 1) {
-      if (trackDirty(planOf(state.tracks[index]), plan)) value += 1
-    }
-    draftCache = { tracks: state.tracks, applyAll: state.applyAll, applyValues: state.applyValues, applyCover: state.applyCover, sharedCover: state.sharedCover, value }
-    return value
-  }
-  const value = state.tracks.filter((track) => trackDirty(planOf(track), plan)).length
-  draftCache = {
-    tracks: state.tracks,
-    applyAll: state.applyAll,
-    applyValues: state.applyValues,
-    applyCover: state.applyCover,
-    sharedCover: state.sharedCover,
-    value
-  }
-  return value
-}
-
-let dirtyCache: { plan: PlanState; tracks: TrackVm[]; value: number } | null = null
-
-export function dirtyCount(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'>): number {
-  const plan = cachedPlan(state)
-  if (dirtyCache && dirtyCache.plan === plan && dirtyCache.tracks === state.tracks) return dirtyCache.value
-  if (dirtyCache && dirtyCache.plan === plan && sameTrackPrefix(dirtyCache.tracks, state.tracks)) {
-    let value = dirtyCache.value
-    for (let index = dirtyCache.tracks.length; index < state.tracks.length; index += 1) {
-      if (trackDirty(planOf(state.tracks[index]), plan)) value += 1
-    }
-    dirtyCache = { plan, tracks: state.tracks, value }
-    return value
-  }
-  const value = state.tracks.filter((track) => trackDirty(planOf(track), plan)).length
-  dirtyCache = { plan, tracks: state.tracks, value }
-  return value
-}
-
 subscribePrefs(() => {
-  prefsVersion += 1
+  bumpPrefsVersion()
   useEditor.setState((state) => ({ fileNumberSeed: state.fileNumberSeed }))
 })
 
+// Текущий файл перешёл в другую папку — меняем набор массовых правок и историю. Пока идёт запись, не трогаем.
+useEditor.subscribe((state, prev) => {
+  if (state.saving) return
+  // Папка без файлов (пустая, не прочиталась или всё убрали) из списка уходит.
+  if (!state.loading && state.folders.length && (prev.loading || state.tracks.length < prev.tracks.length)) {
+    const folders = state.folders.filter((folder) => folderTracks(state, rootKey(folder, pathKey)).length > 0)
+    if (folders.length !== state.folders.length) {
+      useEditor.setState({ folders })
+      return
+    }
+  }
+  const path = currentTrackPath(state)
+  const exists = (group: string): boolean => group === WORKSPACE || foldersFor(state).some((folder) => rootKey(folder, pathKey) === group)
+  const next = path ? groupFor(state, path) : exists(state.active) ? state.active : WORKSPACE
+  if (next === state.active) return
+  // порядок важен: сначала паркуем прежнюю папку, потом достаём новую
+  const parked = { ...state.parked }
+  if (exists(state.active)) parked[state.active] = pickBulk(state)
+  const bulk = parked[next] ?? emptyBulk()
+  delete parked[next]
+  resetTypingBurst()
+  const root = state.folders.find((folder) => rootKey(folder, pathKey) === next)
+  useEditor.setState({ ...bulk, parked, active: next, ...(state.grouped ? { sourceDir: root ?? null } : {}) })
+})
+
+// Вид «дерево» делит файлы на папки, вид «список» собирает все файлы в одну группу. Правки, применённые ко всем,
+// переходят в черновики файлов, потому что состав групп меняется; шаблон имени переносится в новую группу.
+// Во время записи состав групп не трогаем: переключение дожидается её конца.
+function syncGrouped(): void {
+  const state = useEditor.getState()
+  const on = getSideView() === 'tree'
+  if (state.grouped === on || state.saving) return
+  state.setGrouped(on)
+}
+
+subscribeSideView(syncGrouped)
+useEditor.subscribe((state, prev) => {
+  if (prev.saving && !state.saving) syncGrouped()
+})
+
 let fileNavLock = false
+
 let fileNavSeen: string | null = null
 
 useEditor.subscribe((state, prev) => {

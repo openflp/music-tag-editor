@@ -1,0 +1,305 @@
+/* ════════════════════════════════════════════════════════════════
+   ЗАГОЛОВОК ОКНА: особенности платформ
+   ════════════════════════════════════════════════════════════════ */
+
+/* Модальные окна расположены поверх заголовка, но область drag игнорирует z-index:
+   без no-drag щелчок по полосе над диалогом перемещал бы окно вместо закрытия диалога. */
+
+[data-slot="dialog-overlay"],
+[data-slot="dialog-content"],
+.command-glass,
+.settings-window,
+.drag-overlay.on,
+.drag-catch.on {
+  -webkit-app-region: no-drag;
+}
+
+/* Страница не прокручивается, поэтому блокировка прокрутки у модальных окон Radix (react-remove-scroll)
+   не должна добавлять body отступ вместо полосы: из-за него шапка и содержимое смещались на пиксели.
+   !important нужен, чтобы перекрыть inline-стили библиотеки. */
+/* stylelint-disable declaration-no-important */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+
+  --removed-body-scroll-bar-size: 0px;
+}
+/* stylelint-enable declaration-no-important */
+
+/* Прокручиваемое содержимое под заголовком не должно оставаться no-drag.
+   Electron собирает области -webkit-app-region по прямоугольникам элементов и не учитывает обрезку
+   по overflow. .shell задаёт no-drag, свойство наследуется, и распорка .track-canvas (высота всего списка)
+   вместе со строками при прокрутке уезжает вверх и перекрывает заголовок: menubar над сайдбаром
+   перестаёт двигать окно, пока список не вернут наверх. То же у колонок редактора под заголовком.
+   Для содержимого скролл-контейнеров наследование снимается; клики не страдают: сами контейнеры
+   лежат ниже заголовка внутри no-drag-предков (.sidebar, .workspace). */
+.track-list,
+.track-list *,
+.groups:is(.main-pane, .note-pane, .file-pane),
+.groups:is(.main-pane, .note-pane, .file-pane) *,
+.file-pane,
+.file-pane *,
+.info-pane,
+.info-pane *,
+.cover-col,
+.cover-col *,
+.recent-list,
+.recent-list * {
+  -webkit-app-region: initial;
+}
+
+/* macOS: используются нативные кнопки управления окном (в main: frame: true и trafficLightPosition)
+   и нативное меню. Кнопки и иконка cet не отображаются; слева резервируется место под кнопки окна. */
+
+:root[data-platform="darwin"] .cet-window-controls {
+  display: none;
+}
+
+:root[data-platform="darwin"] #mte-titlebar-left {
+  padding-left: 78px;
+}
+
+/* В полноэкранном режиме кнопки окна скрыты (атрибут устанавливает cet: onWindowFullScreen). */
+
+:root[data-platform="darwin"][data-titlebar-fullscreen] #mte-titlebar-left {
+  padding-left: calc(var(--editor-gap) + 14px);   /* как на Windows/Linux: иконка меню над иконкой «Новый» */
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ЭФФЕКТ НАЖАТИЯ
+   Текст не масштабируется: сжатие букв смазывает их и сдвигает строку к центру.
+   У кнопок с подписью смещается вниз вся кнопка на 1px, а сжимается только иконка.
+   Целиком сжимаются кнопки без текста (иконка, переключатель, плеер).
+   Свойства scale и translate не трогают transform (анимации иконок и вкладок).
+   Кривая без вылета за 1: пружина увеличивала текст крупнее покоя.
+   Параметры — токены --press-*.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Базовая анимация возврата (:where — нулевая специфичность): элементы с собственным transition ниже
+   переопределяют её и добавляют scale самостоятельно. */
+
+:where(
+  .btn,
+  .icon-btn,
+  .icon-check,
+  .seg-check,
+  .mask-token,
+  .text-btn,
+  .lnk,
+  .list-clear,
+  .chevron,
+  .year-step,
+  .st-step-btn,
+  .st-key,
+  .st-switch,
+  .st-tab,
+  .cmd-tab,
+  .cmd-tab-arrow,
+  .sheet-tabs > .sheet-tab,
+  .track-row,
+  .command-glass [cmdk-item],
+  .command-glass .cmd-row,
+  .settings-acc-label,
+  .player-skip,
+  .player-play,
+  .player-aux,
+  .info-grip,
+  .info-section-toggle,
+  .title-search-query,
+  .mte-titlebar-menubar [data-slot="menubar-trigger"],
+  .mte-titlebar-menubar .mte-menu-overflow,
+  [data-slot="dialog-close"]
+) {
+  transition:
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+/* Широкие элементы сжимаются слабее, иначе эффект выглядит чрезмерным. */
+
+:where(
+  .st-tab,
+  .st-key,
+  .sheet-tabs > .sheet-tab,
+  .info-section-toggle,
+  .title-search-query,
+  .track-row,
+  .command-glass [cmdk-item],
+  .command-glass .cmd-row,
+  .settings-acc-label
+) {
+  --press-scale: var(--press-scale-wide);
+}
+
+/* Кнопки с текстом: вниз на 1px, без scale. Вкладки с overflow: hidden не смещаем — строка обрезалась бы. */
+
+:where(
+  .btn,
+  .mask-token,
+  .text-btn,
+  .lnk,
+  .list-clear,
+  .st-key,
+  .st-tab,
+  .cmd-tab,
+  .info-section-toggle,
+  .title-search-query,
+  .track-row,
+  .mte-titlebar-menubar [data-slot="menubar-trigger"],
+  .mte-titlebar-menubar .mte-menu-overflow
+):not(:disabled):active,
+:where(.command-glass [cmdk-item], .command-glass .cmd-row):not([data-disabled="true"]):not([aria-disabled="true"]):active {
+  --press-dur: 0.05s;
+  --press-delay: 0s;
+  translate: 0 var(--press-shift);
+}
+
+:where(
+  .btn,
+  .text-btn,
+  .lnk,
+  .list-clear,
+  .cmd-tab,
+  .info-section-toggle,
+  .title-search-query,
+  .st-tab
+) svg {
+  transition: scale var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+:where(
+  .btn,
+  .text-btn,
+  .lnk,
+  .list-clear,
+  .cmd-tab,
+  .info-section-toggle,
+  .title-search-query,
+  .st-tab
+):not(:disabled):active svg {
+  --press-dur: 0.05s;
+  --press-delay: 0s;
+  scale: var(--press-glyph);
+}
+
+/* Кнопки без текста сжимаются целиком. */
+
+:where(
+  .icon-btn,
+  .icon-check,
+  .seg-check,
+  .chevron,
+  .year-step,
+  .st-step-btn,
+  .st-switch,
+  .cmd-tab-arrow,
+  .player-skip,
+  .player-play,
+  .player-aux,
+  .info-grip,
+  [data-slot="dialog-close"]
+):not(:disabled):active {
+  --press-dur: 0.05s;
+  --press-delay: 0s;
+  scale: var(--press-scale);
+  translate: 0 var(--press-shift);
+}
+
+/* Вкладка редактора обрезает подпись. Нажатие — только фон, геометрия не меняется. */
+
+.sheet-tabs > .sheet-tab:not(:disabled):active {
+  background: var(--fill-2);
+}
+
+.sheet-tabs > .sheet-tab[data-active]:active,
+.sheet-tabs > .sheet-tab[data-state='active']:active {
+  background: transparent;
+}
+
+/* Кнопки, открывающие меню (menubar, dropdown, popover): Radix открывает меню по pointerdown
+   и сразу блокирует указатель, поэтому :active сбрасывается до отрисовки нажатия.
+   Вместо :active воспроизводится одноразовая анимация в момент открытия.
+   Список меню (пункты и sub-trigger внутри него) эффект не получает. */
+
+/* Radix вычисляет позицию списка по рамке якоря, а любое scale или translate её изменяет.
+   Поэтому кнопка-якорь остаётся неподвижной, а нажатие обозначается без изменения геометрии:
+   короткой вспышкой фона и пульсацией иконки внутри кнопки. */
+
+[aria-haspopup="menu"] {
+  --press-scale: 1;
+  --press-shift: 0px;
+}
+
+@keyframes press-flash {
+  from { background-color: var(--fill-flash); }
+}
+
+@keyframes press-icon {
+  0%   { scale: 1; }
+  35%  { scale: var(--press-icon); }
+  100% { scale: 1; }
+}
+
+[aria-haspopup="menu"][data-state="open"]:not([data-slot$="sub-trigger"]):not([data-slot$="-item"]) {
+  animation: press-flash 0.3s ease-out;
+}
+
+[aria-haspopup="menu"][data-state="open"]:not([data-slot$="sub-trigger"]):not([data-slot$="-item"]) svg {
+  animation: press-icon 0.3s ease-out;
+}
+
+/* Якоря выпадающих списков (combobox, select, popover, поля с историей): список позиционируется
+   и наследует ширину (--radix-popper-anchor-width) от якоря. Если якорь сжимается или смещается
+   при нажатии, список смещается и сужается. Поэтому сам якорь не трансформируется
+   (эффект сохраняется у вложенных иконок). */
+
+[role="combobox"],
+[aria-haspopup="listbox"],
+[data-slot="select-trigger"],
+[data-slot="popover-trigger"],
+[data-slot="popover-anchor"] {
+  --press-scale: 1;
+  --press-shift: 0px;
+}
+
+/* Строки таблицы «Информация»: анимации нажатия нет (она осталась только у заголовков секций). */
+
+/* Кнопки внутри полей (стрелки number-input, года, шеврон у combobox и select) примыкают вплотную
+   к рамке и разделителям поля, поэтому сжатие самой кнопки оставляло бы зазоры и смещало линии.
+   Кнопка остаётся неподвижной: сжимается только иконка, а у степперов дополнительно подсвечивается фон. */
+
+.st-step-btn,
+.year-step,
+.chevron,
+.seg .btn,
+.seg-check {
+  --press-scale: 1;
+  --press-shift: 0px;
+}
+
+:is(.st-step-btn, .year-step, .chevron, .seg .btn, .seg-check, .settings-select[data-slot="select-trigger"]) svg {
+  transition: scale var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+:is(.st-step-btn, .year-step, .chevron, .seg .btn, .seg-check, .settings-select[data-slot="select-trigger"]):not(:disabled):active svg {
+  scale: var(--press-icon);
+}
+
+.st-step-btn:not(:disabled):active,
+.year-step:not(:disabled):active,
+.seg .btn:not(:disabled):active,
+.seg-check:not(:disabled):active {
+  background: var(--fill-2);
+  color: var(--text);
+}
+
+/* Элементы с собственным transition: он сохраняется, к нему добавляются scale и translate. */
+
+.sheet-tabs > .sheet-tab,
+.cmd-tab {
+  transition:
+    color 0.22s ease,
+    background-color 0.22s ease,
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay);
+}

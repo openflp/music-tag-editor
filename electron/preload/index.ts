@@ -78,6 +78,13 @@ const api = {
   checkUpdates: (): Promise<{ current: string; versions: ReleaseInfo[] }> => ipcRenderer.invoke(IPC.checkUpdates),
   openIssues: (details: string): Promise<void> => ipcRenderer.invoke(IPC.openIssues, details),
   reloadWindow: (): Promise<void> => ipcRenderer.invoke(IPC.reloadWindow),
+  setFullScreen: (on: boolean): Promise<boolean> => ipcRenderer.invoke(IPC.setFullScreen, on),
+  isFullScreen: (): Promise<boolean> => ipcRenderer.invoke(IPC.isFullScreen),
+  onFullScreen: (callback: (on: boolean) => void): (() => void) => {
+    const listener = (_event: unknown, on: boolean) => callback(on === true)
+    ipcRenderer.on(IPC.fullScreenChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.fullScreenChanged, listener)
+  },
   setTitlebarDim: (dim: boolean): void => {
     ipcRenderer.send('mte:titlebar-overlay', titlebarOverlayColors(dim))
   },

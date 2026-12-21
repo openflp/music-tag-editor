@@ -1,184 +1,154 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { coverSrc, formatDuration } from '@/entities/track/lib'
 import { trackAt, useEditor } from '@/features/editor/model/store'
-import { CoverIcon, PauseIcon, PlayIcon, RepeatIcon, RepeatOneIcon, ShuffleIcon, SkipNextIcon, SkipPrevIcon, VolumeIcon, VolumeOffIcon } from '@/shared/ui/icons'
+import { CoverIcon, PlayerPauseIcon as PauseIcon, PlayerPlayIcon as PlayIcon, RepeatIcon, RepeatOneIcon, ShuffleIcon, SkipNextIcon, SkipPrevIcon, VolumeIcon, VolumeOffIcon } from '@/shared/ui/icons'
 import { useCoverActions } from '@/widgets/metadata-form/cover-actions'
 import { getPrefs, setPlayerVolume } from '@/features/settings/prefs'
 import { getPack, useI18n } from '@/shared/i18n'
 import { mediaTrackUrl } from '@shared/media'
+import { Envelope, RepeatMode, SEEK_KEYS, audioSlot, blurUnlessKeyboard, makeEnvelope, nextPath, paintBar } from './player-audio'
 
-type RepeatMode = 'off' | 'all' | 'one'
+// Компактный режим: при узком редакторе (боковые панели растянуты) перемотка уходит на вторую строку.
+// Порог с запасом (вход < 460, выход ≥ 480), чтобы раскладка не дёргалась на границе при перетаскивании панели.
+const COMPACT_IN = 460
+const COMPACT_OUT = 480
+// Режим переключается, только когда ширина перестала меняться: пока панель открывается анимацией или её тянут,
+// плеер просто сжимается/растягивается, а перестройка в две строки (или обратно) проходит одним плавным переездом
+// в конце. Раньше режим щёлкал посреди движения, и переезд частей накладывался на продолжающееся сжатие.
+const SETTLE_MS = 60
+const FLIP_MS = 220
+const FLIP_PARTS = ':scope > .player-art, :scope > .player-controls, :scope > .player-seek, :scope > .player-volume'
 
-const SEEK_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
-const FADE_MS = 400
-// Без плавности остаётся короткая рампа: резкая остановка звука на ненулевой громкости даёт щелчок.
-const QUICK_FADE_MS = 30
-
-function fadeMs(): number {
-  return getPrefs().smoothPlayback ? FADE_MS : QUICK_FADE_MS
-}
-const audioSlot = String(Date.now())
-
-function smoothstep(t: number) {
-  const x = Math.min(1, Math.max(0, t))
-  return x * x * (3 - 2 * x)
-}
-
-function clamp01(value: number) {
-  return Math.min(1, Math.max(0, value))
+interface FlipSnapshot {
+  height: number
+  rects: Map<HTMLElement, DOMRect>
 }
 
-type Envelope = {
-  move: (to: number, done?: () => void, from?: number) => void
-  cut: (value: number) => void
-  stop: () => void
-  paint: () => void
+// Анимации прошлого переезда: перед новым их снимаем, иначе конечные позиции измерялись бы со сдвигом.
+const running: Animation[] = []
+
+// «Откуда»: текущие видимые позиции (с учётом незавершённого переезда), после чего старые анимации снимаются.
+function snapshot(node: HTMLElement): FlipSnapshot {
+  const rects = new Map<HTMLElement, DOMRect>()
+  node.querySelectorAll<HTMLElement>(FLIP_PARTS).forEach((part) => rects.set(part, part.getBoundingClientRect()))
+  const height = node.getBoundingClientRect().height
+  for (const animation of running.splice(0)) animation.cancel()
+  return { height, rects }
 }
 
-function makeEnvelope(read: () => { audio: HTMLAudioElement | null; level: number }): Envelope {
-  let token = 0
-  let frame = 0
-  let timer = 0
-  let env = { from: 1, to: 1, start: 0, dur: 0 }
-
-  const heard = () => {
-    if (env.dur <= 0) return env.to
-    const t = (performance.now() - env.start) / env.dur
-    if (t <= 0) return env.from
-    if (t >= 1) return env.to
-    return env.from + (env.to - env.from) * smoothstep(t)
+// FLIP: кнопки, обложка и громкость плавно переезжают из старой раскладки в новую, высота полосы меняется плавно.
+// Строку перемотки не тянем по ширине (цифры времени ехали бы вместе с ней): она проявляется на новом месте,
+// слегка съезжая в направлении переезда — вниз при входе в компактный режим, вверх при выходе.
+function playFlip(node: HTMLElement, first: FlipSnapshot, compact: boolean) {
+  const easing = getComputedStyle(node).getPropertyValue('--ease-panel').trim() || 'ease'
+  const options: KeyframeAnimationOptions = { duration: FLIP_MS, easing }
+  for (const [part, from] of first.rects) {
+    if (!part.isConnected || from.width === 0) continue
+    if (part.classList.contains('player-seek')) {
+      const shift = compact ? -8 : 8
+      running.push(
+        part.animate(
+          [
+            { opacity: 0, transform: `translateY(${shift}px)` },
+            { opacity: 1, transform: 'none' }
+          ],
+          { ...options, delay: FLIP_MS / 4, fill: 'backwards' }
+        )
+      )
+      continue
+    }
+    const to = part.getBoundingClientRect()
+    const dx = from.left - to.left
+    const dy = from.top - to.top
+    if (!dx && !dy) continue
+    running.push(part.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], options))
   }
-
-  const paint = () => {
-    const { audio, level } = read()
-    if (!audio) return
-    // ИЗМЕНЕНО: появление и затухание идут по квадратичной кривой (было level * heard()); ползунок громкости остаётся линейным
-    const fade = heard()
-    audio.volume = clamp01(level * fade * fade)
-  }
-
-  const clear = () => {
-    if (frame) window.cancelAnimationFrame(frame)
-    if (timer) window.clearTimeout(timer)
-    frame = 0
-    timer = 0
-  }
-
-  const hold = (value: number) => {
-    token += 1
-    clear()
-    const next = clamp01(value)
-    env = { from: next, to: next, start: performance.now(), dur: 0 }
-    paint()
-  }
-
-  return {
-    cut: hold,
-    stop() {
-      hold(heard())
-    },
-    paint,
-    move(to, done, fromValue) {
-      const mine = ++token
-      clear()
-      const target = clamp01(to)
-      const from = fromValue == null ? heard() : clamp01(fromValue)
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduced || Math.abs(from - target) < 0.004) {
-        env = { from: target, to: target, start: performance.now(), dur: 0 }
-        paint()
-        done?.()
-        return
-      }
-      const dur = fadeMs()
-      env = { from, to: target, start: performance.now(), dur }
-      paint()
-      let settled = false
-      const finish = () => {
-        if (settled || mine !== token) return
-        settled = true
-        clear()
-        env = { from: target, to: target, start: performance.now(), dur: 0 }
-        paint()
-        done?.()
-      }
-      const step = () => {
-        if (mine !== token) return
-        if (performance.now() >= env.start + env.dur) {
-          finish()
-          return
-        }
-        paint()
-        frame = window.requestAnimationFrame(step)
-      }
-      frame = window.requestAnimationFrame(step)
-      timer = window.setTimeout(finish, dur + 40)
-    },
-  }
+  const height = node.offsetHeight
+  if (Math.abs(first.height - height) > 0.5) running.push(node.animate([{ height: `${first.height}px` }, { height: `${height}px` }], options))
 }
 
-function playableOrder(): string[] {
-  const state = useEditor.getState()
-  const known = new Set(state.tracks.filter((track) => !track.error).map((track) => track.path))
-  const listed = state.listOrder.filter((path) => known.has(path))
-  if (listed.length === known.size && known.size) return listed
-  return [...known]
-}
-
-function nextPath(from: string, shuffled: boolean): string | null {
-  const order = playableOrder()
-  if (!order.length) return null
-  if (shuffled) {
-    const pool = order.filter((path) => path !== from)
-    if (!pool.length) return order[0] ?? null
-    return pool[Math.floor(Math.random() * pool.length)] ?? null
+// Громкость: в обычном режиме горизонтальная полоса (paintBar), в компактном — вертикальная, заполняется снизу вверх.
+function paintVolume(fill: HTMLSpanElement | null, thumb: HTMLSpanElement | null, ratio: number, vertical: boolean) {
+  if (!vertical) {
+    fill?.style.removeProperty('height')
+    thumb?.style.removeProperty('top')
+    paintBar(fill, thumb, ratio)
+    return
   }
-  const index = order.indexOf(from)
-  return order[(index < 0 ? 0 : index + 1) % order.length] ?? null
-}
-
-function paintBar(fill: HTMLSpanElement | null, thumb: HTMLSpanElement | null, ratio: number) {
   const clamped = Math.min(1, Math.max(0, ratio))
   const zero = clamped === 0
   if (fill) {
-    fill.style.removeProperty('transform')
-    fill.style.width = zero ? '0px' : `${clamped * 100}%`
+    fill.style.width = '100%'
+    fill.style.height = `${clamped * 100}%`
   }
   if (thumb) {
-    thumb.style.left = `${clamped * 100}%`
+    thumb.style.left = '50%'
+    thumb.style.top = `${(1 - clamped) * 100}%`
     const mark = zero ? '1' : '0'
     if (thumb.dataset.zero !== mark) thumb.dataset.zero = mark
   }
 }
 
-function blurUnlessKeyboard(input: Element | null | undefined) {
-  if (!(input instanceof HTMLInputElement)) return
-  let keyboard = false
-  try {
-    keyboard = input.matches(':focus-visible')
-  } catch {
-    keyboard = false
-  }
-  if (!keyboard) input.blur()
-}
-
 export function Player({ hidden = false }: { hidden?: boolean }) {
   const frameRef = useRef<HTMLElement>(null)
+  const [compact, setCompact] = useState(false)
+  const compactRef = useRef(false)
+  const flipRef = useRef<FlipSnapshot | null>(null)
   useLayoutEffect(() => {
     const node = frameRef.current
     if (!node) return
     const root = document.documentElement
+    let settle = 0
+    let lastWidth = -1
+    let lastBand = -1
+    const want = (width: number) => (compactRef.current ? width < COMPACT_OUT : width < COMPACT_IN)
+    const apply = () => {
+      settle = 0
+      const width = node.offsetWidth
+      if (width === 0 || want(width) === compactRef.current) return
+      const next = !compactRef.current
+      compactRef.current = next
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      flipRef.current = still || node.classList.contains('player-off') ? null : snapshot(node)
+      setCompact(next)
+    }
     const publish = () => {
-      root.style.setProperty('--player-band', `${node.offsetHeight}px`)
+      // --player-band на <html> пересчитывает стили всей страницы: пишем его, только когда высота правда изменилась,
+      // а не на каждый кадр изменения ширины (это и тормозило при перетаскивании панели).
+      const band = node.offsetHeight
+      if (band !== lastBand) {
+        lastBand = band
+        root.style.setProperty('--player-band', `${band}px`)
+      }
+      const width = node.offsetWidth
+      if (width === 0) return
+      // Первое измерение — сразу, без анимации и ожидания: плеер открывается уже в нужном режиме.
+      if (lastWidth < 0) {
+        lastWidth = width
+        compactRef.current = width < COMPACT_IN
+        setCompact(compactRef.current)
+        return
+      }
+      if (width === lastWidth) return
+      lastWidth = width
+      window.clearTimeout(settle)
+      settle = want(width) !== compactRef.current ? window.setTimeout(apply, SETTLE_MS) : 0
     }
     publish()
     const observer = new ResizeObserver(publish)
     observer.observe(node)
     return () => {
       observer.disconnect()
+      window.clearTimeout(settle)
       root.style.removeProperty('--player-band')
     }
   }, [])
+  useLayoutEffect(() => {
+    const node = frameRef.current
+    const first = flipRef.current
+    flipRef.current = null
+    if (node && first) playFlip(node, first, compact)
+  }, [compact])
   const trackCount = useEditor((state) => state.tracks.length)
   const soloPath = useEditor((state) => (state.selected.length === 1 ? state.selected[0] : ''))
   // Ctrl/Shift-клик, который расширяет выделение, уже содержащее играющий трек, не должен рвать
@@ -272,8 +242,8 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   }, [])
 
   useLayoutEffect(() => {
-    paintBar(volumeFillRef.current, volumeThumbRef.current, (muted ? 0 : volume) / 100)
-  }, [muted, volume])
+    paintVolume(volumeFillRef.current, volumeThumbRef.current, (muted ? 0 : volume) / 100, compact)
+  }, [muted, volume, compact])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -619,7 +589,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   }
 
   return (
-    <footer ref={frameRef} className={hidden ? 'player player-off' : 'player'} aria-label={pack.player} aria-hidden={hidden || undefined} inert={hidden ? true : undefined}>
+    <footer ref={frameRef} className={['player', compact ? 'is-compact' : '', hidden ? 'player-off' : ''].filter(Boolean).join(' ')} aria-label={pack.player} aria-hidden={hidden || undefined} inert={hidden ? true : undefined}>
       <audio key={audioSlot} ref={audioRef} preload="auto" />
       <div className="player-art">
         {cover ? <img alt="" src={coverSrc(cover.mime, cover.dataBase64)} /> : (

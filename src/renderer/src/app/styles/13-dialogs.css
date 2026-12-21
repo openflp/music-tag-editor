@@ -1,0 +1,629 @@
+/* ════════════════════════════════════════════════════════════════
+   ДИАЛОГИ
+   Общая поверхность для command, настроек, обложки и вопроса.
+   Радиус --r-dialog, рамка --border-2, тень --shadow-dialog.
+   Стекло только у command; настройки, обложка и вопрос — сплошная --surface.
+   Размеры и позиционирование определяются самими окнами.
+   ════════════════════════════════════════════════════════════════ */
+
+:is(
+  [data-slot="dialog-content"].command-glass,
+  [data-slot="dialog-content"].settings-window,
+  [data-slot="dialog-content"].cover-dialog,
+  [data-slot="dialog-content"].ask-dialog
+) {
+  z-index: var(--z-dialog-content);
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-dialog);
+  box-shadow: var(--shadow-dialog);
+}
+
+/* Стекло — только у command. */
+[data-slot="dialog-content"].command-glass {
+  --edge-surface: var(--cmd-glass-solid);
+  background: var(--cmd-glass-bg);
+  -webkit-backdrop-filter: var(--cmd-glass-blur);
+  backdrop-filter: var(--cmd-glass-blur);
+}
+
+:is(
+  [data-slot="dialog-content"].cover-dialog,
+  [data-slot="dialog-content"].ask-dialog
+) { background: var(--surface); }
+
+[data-slot="dialog-content"].command-glass {
+  inset: 50% auto auto 50%;
+  width: min(640px, calc(100% - 32px));
+  max-width: min(640px, calc(100% - 32px));
+  max-height: min(560px, calc(100vh - 48px));
+  height: auto;
+  margin: 0;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+
+  --cmd-solid: var(--surface);
+}
+
+[data-slot="dialog-content"].command-glass[data-state="open"] {
+  animation: cmd-in 180ms var(--ease) both;
+}
+
+[data-slot="dialog-content"].command-glass[data-state="closed"] {
+  animation: cmd-dissolve 260ms var(--ease-panel) both;
+}
+
+.command-glass [cmdk-root],
+.command-glass [data-slot="command"] {
+  padding: 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.command-glass [cmdk-input-wrapper] {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 16px;
+  /* Без линии под полем ввода: разделителей в command нет, при прокрутке списка сверху только тень. */
+  border-bottom: 0;
+  color: var(--text-2);
+}
+
+.command-glass .cmd-edge.top { background: linear-gradient(var(--edge-shade), transparent); }
+
+.command-glass [cmdk-input-wrapper] svg { display: none; }
+
+.command-glass [cmdk-input] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--fs-xl);
+  color: var(--text);
+}
+
+.command-glass [cmdk-input]::placeholder { color: var(--text-2); }
+
+.command-glass [data-slot="command-group"] {
+  padding: 0;
+  overflow: visible;
+}
+
+.command-glass [cmdk-group-heading] {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 16px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: transparent;
+}
+
+.cmd-heading-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cmd-spinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid var(--spinner-track);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: cmd-spin 0.7s linear infinite;
+}
+
+@keyframes cmd-spin { to { transform: rotate(360deg); } }
+
+.command-glass [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  margin: 0 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  outline: none;
+  box-shadow: none;
+  font-size: var(--fs-lg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.command-glass [cmdk-item]:hover { background: var(--fill-2); }
+
+.command-glass [cmdk-item]:focus,
+.command-glass [cmdk-item]:focus-visible {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.command-glass [cmdk-item][data-selected="true"] {
+  background: var(--hover-solid);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.command-glass .cmd-virtual { position: relative; width: 100%; }
+
+.command-glass .cmd-vhead,
+.command-glass .cmd-vrows,
+.command-glass .cmd-vcmds {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+
+.command-glass .cmd-vhead {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 16px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.command-glass .cmd-vrows,
+.command-glass .cmd-vcmds {
+  display: flex;
+  flex-direction: column;
+}
+
+.command-glass .cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  outline: none;
+  box-shadow: none;
+  font-size: var(--fs-lg);
+  color: var(--text);
+  cursor: pointer;
+  background: transparent;
+  text-align: left;
+}
+
+.command-glass .cmd-row:hover { background: var(--fill-2); }
+
+.command-glass .cmd-row[data-selected="true"] {
+  background: var(--hover-solid);
+  color: var(--text);
+}
+
+.command-glass .cmd-keys { margin-left: auto; }
+
+/* ── Поиск в списке файлов: открывает палитру ── */
+.sidebar-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  line-height: 1;
+  text-align: left;
+  transition:
+    background-color var(--dur-2) var(--ease-std),
+    color var(--dur-2) var(--ease-std),
+    opacity calc(var(--sb-dur) * 0.8) var(--sb-ease),
+    translate var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-search:hover {
+  background: var(--fill-1);
+  color: var(--text-2);
+}
+
+.sidebar-search:focus-visible {
+  box-shadow: var(--focus-inset);
+  outline: none;
+}
+
+.sidebar-search svg {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-search span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Сочетание клавиш видно только при наведении и фокусе с клавиатуры. */
+.sidebar-search-key {
+  flex: none;
+  opacity: 0;
+  translate: 6px 0;
+  transition: opacity var(--dur-2) var(--ease-std), translate 220ms var(--ease-panel);
+}
+
+.sidebar-search:is(:hover, :focus-visible) .sidebar-search-key { opacity: 1; translate: 0 0; }
+
+
+/* ── Режим выбора (quick pick) ── */
+.command-glass .cmd-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px 4px;
+}
+
+.command-glass .cmd-pick-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.command-glass .cmd-pick { padding: 4px 0; }
+
+.command-glass .cmd-desc {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-glass .cmd-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.command-glass .cmd-row[data-selected="true"] .cmd-desc { color: var(--on-accent-2); }
+
+.command-glass [cmdk-item] > svg { display: none; }
+
+.command-glass [data-slot="command-shortcut"] {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  letter-spacing: 0;
+}
+
+.command-glass .cmd-label {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cmd-glyph {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  object-fit: cover;
+  border: 0;
+  background: var(--glyph-bg);
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  overflow: hidden;
+  border-radius: var(--r-ctl);
+}
+
+.command-glass .cmd-glyph svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.command-glass [data-slot="command-empty"] {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.cmd-empty-title {
+  color: var(--text);
+  font-size: var(--fs-lg);
+}
+
+.cmd-empty-hint {
+  color: var(--faint);
+  font-size: var(--fs-md);
+}
+
+.cmd-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+}
+
+.cmd-tabs-scroll { flex: 1; min-width: 0; }
+
+.cmd-tabs-body {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-height: none;
+  padding: 6px 8px;
+}
+
+.cmd-tab {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-panel);
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+  font: 500 var(--fs-md)/1 var(--font);
+  cursor: pointer;
+  transition: color 0.22s ease, background-color 0.22s ease;
+}
+
+.cmd-tab:hover { color: var(--text); background: transparent; }
+
+.cmd-tab:focus { outline: none; box-shadow: none; }
+
+.cmd-tab:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset-in); }
+
+.cmd-tab.on {
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: none;
+  animation: sheet-tab-on 240ms var(--ease);
+}
+
+.cmd-tab-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding-right: 10px;
+}
+
+.cmd-tab-arrow {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--line);
+  color: var(--text);
+  cursor: pointer;
+  font: 600 var(--fs-lg)/1 var(--font);
+  display: grid;
+  place-items: center;
+}
+
+.cmd-tab-arrow:hover { background: var(--fill-3); color: var(--white); }
+
+.cmd-tab-arrow:focus { outline: none; }
+
+.cmd-tab-arrow:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset-in); }
+
+.cmd-scroll { position: relative; min-width: 0; min-height: 0; }
+
+.command-glass .cmd-results {
+  height: clamp(160px, calc(100vh - 240px), 360px);
+}
+
+.command-glass .cmd-scroll-body {
+  overflow: auto;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.command-glass .cmd-results .cmd-scroll-body {
+  height: 100%;
+  max-height: none;
+  overflow-anchor: none;
+}
+
+.command-glass .cmd-tabs-body { height: auto; max-height: none; }
+
+.command-glass .cmd-scroll-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* ════════════════════════════════════════════════════════════════
+   ДИАЛОГИ: шапка, подвал, окна обложки и вопроса
+   ════════════════════════════════════════════════════════════════ */
+
+.dialog {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lift);
+  border-radius: var(--r-panel);
+}
+
+.dialog-head,
+.dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 12px 18px;
+}
+
+.dialog-head { border-bottom: 1px solid var(--line); }
+
+.dialog-head b { font-size: var(--fs-lg); }
+
+.dialog-foot { justify-content: flex-end; border-top: 1px solid var(--line); }
+
+[data-slot="dialog-content"].cover-dialog {
+  top: 50%;
+  left: 50%;
+  width: min(440px, calc(100% - 32px));
+  max-width: min(440px, calc(100% - 32px));
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  translate: -50% -50%;
+  overflow: hidden;
+}
+
+.cover-dialog [data-slot="dialog-close"] {
+  color: var(--white);
+  background: var(--cover-btn);
+  border-radius: var(--r-sm);
+}
+
+/* Раскладка (отступы, ширина, шапка/тело/футер) задаётся в dialog.tsx через size и
+   DialogHeader / DialogBody / DialogFooter. Здесь — только цвета под тему приложения. */
+
+.ask-dialog [data-slot="dialog-title"] { color: var(--text); }
+
+.ask-dialog [data-slot="dialog-description"] { color: var(--muted); }
+
+/* Одна линия 1px над кнопками: сплошная (не полупрозрачная), только border-top футера.
+   Прежние линии у соседних блоков и тени футера отключены, чтобы разделитель не удваивался. */
+.ask-dialog { --edge-surface: var(--surface); }
+
+/* Центрирование без translate: у окна с нечётной высотой translate(-50%) даёт дробное смещение, и 1px-линии
+   (разделитель списка, рамки) размазываются по двум строкам пикселей. inset + margin:auto кладёт окно на целые пиксели. */
+[data-slot="dialog-content"].ask-dialog {
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  translate: none;
+}
+
+.ask-dialog [data-slot="dialog-footer"] {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  box-shadow: none;
+}
+
+.ask-dialog :is([data-slot="dialog-header"], [data-slot="dialog-body"]):has(+ [data-slot="dialog-footer"]) {
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.ask-dialog [data-slot="dialog-close"] {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+
+.btn.danger {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btn.danger:hover { background: var(--danger-bg-strong); }
+
+.btn.danger:disabled:hover { background: var(--danger-bg); }
+
+:root { --settings-control-w: 132px; }
+
+[data-slot="select-scroll-up-button"],
+[data-slot="select-scroll-down-button"] {
+  color: var(--muted);
+  background: transparent;
+}
+
+.cover-preview {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  margin: 16px;
+  border-radius: var(--r-item);
+  background: var(--panel);
+  overflow: hidden;
+  color: var(--muted);
+}
+
+.cover-preview img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  display: block;
+}
+
+.cover-dialog-foot { flex-wrap: wrap; }
+
+.apply-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.dialog-body { padding: 4px 18px 16px; }
+
+.dialog-block { margin-top: 10px; }
+
+.dialog-block h3 {
+  margin: 0;
+  padding: 0 4px 5px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+}

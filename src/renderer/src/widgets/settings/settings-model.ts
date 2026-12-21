@@ -1,0 +1,125 @@
+import { NAME_TOKENS } from '@shared/filename'
+import type { Pack } from '@shared/i18n'
+import type { ShortcutId } from '@/features/settings/prefs'
+import { BracesIcon, DesktopIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
+
+export const SIDE_MIN = 176
+export const SIDE_MAX = 300
+export const SEARCH_DELAY = 200
+
+export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'system' | 'updates'
+
+const SECTION_KEY = 'mte.settings.section'
+export const SECTION_IDS: readonly SettingsSection[] = ['language', 'shortcuts', 'operators', 'writing', 'playback', 'system', 'updates']
+
+/** Иконка и группа каждой вкладки: между соседними вкладками разных групп рисуется разделитель. */
+export const NAV_META: Record<SettingsSection, { icon: typeof KeyboardIcon; group: number }> = {
+  language: { icon: LanguageIcon, group: 0 },
+  shortcuts: { icon: KeyboardIcon, group: 0 },
+  operators: { icon: BracesIcon, group: 1 },
+  writing: { icon: PencilIcon, group: 1 },
+  playback: { icon: HeadphonesIcon, group: 1 },
+  system: { icon: DesktopIcon, group: 2 },
+  updates: { icon: RefreshIcon, group: 2 }
+}
+
+export function readStoredSection(): SettingsSection {
+  try {
+    const raw = window.localStorage.getItem(SECTION_KEY)
+    return SECTION_IDS.find((id) => id === raw) ?? 'language'
+  } catch {
+    return 'language'
+  }
+}
+
+export function writeStoredSection(id: SettingsSection): void {
+  try {
+    window.localStorage.setItem(SECTION_KEY, id)
+  } catch {
+    // хранилище недоступно: вкладка просто не запоминается
+  }
+}
+
+export const LABEL: Record<ShortcutId, keyof Pack> = {
+  new: 'newItem',
+  open: 'openFiles',
+  folder: 'openFolder',
+  openFile: 'openFile',
+  reveal: 'revealFile',
+  formatBadges: 'settingsFormatBadges',
+  play: 'play',
+  fileBack: 'fileBack',
+  fileForward: 'fileForward',
+  save: 'writeTags',
+  undo: 'undo',
+  redo: 'redo',
+  redoAlt: 'settingsRedoAlt',
+  undoAll: 'undoAll',
+  palette: 'palette',
+  settings: 'settings',
+  nextTab: 'settingsNextTab',
+  prevTab: 'settingsPrevTab',
+  tabMain: 'tabMain',
+  tabInfo: 'tabInfo',
+  tabFile: 'tabFile',
+  selectAll: 'selectAll',
+  copyFiles: 'copyFile',
+  copyPath: 'copyPath',
+  copyList: 'copyFilePaths',
+  openSource: 'folderInExplorer',
+  copySource: 'copyFolderPath',
+  remove: 'removeMany',
+  sidebar: 'shortcutList',
+  player: 'player',
+  refresh: 'shortcutRefresh',
+  clear: 'clearList',
+  quit: 'nativeQuit',
+  onTop: 'settingsOnTop',
+  fullscreen: 'layoutFullscreen',
+  reload: 'shortcutReload',
+  helpShortcuts: 'settingsShortcuts',
+  github: 'github',
+  report: 'crashReport'
+}
+
+export const TOKEN_LABEL: Record<string, keyof Pack> = {
+  '%artist%': 'fieldArtist',
+  '%title%': 'fieldTitle',
+  '%album%': 'fieldAlbum',
+  '%albumartist%': 'fieldAlbumArtist',
+  '%year%': 'fieldYear',
+  '%track%': 'fieldTrack',
+  '%disc%': 'fieldDiscShort',
+  '%genre%': 'fieldGenre',
+  '%filename%': 'fileName',
+  '%n%': 'settingsNumbers'
+}
+
+export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): string[] {
+  if (id === 'language') return [pack.language, pack.settingsPacks, pack.settingsPackLoad, pack.settingsPackSample, pack.settingsPackName, pack.settingsPackBase, 'Русский', 'English', ...extra]
+  if (id === 'shortcuts') return [pack.settingsShortcuts, ...extra]
+  if (id === 'operators') {
+    return [pack.settingsOperators, pack.settingsCustom, pack.settingsBuiltin, pack.settingsNumbering, pack.settingsNumberStart, pack.settingsNumberWidth, ...NAME_TOKENS.map((item) => item.token), ...extra]
+  }
+  if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmClose, pack.settingsConfirmReset, pack.settingsConfirmClear]
+  if (id === 'playback') return [pack.settingsPlayback, pack.settingsRememberVolume, pack.settingsSmooth, pack.settingsThrottle]
+  if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
+  return [
+    pack.settingsSystem,
+    pack.settingsFormatBadges,
+    pack.settingsHardware,
+    pack.settingsLowMemory,
+    pack.settingsOnTop,
+    pack.settingsRestore,
+    pack.settingsMaxFiles
+  ]
+}
+
+/** Сочетания по разделам меню: одно место для списка и для поиска. Что не попало ни в один раздел, идёт в последний. */
+export const SHORTCUT_GROUPS: { title: 'file' | 'edit' | 'view' | 'window' | 'help'; ids: readonly ShortcutId[] }[] = [
+  { title: 'file', ids: ['new', 'open', 'folder', 'openFile', 'reveal', 'openSource', 'copySource', 'save', 'refresh', 'clear', 'quit'] },
+  { title: 'edit', ids: ['undo', 'redo', 'redoAlt', 'undoAll', 'selectAll', 'copyFiles', 'copyPath', 'copyList', 'remove'] },
+  { title: 'view', ids: ['sidebar', 'player', 'fullscreen', 'tabMain', 'tabInfo', 'tabFile', 'nextTab', 'prevTab', 'formatBadges', 'palette'] },
+  { title: 'window', ids: ['play', 'fileBack', 'fileForward', 'onTop', 'settings', 'reload'] },
+  { title: 'help', ids: ['helpShortcuts', 'github', 'report'] }
+]

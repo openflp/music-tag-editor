@@ -1,0 +1,263 @@
+/* ════════════════════════════════════════════════════════════════
+   ПОНИЖЕНИЕ АНИМАЦИИ (prefers-reduced-motion)
+   Единый блок вместо трёх частичных.
+   Анимации не отключаются полностью (длительность 0.01ms), чтобы события animationend и transitionend
+   по-прежнему срабатывали: от них зависит размонтирование элементов Radix.
+   ════════════════════════════════════════════════════════════════ */
+
+/* !important нужен, чтобы * перекрыл длительности конкретных компонентов.
+   Без него animationend у Radix не сокращается. */
+/* stylelint-disable declaration-no-important */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
+  /* Индикаторы загрузки сохраняют анимацию, но замедленную. */
+  .list-spinner,
+  .cmd-spinner,
+  .info-spinner,
+  .st-spin {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  /* Тень по краю привязана к прокрутке, а не ко времени, поэтому требует duration: auto. */
+  .head-meta,
+  .head-title:not(.fade-text),
+  .form-label,
+  .title-search-query span,
+  .file-from,
+  .file-to,
+  .file-number-row > span:first-child,
+  .export-scope > span,
+  .hist-value,
+  .menu-file,
+  .info-section-toggle span,
+  .diff-label,
+  .st-head-title,
+  .st-name,
+  .st-clip {
+    animation-duration: auto !important;
+  }
+
+  /* Появление и скрытие трека и тоста выполняются без анимации. */
+  :is(.track-item, .folder-item):is(.track-in, .track-out) { animation: none; }
+
+  [data-slot="toast-bar"] { animation: none; }
+
+}
+/* stylelint-enable declaration-no-important */
+
+/* ════════════════════════════════════════════════════════════════
+   KBD НА ВЫБРАННОМ ФОНЕ
+   Выбранный (серый) фон: светлый текст и рамка.
+   ════════════════════════════════════════════════════════════════ */
+
+:is(
+  .mte-menubar-content [data-slot="menubar-item"]:focus,
+  .mte-menubar-content [data-slot="menubar-item"][data-highlighted],
+  .mte-menubar-content [data-slot="menubar-sub-trigger"]:focus,
+  .mte-menubar-content [data-slot="menubar-sub-trigger"][data-highlighted],
+  .mte-menubar-content [data-slot="menubar-sub-trigger"][data-state="open"],
+  .mte-menubar-content [data-slot="menubar-checkbox-item"]:focus,
+  .mte-menubar-content [data-slot="menubar-checkbox-item"][data-highlighted],
+  .mte-menubar-content [data-slot="menubar-radio-item"]:focus,
+  .mte-menubar-content [data-slot="menubar-radio-item"][data-highlighted],
+  [data-slot="dropdown-menu-item"]:focus:not([data-variant="destructive"]),
+  [data-slot="dropdown-menu-item"][data-highlighted]:not([data-variant="destructive"]),
+  [data-slot="dropdown-menu-checkbox-item"]:focus,
+  [data-slot="dropdown-menu-checkbox-item"][data-highlighted],
+  [data-slot="dropdown-menu-sub-trigger"]:focus,
+  [data-slot="dropdown-menu-sub-trigger"][data-highlighted],
+  [data-slot="dropdown-menu-sub-trigger"][data-state="open"],
+  [data-slot="context-menu-item"]:focus:not([data-variant="destructive"]),
+  [data-slot="context-menu-item"][data-highlighted]:not([data-variant="destructive"]),
+  [data-slot="command-item"][data-selected="true"],
+  [cmdk-item][data-selected="true"],
+  .hist-menu [data-slot="command-item"][data-selected="true"],
+  .command-glass [cmdk-item][data-selected="true"],
+  .command-glass .cmd-row[data-selected="true"],
+  [data-slot="select-item"][data-highlighted],
+  [data-slot="dropdown-menu-radio-item"]:is(:focus, [data-highlighted]),
+  [data-slot="context-menu-checkbox-item"]:is(:focus, [data-highlighted]),
+  [data-slot="context-menu-radio-item"]:is(:focus, [data-highlighted]),
+  [data-slot="context-menu-sub-trigger"]:is(:focus, [data-highlighted], [data-state="open"]),
+  .track-row.selected
+
+) {
+  --kbd-bg: var(--on-accent-fill);
+}
+
+:is(
+  .mte-menubar-content [data-slot="menubar-item"]:focus,
+  .mte-menubar-content [data-slot="menubar-item"][data-highlighted],
+  .mte-menubar-content [data-slot="menubar-sub-trigger"]:focus,
+  .mte-menubar-content [data-slot="menubar-sub-trigger"][data-highlighted],
+  .mte-menubar-content [data-slot="menubar-sub-trigger"][data-state="open"],
+  .mte-menubar-content [data-slot="menubar-checkbox-item"]:focus,
+  .mte-menubar-content [data-slot="menubar-checkbox-item"][data-highlighted],
+  .mte-menubar-content [data-slot="menubar-radio-item"]:focus,
+  .mte-menubar-content [data-slot="menubar-radio-item"][data-highlighted],
+  [data-slot="dropdown-menu-item"]:focus:not([data-variant="destructive"]),
+  [data-slot="dropdown-menu-item"][data-highlighted]:not([data-variant="destructive"]),
+  [data-slot="dropdown-menu-checkbox-item"]:focus,
+  [data-slot="dropdown-menu-checkbox-item"][data-highlighted],
+  [data-slot="dropdown-menu-sub-trigger"]:focus,
+  [data-slot="dropdown-menu-sub-trigger"][data-highlighted],
+  [data-slot="dropdown-menu-sub-trigger"][data-state="open"],
+  [data-slot="context-menu-item"]:focus:not([data-variant="destructive"]),
+  [data-slot="context-menu-item"][data-highlighted]:not([data-variant="destructive"]),
+  [data-slot="command-item"][data-selected="true"],
+  [cmdk-item][data-selected="true"],
+  .hist-menu [data-slot="command-item"][data-selected="true"],
+  .command-glass [cmdk-item][data-selected="true"],
+  .command-glass .cmd-row[data-selected="true"],
+  [data-slot="select-item"][data-highlighted],
+  [data-slot="dropdown-menu-radio-item"]:is(:focus, [data-highlighted]),
+  [data-slot="context-menu-checkbox-item"]:is(:focus, [data-highlighted]),
+  [data-slot="context-menu-radio-item"]:is(:focus, [data-highlighted]),
+  [data-slot="context-menu-sub-trigger"]:is(:focus, [data-highlighted], [data-state="open"]),
+  .track-row.selected
+) :is(kbd, [data-slot="kbd"], [data-slot="kbd-group"], .menu-kbd) {
+  color: var(--on-accent);
+  opacity: 1;
+}
+
+/* Текстовое сочетание клавиш в command без kbd также отображается светлым цветом на выбранном фоне. */
+
+:is(
+  [data-slot="command-item"][data-selected="true"],
+  [cmdk-item][data-selected="true"]
+) [data-slot="command-shortcut"] {
+  color: var(--on-accent-2);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   MENUBAR / DROPDOWN / CONTEXT: общие уточнения
+   ════════════════════════════════════════════════════════════════ */
+
+/* 1. Единая база пунктов: flex, без стандартного outline браузера, без выделения текста. */
+
+/* 2. Единый вид состояния disabled (в menubar затемнения не было, в context использовалась непрозрачность 0.4). */
+
+/* 3. Разделители: у menubar и dropdown высота не была задана. */
+
+/* 4. Стрелка подменю выравнивается вправо (для menubar и context это не было задано). */
+
+/* 5. Сочетания клавиш: для dropdown и context стили отсутствовали. */
+
+/* 6. Сочетание клавиш на акценте окрашивается в тёмный цвет (ранее только для menubar-item). */
+
+/* 7. Триггеры в заголовке окна: индикация клавиатурного фокуса.
+   Фокус и состояния hover/open использовали один и тот же фон, что не позволяло их различить.
+   Кольцо фокуса рисуется внутри элемента (inset), так как контейнеры menubar и menu-host
+   с overflow: hidden обрезали бы обычный outline. */
+
+.mte-titlebar-menubar [data-slot="menubar-trigger"]:focus-visible {
+  outline: none;
+  background: var(--fill-3);
+  box-shadow: var(--focus-inset);
+}
+
+.mte-titlebar-menubar .mte-menu-overflow:focus-visible { color: var(--text); }
+
+/* 8. Длинные меню прокручиваются и не выходят за границы окна. */
+
+/* ════════════════════════════════════════════════════════════════
+   MENUBAR / DROPDOWN / CONTEXT: фокус
+   ════════════════════════════════════════════════════════════════ */
+
+/* 9. Пункты, не имевшие подсветки фокуса (dropdown radio-item; context checkbox, radio, sub-trigger).
+   Поскольку п. 1 отключает outline, без собственной подсветки клавиатурный фокус на них не виден. */
+
+/* 10. Открытый sub-trigger при переходе фокуса в подменю.
+   Если родительский пункт остаётся залитым акцентом, на экране оказываются два акцентных пункта,
+   и определить положение фокуса затруднительно. Родитель получает мягкую подсветку;
+   акцент сохраняется только у пункта, действительно имеющего фокус. */
+
+/* 11. Деструктивные пункты: заливка при фокусе (12 % красного на тёмном стекле) малозаметна.
+   Заливка усилена, добавлена тонкая кромка. */
+
+/* 12. Режим повышенной контрастности: система отключает заливки,
+   поэтому фокус обозначается контуром системного цвета. */
+
+@media (forced-colors: active) {
+  :is(
+    .mte-menubar-content,
+    [data-slot="menubar-sub-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"]
+  ) [role^="menuitem"]:is(:focus, [data-highlighted]) {
+    outline: 2px solid Highlight;
+    outline-offset: var(--focus-offset-in);
+  }
+
+  .mte-titlebar-menubar [data-slot="menubar-trigger"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: var(--focus-offset-in);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   COMMAND: плавное закрытие
+   Длительность 260 мс: быстрый старт и продолжительное затухание, сжатие почти незаметно;
+   подложка гаснет несколько дольше окна.
+   ════════════════════════════════════════════════════════════════ */
+
+@keyframes cmd-dissolve {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.985; }
+}
+
+[data-slot="dialog-overlay"]:has(+ .command-glass)[data-state="closed"] {
+  animation: ui-fade-out 300ms var(--ease-panel) both;
+}
+
+/* Ползунок списка перемещается каждый кадр: он выносится на отдельный слой, чтобы backdrop-filter не вызывал перерисовку списка. */
+
+/* ════════════════════════════════════════════════════════════════
+   ЗАГОЛОВОК ОКНА: перетаскивание
+   Окно можно перетаскивать за любое свободное место левой части.
+   Область перетаскивания формируется объединением drag-прямоугольников за вычетом no-drag в порядке DOM:
+   интерактивными остаются только пункты меню, а остальные элементы левой колонки
+   (иконка с отступом, зазор, поля вокруг меню, свободная часть menubar) явно помечены как drag.
+   ════════════════════════════════════════════════════════════════ */
+
+#mte-titlebar-left,
+#mte-titlebar-left .cet-icon,
+#mte-titlebar-left .cet-icon img,
+#mte-titlebar-menu-host,
+.mte-titlebar-menubar {
+  -webkit-app-region: drag;
+}
+
+/* Свободное место в menubar: контейнер занимает всю ширину без внутренних отступов, прерывающих область перетаскивания. */
+
+/* Иконку и другие картинки заголовка нельзя «вытащить» зажатием: нативный drag изображения отключён.
+   pointer-events: none отдаёт нажатие контейнеру с drag, поэтому за иконку окно тоже тянется. */
+
+.cet-titlebar img,
+.cet-titlebar svg,
+.cet-titlebar a {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#mte-titlebar-left .cet-icon img { pointer-events: none; }
+
+.mte-titlebar-menubar.is-icon { width: auto; }
+
+/* Пункты меню — единственные элементы левой колонки, принимающие клики. */
+
+.mte-titlebar-menubar [data-slot="menubar-trigger"]:not([aria-hidden="true"]) {
+  -webkit-app-region: no-drag;
+}

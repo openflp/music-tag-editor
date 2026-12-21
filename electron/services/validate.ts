@@ -1,7 +1,8 @@
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { EXTRA_TAGS } from '@shared/extra-tags'
 import { releasePageUrl } from '@shared/update'
-import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MENU_BAR_MODES, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type MenuBarMode, type RhythmWrite, type WriteJob } from '@shared/types'
+import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob } from '@shared/types'
 import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
 
@@ -84,12 +85,6 @@ export function assertAppSettings(value: unknown): Partial<AppSettings> {
     if (typeof item[key] !== 'boolean') throw new InputError('Некорректные настройки')
     next[key] = item[key]
   }
-  if ('menuBar' in item) {
-    if (typeof item.menuBar !== 'string' || !(MENU_BAR_MODES as readonly string[]).includes(item.menuBar)) {
-      throw new InputError('Некорректные настройки')
-    }
-    next.menuBar = item.menuBar as MenuBarMode
-  }
   if ('maxFiles' in item) {
     if (clampMaxFiles(item.maxFiles) !== item.maxFiles) throw new InputError('Некорректные настройки')
     next.maxFiles = item.maxFiles as number
@@ -170,6 +165,11 @@ export function assertWriteJob(value: unknown): WriteJob {
   assertOptionalNumber(patch.trackTotal, 'число треков')
   assertOptionalNumber(patch.discNumber, 'номер диска')
   assertOptionalNumber(patch.discTotal, 'число дисков')
+  for (const [key, kind, label] of EXTRA_TAGS) {
+    assertOptionalString(patch[key], label)
+    const value = patch[key]
+    if (kind === 'n' && value?.trim() && !Number.isFinite(Number(value.replace(',', '.')))) throw new InputError(`Поле «${label}» должно быть числом`)
+  }
   assertCover(job.cover)
   const rhythm = job.rhythm == null ? undefined : assertRhythmWrite(job.rhythm)
   let targetPath: string | undefined

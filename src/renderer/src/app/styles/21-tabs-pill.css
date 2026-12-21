@@ -1,0 +1,162 @@
+/* ════════════════════════════════════════════════════════════════
+   ВКЛАДКИ РЕДАКТОРА — сегмент-пилюля на всю ширину
+   Полоса с фоном и кольцом, вкладки делят её поровну, активная — пилюля с заливкой акцентом.
+   Отступ между вкладками и содержимым убран (gap у корня Tabs).
+   ════════════════════════════════════════════════════════════════ */
+
+/* Горизонтальный отступ stage разный на разных вкладках («Информация» — без отступа), поэтому полоса
+   добирает недостающий, чтобы всегда стоять на одной линии с содержимым. */
+.editor .stage { --stage-px: var(--fx-pad-x); }
+.editor:has(> .with-toolbar) > .stage:has(.info-pane) { --stage-px: 0px; }
+
+.editor:has(> .with-toolbar) > .stage { padding-top: 0; }
+
+.editor .sheet { gap: 0; }
+
+.editor .sheet > .sheet-tabs {
+  align-self: stretch;
+  width: auto;
+  height: var(--fx-tabs-h, 34px);
+  gap: 2px;
+  margin: 8px calc(var(--fx-pad-x) - var(--stage-px, 0px));
+  padding: 3px;
+  background: var(--fill-1);
+  border-radius: var(--r-pill);
+  box-shadow: none;   /* без рамки: вкладки отделены только заливкой --fill-1 */
+  overflow: hidden;
+}
+
+.editor .sheet > .sheet-tabs > .sheet-tab {
+  flex: 1 1 0;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+/* Скрытая вкладка сворачивается до нуля ширины (flex-grow: 0 и min-width: 0 задаёт блок «Не поместившиеся вкладки»). */
+.editor .sheet > .sheet-tabs > .sheet-tab[data-overflow="true"] { flex-grow: 0; }
+
+.editor .sheet > .sheet-tabs > .sheet-tab:not([data-state='active']):hover {
+  color: var(--text);
+  background: var(--fill-2);
+}
+
+.editor .sheet > .sheet-tabs > .sheet-tab[data-state='active'],
+.editor .sheet > .sheet-tabs > .sheet-tab[data-active] {
+  color: var(--on-accent);
+  background: transparent; /* заливку рисует скользящий индикатор .sheet-tabs::before */
+  box-shadow: none;
+}
+
+.editor .sheet > .sheet-tabs > .sheet-tab:not(:disabled):active { background: var(--fill-3); }
+.editor .sheet > .sheet-tabs > .sheet-tab[data-state='active']:active,
+.editor .sheet > .sheet-tabs > .sheet-tab[data-active]:active { background: transparent; }
+
+.editor .sheet > .sheet-tabs .sheet-tab-more { height: 100%; border-radius: var(--r-pill); }
+
+/* ── Переключатель вида списка (список / дерево) над списком файлов ── */
+/* Панель инструментов плоского списка плавно раскрывается при переключении вида. В закрытом состоянии отрицательный
+   margin-top съедает gap родителя (8px), поэтому панель не оставляет за собой пустого места. */
+.view-bar {
+  display: grid;
+  flex: none;
+  grid-template-rows: 0fr;
+  margin: -8px 0 0;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms var(--ease-panel),
+    margin 280ms var(--ease-panel),
+    opacity 200ms var(--ease-std),
+    translate var(--sb-dur) var(--sb-ease);
+}
+
+.view-bar[data-open="true"] {
+  grid-template-rows: 1fr;
+  margin: 4px 0 2px;
+  opacity: 1;
+  transition-delay: 0s, 0s, 60ms, 0s;
+}
+
+.view-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Содержимое панели появляется после раскрытия самой панели, по очереди слева направо (обновить, фильтры,
+   очистить, индикатор чтения), а при скрытии гаснет сразу и без ступеньки. */
+.view-tools > * {
+  opacity: 0;
+  translate: 0 -3px;
+  transition:
+    opacity 120ms var(--ease-std),
+    translate 140ms var(--ease-std);
+}
+.view-bar[data-open="true"] .view-tools > * {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 200ms var(--ease-std) var(--enter-delay, 0ms),
+    translate 260ms var(--ease-panel) var(--enter-delay, 0ms);
+}
+.view-tools > :nth-child(1) { --enter-delay: 100ms; }
+.view-tools > :nth-child(2) { --enter-delay: 130ms; }
+.view-tools > :nth-child(3) { --enter-delay: 160ms; }
+.view-tools > :nth-child(4) { --enter-delay: 190ms; }
+
+/* Плоский список: слева кнопки списка (их иконки на одной вертикали с иконками «Новый» и «Поиск»: 4 + 6 = 10px),
+   справа индикатор чтения. */
+.view-tools { padding-left: 4px; }
+.view-tools .list-head-label { flex: 1; justify-content: flex-end; padding-right: 10px; }
+
+.view-switch {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--fill-1);
+  box-shadow: none;   /* без рамки, как у вкладок редактора: только заливка --fill-1 */
+}
+
+/* Акцентная «таблетка» одна и скользит под активной кнопкой (шаг = ширина кнопки 28px + зазор 2px).
+   Лёгкий перелёт в кривой даёт ощущение пружины, но укладывается в 1–2 px. */
+.view-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: 28px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  translate: 0 0;
+  transition: translate 320ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+.view-switch[data-view="tree"]::before { translate: 30px 0; }
+
+.view-opt {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  transition: background-color 160ms var(--ease-std), color 200ms var(--ease-std), scale 160ms var(--ease-panel);
+}
+
+.view-opt svg { display: block; width: 16px; height: 16px; }
+.view-opt:hover:not([aria-pressed="true"]) { color: var(--text); background: var(--line); }
+.view-opt[aria-pressed="true"] { color: var(--on-accent); }
+.view-opt:active { scale: 0.92; }
+.view-opt:focus-visible { box-shadow: var(--focus-inset); outline: none; }

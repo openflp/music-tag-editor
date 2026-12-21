@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { app } from 'electron'
 import { mergeHistoryList } from '@shared/history'
-import { DEFAULT_APP_SETTINGS, HISTORY_FIELDS, clampMaxFiles, emptyHistory, type AppSettings, type HistoryField, type HistoryMap, type MenuBarMode } from '@shared/types'
+import { DEFAULT_APP_SETTINGS, HISTORY_FIELDS, clampMaxFiles, emptyHistory, type AppSettings, type HistoryField, type HistoryMap } from '@shared/types'
 
 interface Bounds {
   x: number
@@ -42,10 +42,6 @@ function asBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
 
-function asMenuBar(value: unknown): MenuBarMode {
-  return value === 'icon' || value === 'bar' ? value : DEFAULT_APP_SETTINGS.menuBar
-}
-
 export function readAppSettings(): AppSettings {
   const raw = getStore().get('app')
   const item = raw && typeof raw === 'object' ? raw : DEFAULT_APP_SETTINGS
@@ -55,7 +51,6 @@ export function readAppSettings(): AppSettings {
     backgroundThrottling: asBool(item.backgroundThrottling, DEFAULT_APP_SETTINGS.backgroundThrottling),
     alwaysOnTop: asBool(item.alwaysOnTop, DEFAULT_APP_SETTINGS.alwaysOnTop),
     restoreBounds: asBool(item.restoreBounds, DEFAULT_APP_SETTINGS.restoreBounds),
-    menuBar: asMenuBar(item.menuBar),
     maxFiles: clampMaxFiles(item.maxFiles)
   }
 }

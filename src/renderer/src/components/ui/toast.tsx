@@ -147,7 +147,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   const Icon = type === "success" ? CheckIcon : AlertIcon
   return (
     <span data-slot="toast-icon" aria-hidden="true">
-      <Icon size={18} />
+      <Icon />
     </span>
   )
 }

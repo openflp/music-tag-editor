@@ -1,18 +1,11 @@
-export const TITLEBAR_BACKGROUND = '#141414'
+export const TITLEBAR_BACKGROUND = '#1f1f1f'
 export const TITLEBAR_FOREGROUND = '#f5f5f7'
-export const TITLEBAR_HOVER = '#2a2a2a'
+export const TITLEBAR_HOVER = '#303030'
 export const TITLEBAR_OVERLAY_HEIGHT = 34
-export const TITLEBAR_SEARCH_MAX_WIDTH_PX = 480
-export const TITLEBAR_SEARCH_MIN_WIDTH_PX = 60
-export const TITLEBAR_SEARCH_WIDTH_VW = 0.38
-/** Gear button plus its padding, reserved so the search stays centered. */
-export const TITLEBAR_SETTINGS_WIDTH_PX = 40
-/** Sidebar toggle next to settings, always reserved in the titlebar. */
-export const TITLEBAR_SIDEBAR_TOGGLE_WIDTH_PX = 30
-/** Player toggle next to the sidebar toggle, always reserved in the titlebar. */
-export const TITLEBAR_PLAYER_TOGGLE_WIDTH_PX = 30
+/** Три кнопки справа (интерфейс, плеер, правая панель) с зазорами и отступом: место резервируется заранее. */
+export const TITLEBAR_PANEL_BUTTONS_WIDTH_PX = 92
 export const TITLEBAR_OVERLAY_FALLBACK_PX = 138
-export const WINDOW_MIN_WIDTH = 760
+export const WINDOW_MIN_WIDTH = 960
 export const WINDOW_MIN_HEIGHT = 560
 
 export const TITLEBAR_LEFT_ID = 'mte-titlebar-left'
@@ -104,9 +97,7 @@ export function syncTitlebarOverlayVars(
   const windowControls = titlebarInFlowWindowControlsPx(overlay, measured)
   // Ширину overlay на Windows пишет useStableOverlay (с проверкой на два кадра); здесь её трогаем только вне Windows.
   if (platform !== 'win32') root.style.setProperty('--mte-overlay-width', '0px')
-  root.style.setProperty('--mte-settings-width', `${TITLEBAR_SETTINGS_WIDTH_PX}px`)
-  root.style.setProperty('--mte-sidebar-toggle-width', `${TITLEBAR_SIDEBAR_TOGGLE_WIDTH_PX}px`)
-  root.style.setProperty('--mte-player-toggle-width', `${TITLEBAR_PLAYER_TOGGLE_WIDTH_PX}px`)
+  root.style.setProperty('--mte-panel-buttons-width', `${TITLEBAR_PANEL_BUTTONS_WIDTH_PX}px`)
   root.style.setProperty('--mte-window-controls-width', `${windowControls}px`)
   return overlay
 }

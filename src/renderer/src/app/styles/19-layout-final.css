@@ -1,0 +1,508 @@
+/* ════════════════════════════════════════════════════════════════
+   ЗАВЕРШАЮЩИЕ ПРАВИЛА РАСКЛАДКИ
+   Вкладки, head-meta, шевроны в полях.
+   Блок расположен в конце файла, чтобы переопределять базовые правила выше.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── ТЕНЬ ПО КРАЮ ──
+   Содержимое не переносится и не обрезается жёстко: при нехватке места оно прокручивается,
+   а край затухает в тень. Тень отображается только там, где есть что прокручивать
+   (scroll-driven animation по самому элементу). Если содержимое помещается, тень отсутствует.
+   Пользовательские свойства --fade-l и --fade-r регистрируются через @property;
+   для initial-value типа <length> единица измерения обязательна (0px). */
+
+/* stylelint-disable-next-line length-zero-no-unit */
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0; }
+
+/* stylelint-disable-next-line length-zero-no-unit */
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0; }
+
+@keyframes fade-l { from { --fade-l: 0px; }  to { --fade-l: 24px; } }
+
+@keyframes fade-r { from { --fade-r: 24px; } to { --fade-r: 0px; } }
+
+.head-meta,
+.head-title:not(.fade-text),
+.form-label,
+.title-search-query span,
+.file-from,
+.file-to,
+.file-number-row > span:first-child,
+.export-scope > span,
+.hist-value,
+.menu-file,
+.info-section-toggle span,
+.diff-label,
+.st-head-title,
+.st-name,
+.st-clip {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--fade-l), black calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, black var(--fade-l), black calc(100% - var(--fade-r)), transparent 100%);
+  animation: fade-l linear both, fade-r linear both;
+  animation-timeline: scroll(self inline), scroll(self inline);
+  animation-range: 0 24px, calc(100% - 24px) 100%;
+  overflow: auto hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.head-meta::-webkit-scrollbar,
+.head-title:not(.fade-text)::-webkit-scrollbar,
+.form-label::-webkit-scrollbar,
+.title-search-query span::-webkit-scrollbar,
+.file-from::-webkit-scrollbar,
+.file-to::-webkit-scrollbar,
+.file-number-row > span:first-child::-webkit-scrollbar,
+.export-scope > span::-webkit-scrollbar,
+.hist-value::-webkit-scrollbar,
+.menu-file::-webkit-scrollbar,
+.info-section-toggle span::-webkit-scrollbar,
+.diff-label::-webkit-scrollbar,
+.st-head-title::-webkit-scrollbar,
+.st-name::-webkit-scrollbar,
+.st-clip::-webkit-scrollbar { display: none; }
+
+/* Все перечисленные элементы: одна строка; при нехватке места содержимое прокручивается и затухает в тень. */
+
+/* Запасной вариант для Chromium без поддержки scroll-driven animations. */
+
+@supports not (animation-timeline: scroll()) {
+  .head-title:not(.fade-text),
+  .form-label,
+  .title-search-query span,
+  .file-from,
+  .file-to,
+  .file-number-row > span:first-child,
+  .export-scope > span,
+  .hist-value,
+  .menu-file,
+  .info-section-toggle span,
+  .diff-label,
+  .st-head-title,
+  .st-name,
+  .st-clip { mask-image: none; -webkit-mask-image: none; animation: none; }
+
+  /* head-meta занимает всю ширину колонки, поэтому статичная тень у края безопасна. */
+  .head-meta {
+    animation: none;
+    -webkit-mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent);
+  }
+}
+
+/* ── ВКЛАДКИ ──
+   Не поместившиеся вкладки переносятся в меню «…» (компонент SheetTabs, аналогично пунктам menubar в заголовке окна).
+   Пока места достаточно, вкладки имеют равную ширину.
+   Скрытые вкладки остаются в DOM и плавно сворачиваются до нуля:
+   flex-grow 1→0, min-width (--tab-w, задаётся SheetTabs) →0, opacity →0.
+   Отступы вкладки заданы на .sheet-tab-label, поэтому анимация ширины не искажает измерение. */
+
+.sheet-tabs > .sheet-tab,
+.editor .sheet > .sheet-tabs > .sheet-tab {
+  flex: 1 1 0;
+  min-width: var(--tab-w, max-content);
+  padding-inline: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.sheet-tabs > .sheet-tab[data-overflow="true"],
+.editor .sheet > .sheet-tabs > .sheet-tab[data-overflow="true"] {
+  flex-grow: 0;
+  min-width: 0;
+  margin-inline-end: -2px; /* Компенсация gap у .sheet-tabs. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sheet-tab-label {
+  display: block;
+  flex: none;
+  width: max-content;
+  padding-inline: max(10px, var(--fx-tab-x, 8px));
+  white-space: nowrap;
+}
+
+.sheet-tab-more {
+  flex: none;
+  width: 30px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+}
+
+.sheet-tab-more[data-empty="true"] {
+  width: 0;
+  margin-inline-start: -2px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sheet-tab-more:hover,
+.sheet-tab-more[data-state="open"] {
+  background: var(--fill-3);
+  color: var(--text);
+}
+
+.sheet-tab-more:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset-in);
+}
+
+/* Плавность включается только после первой раскладки (data-animate); иначе вкладки сворачивались бы при монтировании.
+   Свойство visibility переключается в конце анимации. */
+
+.sheet-tabs[data-animate] > .sheet-tab {
+  transition:
+    flex-grow 0.28s var(--ease),
+    min-width 0.28s var(--ease),
+    margin-inline-end 0.28s var(--ease),
+    opacity 0.2s ease,
+    visibility 0s linear 0s,
+    color 0.22s ease,
+    background-color 0.22s ease,
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+.sheet-tabs[data-animate] > .sheet-tab[data-overflow="true"] {
+  transition-delay: 0s, 0s, 0s, 0s, 0.28s, 0s, 0s, 0s, 0s;
+}
+
+.sheet-tabs[data-animate] .sheet-tab-more {
+  transition:
+    width 0.28s var(--ease),
+    margin-inline-start 0.28s var(--ease),
+    opacity 0.2s ease,
+    visibility 0s linear 0s,
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.sheet-tabs[data-animate] .sheet-tab-more[data-empty="true"] {
+  transition-delay: 0s, 0s, 0s, 0.28s, 0s, 0s;
+}
+
+/* ── ШЕВРОНЫ И СТЕПЕРЫ В ПОЛЯХ ──
+   Размеры стрелок рассчитываются от ширины самого поля, а не редактора. Ширина поля зависит не только от редактора,
+   но и от высоты окна (обложка = min(28cqw, 26cqh)), от ширины колонки подписей (до 40 %)
+   и от числа полей в строке; пороги по ширине редактора (380–435px) при перетаскивании
+   боковой панели оказывались неточными, и стрелки выходили за рамку.
+   Каждое поле является контейнером (container: fld), и стрелки масштабируются от его собственной ширины
+   независимо от ширины боковой панели. */
+
+/* Минимальные ограничения по ширине больше не требуются: стрелки и шевроны подстраиваются под поле,
+   а flex-строка может сжимать поле, не выталкивая соседей за карточку. */
+
+.fld.narrow,
+.fld.stepped.narrow,
+.editor .main-pane .fld.stepped.narrow { min-width: 0; }
+
+/* У неявной grid-колонки min-content равен 14px (ширина svg), поэтому колонка не сжималась вместе с кнопкой,
+   и иконка смещалась от центра. Размер иконки задаётся до правил @container ниже,
+   иначе они проиграют по порядку следования. */
+
+.chevron svg,
+.year-step svg { flex: none; width: 14px; height: 14px; }
+
+.fld .year-step,
+.editor .main-pane .fld .year-step {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  width: 22px;
+  min-width: 0;
+  overflow: hidden;
+  /* Линии-разделители не используются: вместо них применяется затухание у края input (ниже). */
+  border: 0;
+}
+
+.fld .year-step svg { display: block; }
+
+/* Стрелки переключаются ступенями по ширине самого поля, а не сжимаются плавно
+   (иконка 14px при ширине 8–12px деформировалась):
+     от 96px — 22px, иконка 14px;
+     72–95px — 18px, иконка 12px;
+     52–71px — 15px, иконка 10px (компактный вариант: в «Трек № [‹ 1 ›] из [‹ 39 ›]»
+               на узком редакторе каждому полю доступно около 55–70px);
+     менее 52px — скрыты, чтобы не занимать всё поле ввода. */
+
+@container fld (max-width: 95px) {
+  .fld .year-step,
+  .editor .main-pane .fld .year-step { width: 18px; }
+  .year-step svg { width: 12px; height: 12px; }
+}
+
+@container fld (max-width: 71px) {
+  .fld .year-step,
+  .editor .main-pane .fld .year-step { width: 15px; }
+  .year-step svg { width: 10px; height: 10px; }
+}
+
+@container fld (max-width: 51px) {
+  .fld .year-step,
+  .editor .main-pane .fld .year-step { display: none; }
+  .fld.stepped input { -webkit-mask-image: none; mask-image: none; }
+}
+
+/* Очень узкое поле: шеврон скрывается, чтобы сохранить область ввода. */
+
+@container fld (max-width: 52px) {
+  .chevron { display: none; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   УСТОЙЧИВОСТЬ РАСКЛАДКИ: общий проход
+   Правила только добавляют защитные свойства (min-width: 0, многоточие, перенос элементов управления,
+   фиксированная высота плеера) и не изменяют раскладку при обычных размерах окна.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Шапка трека и подписи слева: одна строка, переполнение скрывается тенью (см. выше) ── */
+
+.head-title-row > .head-title { flex: 0 1 auto; }
+
+/* ── Плеер: высота не зависит от наличия обложки ──
+   Обложка скрывается на узком редакторе. Список держит нижний отступ 76px.
+   Тост читает фактическую высоту полосы (--player-band), а не константу 54px. */
+
+/* ── Узкий редактор ── */
+
+@container editor (max-width: 340px) {
+  .player-skip,
+  .player-aux { width: 24px; height: 24px; }
+  .player-play { width: 28px; height: 28px; }
+  .player-seek { font-size: var(--fs-2xs); grid-template-columns: 26px minmax(0, 1fr) 26px; }
+  .player-volume:hover .player-volume-rail,
+  .player-volume.hot .player-volume-rail,
+  .player-volume:has(:focus-visible) .player-volume-rail { width: 72px; }
+  .player-volume .player-bar { width: 56px; }
+  .file-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px; }
+}
+
+/* Колонка обложки (если используется) не шире 40 % редактора. */
+
+/* ── Прокрутка: не передаётся родителю и окну ── */
+
+.groups,
+.file-pane,
+.note-pane,
+.st-nav,
+.settings-window .cmd-scroll-body,
+.hist-menu [data-slot="command-list"],
+.prop-table { overscroll-behavior: contain; }
+
+/* ── Ползунки прокрутки ──
+   Полоса 6px не требует blur(40px): такой радиус на каждом ползунке заметно нагружает GPU. */
+
+/* ── Меню не шире окна ── */
+
+/* ── Настройки: строка переносит элементы управления под текст ──
+   Описание не сжимается до нулевой ширины. */
+
+@media (max-width: 560px) {
+  [data-slot="dialog-content"].settings-window { --settings-side: 176px; }
+  .st-key,
+  .settings-select[data-slot="select-trigger"],
+  .settings-select[data-slot="select-trigger"]:hover,
+  .settings-select[data-slot="select-trigger"]:focus,
+  .settings-select[data-slot="select-trigger"][data-state="open"] { min-width: 96px; }
+}
+
+/* Тень по краю не зависит от режима уменьшения движения: это привязка к прокрутке, а не анимация по времени,
+   поэтому значение 0.01ms из общего правила не должно её затрагивать. */
+
+/* Правила выше по @container app учитывают ширину всего окна и не реагируют на перетаскивание боковой панели.
+   Те же условия, но по ширине самого редактора: */
+
+@container editor (max-width: 680px) {
+  .info-grid { flex: 1; min-width: 180px; }
+}
+
+/* ── ЗАТУХАНИЕ ПЕРЕД ШЕВРОНОМ В ПОЛЕ ──
+   Правый край input затухает вместо обрыва текста жёсткой линией у шеврона
+   (маска по самому input, поэтому результат не зависит от цвета фона поля). */
+
+.fld:has(.chevron) input {
+  -webkit-mask-image: linear-gradient(90deg, black calc(100% - 18px), transparent);
+  mask-image: linear-gradient(90deg, black calc(100% - 18px), transparent);
+}
+
+/* Шеврон скрыт (очень узкое поле): затухание не требуется. */
+
+@container fld (max-width: 52px) {
+  .fld:has(.chevron) input,
+  :where(.fld) input { -webkit-mask-image: none; mask-image: none; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ОТСТУПЫ НЕ ЗАВИСЯТ ОТ ШИРИНЫ БОКОВОЙ ПАНЕЛИ
+   Переменные --fx-pad-x, --fx-row-x, --fx-colgap и --fx-tab-x рассчитываются от ширины окна (vw),
+   а не редактора (cqw): при перетаскивании боковой панели отступы остаются неизменными.
+   Изменение линейное в диапазоне ширины окна 760–880px; при стандартной боковой панели (300px)
+   значения составляют 12→16, 10→12, 10→16 и 4→8.
+   Остальные отступы, ранее зависевшие от @container editor, имеют обычные фиксированные значения.
+   ════════════════════════════════════════════════════════════════ */
+
+@container editor (max-width: 440px) {
+  .file-folder-row .file-actions { gap: 8px; }
+}
+
+@container editor (max-width: 340px) {
+  .player { gap: 8px; padding-right: 8px; }
+  .player-seek { gap: 6px; }
+}
+
+/* ── РАЗДЕЛИТЕЛЬ ПЕРЕД ШЕВРОНОМ ──
+   Как у числовых полей «‹ 1 ›»: линия 1px цвета --field-line на всю высоту поля, от рамки до рамки, без отступов.
+   Рисуется псевдоэлементом по левому краю шеврона, чтобы не изменять разметку CompositeField и select-триггеров.
+   Скрывается вместе с шевроном (display: none у узкого поля). */
+
+.fld .chevron {
+  position: relative;
+}
+
+/* ── ЧИСЛОВЫЕ ПОЛЯ «‹ 1 ›» ──
+   Между кнопкой и числом расположен разделитель на всю высоту поля, от рамки до рамки, без отступов.
+   Ступени ширины по самому полю (@container fld):
+     от 72px — 24px;
+     56–71px — 20px;
+     менее 56px — кнопки скрыты, остаётся только ввод.
+   Поле «Год» шире, чем «Диск № из …» (до 128px), но кнопки у них одинаковые (24px),
+   а число расположено по центру между кнопками, поэтому при любой ширине input не смещается.
+   Левый край поля неподвижен: изменяется только правая сторона. */
+
+.fld.stepped:not(.narrow) {
+  flex: 0 1 128px;
+  width: auto;
+  max-width: 128px;
+}
+
+.fld.stepped > button.year-step.year-step {
+  position: relative;
+  width: 24px;
+}
+
+.fld.stepped .year-step::before,
+.fld.stepped .year-step::after {
+  content: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--field-line);
+  pointer-events: none;
+}
+
+@container fld (max-width: 71px) {
+  .fld.stepped > button.year-step.year-step { width: 20px; }
+}
+
+@container fld (max-width: 55px) {
+  .fld.stepped > button.year-step.year-step { display: none; }
+  .fld.stepped input { -webkit-mask-image: none; mask-image: none; }
+}
+
+/* ── КНОПКИ С КОНТЕКСТНЫМ МЕНЮ (отмена и повтор): без смещения при нажатии ──
+   Как у «+» в боковой панели и других кнопок, открывающих меню ([aria-haspopup="menu"] выше):
+   сама кнопка не масштабируется и не смещается. Radix блокирует указатель при открытии меню,
+   :active сбрасывается до отрисовки кадра, поэтому вместо геометрии используются вспышка фона
+   и пульсация иконки.
+   Селекторы: триггеры ContextMenu (data-slot="context-menu-trigger" устанавливает shadcn)
+   и кнопки .title-file-nav в заголовке окна. Для другой кнопки достаточно добавить класс .no-shift. */
+
+:is(button[data-slot="context-menu-trigger"], .title-file-nav .icon-btn, .no-shift, .icon-btn[aria-expanded]:not([aria-haspopup])) {
+  --press-scale: 1;
+  --press-shift: 0px;
+}
+
+/* Обычное нажатие (левая кнопка мыши): вспышка фона и пульсация иконки вместо смещения. */
+
+:is(button[data-slot="context-menu-trigger"], .title-file-nav .icon-btn, .no-shift, .icon-btn[aria-expanded]:not([aria-haspopup])):not(:disabled):active {
+  background: var(--fill-3);
+  color: var(--text);
+}
+
+:is(button[data-slot="context-menu-trigger"], .title-file-nav .icon-btn, .no-shift, .icon-btn[aria-expanded]:not([aria-haspopup])) svg {
+  transition: scale var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+:is(button[data-slot="context-menu-trigger"], .title-file-nav .icon-btn, .no-shift, .icon-btn[aria-expanded]:not([aria-haspopup])):not(:disabled):active svg {
+  scale: var(--press-icon);
+}
+
+/* Правая кнопка: меню открыто; та же одноразовая вспышка и пульсация, что у «+». */
+
+:is(button[data-slot="context-menu-trigger"], .title-file-nav .icon-btn, .no-shift, .icon-btn[aria-expanded]:not([aria-haspopup]))[data-state="open"] {
+  animation: press-flash 0.3s ease-out;
+}
+
+:is(button[data-slot="context-menu-trigger"], .title-file-nav .icon-btn, .no-shift, .icon-btn[aria-expanded]:not([aria-haspopup]))[data-state="open"] svg {
+  animation: press-icon 0.3s ease-out;
+}
+
+/* Кнопки «Отменить» и «Вернуть» (.icon-btn с aria-expanded, без aria-haspopup) открывают список истории
+   по правому щелчку. Список позиционируется по рамке кнопки, поэтому кнопка не должна масштабироваться
+   и смещаться при нажатии (выше они включены в :is(...) вместе с .no-shift).
+   Состояние «открыто» передаётся через aria-expanded, а не data-state; применяется та же вспышка. */
+
+.icon-btn[aria-expanded="true"]:not([aria-haspopup]) {
+  animation: press-flash 0.3s ease-out;
+}
+
+.icon-btn[aria-expanded="true"]:not([aria-haspopup]) svg {
+  animation: press-icon 0.3s ease-out;
+}
+
+@keyframes settings-spin { to { transform: rotate(360deg); } }
+
+.settings-mark {
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--white) 22%, transparent);
+  color: inherit;
+  border-radius: var(--r-xs);
+}
+
+/* Плавное сворачивание блоков (аккордеоны, группа операторов): анимируются высота, прозрачность и размытие. */
+
+.settings-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  filter: blur(6px);
+  transition:
+    grid-template-rows 260ms var(--ease-panel),
+    margin-top 260ms var(--ease-panel),
+    opacity 220ms ease,
+    filter 260ms ease;
+}
+
+.settings-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  filter: blur(0);
+}
+
+.settings-collapse > div {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Свёрнутый блок не оставляет промежутка на странице. */
+
+.settings-ops > .settings-collapse[data-open="false"] { margin-top: calc(var(--settings-gap) * -1); }
+
+@keyframes settings-max-pop {
+  from { opacity: 0; transform: scale(0.6) rotate(-12deg); }
+  to { opacity: 1; transform: none; }
+}

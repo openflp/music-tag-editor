@@ -1,0 +1,351 @@
+/* ════════════════════════════════════════════════════════════════
+   БОКОВАЯ ПАНЕЛЬ: список треков
+   Контейнер списка, область прокрутки и обвязка списка.
+   ════════════════════════════════════════════════════════════════ */
+
+.list-pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0 -10px;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.list-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ПРОКРУТКА: тени по краям и ползунки
+   Единый компонент для .list-*, .status-* и .cmd-*.
+   Тень появляется за 150 мс и исчезает за 600 мс.
+   Нативная полоса прокрутки скрыта; ползунок отрисовывается поверх содержимого (rail и thumb).
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Тени по краям ── */
+:is(.list-edge, .status-edge, .cmd-edge) {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+:is(.list-edge, .status-edge, .cmd-edge).on {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+
+:is(.list-edge, .cmd-edge) { left: 0; right: 0; }
+
+:is(.list-edge, .cmd-edge).top {
+  /* Линия непрозрачная: полупрозрачная пропускала прокручиваемое содержимое сквозь себя. */
+  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  top: 0;
+  height: var(--edge-shade-h);
+  background:
+    linear-gradient(var(--edge-line), var(--edge-line)) top / 100% 1px no-repeat,
+    linear-gradient(var(--edge-shade), transparent);
+}
+
+/* Тень списка sidebar — только сверху и снизу, без боковых теней, чтобы список не выглядел вставленной панелью
+   с отступами по бокам. Углы скруглены: сверху как у строк, снизу как у sidebar.
+   Видна, пока список прокручивается (у .list-edge есть .on), и гаснет вместе с ними. Сами .list-edge в sidebar
+   не рисуются — остаются только индикаторами состояния для :has().
+   В «дереве» верхняя тень начинается под прикреплёнными папками (--sticky-h). */
+.list-scroll > .list-edge { display: none; }
+
+.list-scroll::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: var(--r-item) var(--r-item) var(--r-panel) var(--r-panel);
+  box-shadow:
+    inset 0 var(--edge-shade-h) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade),
+    inset 0 calc(var(--edge-shade-h) * -1) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+/* «Дерево»: тень начинается под прикреплёнными папками. */
+.list-body[data-view="tree"] .list-scroll::after { top: var(--sticky-h, 0); }
+
+.list-scroll:has(.list-edge.on)::after {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+
+:is(.list-edge, .cmd-edge).bottom {
+  bottom: 0;
+  height: var(--edge-shade-h);
+  background: linear-gradient(transparent, var(--edge-shade));
+}
+
+/* Статус-бар: тень цвета стекла; присутствуют также горизонтальные края. */
+.status-edge { z-index: 3; }
+
+.status-edge.top,
+.status-edge.bottom { left: 0; right: 0; height: 16px; }
+
+.status-edge.top { top: 0; background: linear-gradient(var(--status-bg), transparent); }
+
+.status-edge.bottom { bottom: 0; background: linear-gradient(transparent, var(--status-bg)); }
+
+.status-edge.left,
+.status-edge.right { top: 0; bottom: 0; width: 22px; }
+
+.status-edge.left { left: 0; background: linear-gradient(to right, var(--status-bg), transparent); }
+
+.status-edge.right { right: 0; background: linear-gradient(to left, var(--status-bg), transparent); }
+
+/* ── Направляющие ── */
+:is(.list-rail, .list-rail-x, .cmd-rail, .cmd-rail-y, .cmd-rail-x, .status-rail-x) {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+:is(.list-rail, .cmd-rail-y) {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--sb-rail);
+}
+
+:is(.list-rail, .cmd-rail-y).cross { bottom: var(--sb-rail); }
+
+/* Ползунок списка sidebar ходит в пределах строк: не поднимается выше подсветки первой папки (отступ списка 10px
+   + 1px внутри строки) и не заезжает на скруглённый угол снизу. Высоту направляющей TrackSidebar измеряет сам. */
+.list-rail { top: 11px; }
+.list-rail:not(.cross) { bottom: 11px; }
+
+:is(.list-rail-x, .cmd-rail-x, .status-rail-x) {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--sb-rail);
+}
+
+:is(.list-rail-x, .cmd-rail-x, .status-rail-x).cross { right: var(--sb-rail); }
+
+/* ── Ползунки ──
+   Стекло без обводки: полупрозрачная заливка, содержимое под ползунком просвечивает.
+   Толщина анимируется width/height, т.к. transform занят позицией из JS. */
+:is(.list-thumb, .list-thumb-x, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x) {
+  position: absolute;
+  border: 0;
+  border-radius: var(--sb-radius);
+  background: var(--sb-bg);
+  -webkit-backdrop-filter: var(--sb-blur);
+  backdrop-filter: var(--sb-blur);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--sb-fade-out),
+    background-color var(--sb-grow),
+    width var(--sb-grow),
+    height var(--sb-grow);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Зона попадания на всю ширину направляющей, даже когда ползунок тонкий. */
+:is(.list-thumb, .list-thumb-x, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x)::before {
+  content: "";
+  position: absolute;
+}
+
+:is(.list-thumb, .status-thumb, .cmd-thumb-y) {
+  top: 0;
+  right: var(--sb-inset);
+  width: var(--sb-size);
+}
+
+:is(.list-thumb, .status-thumb, .cmd-thumb-y)::before {
+  top: 0;
+  bottom: 0;
+  right: calc(-1 * var(--sb-inset));
+  width: var(--sb-rail);
+}
+
+:is(.list-thumb-x, .status-thumb-x, .cmd-thumb-x) {
+  left: 0;
+  bottom: var(--sb-inset);
+  height: var(--sb-size);
+}
+
+:is(.list-thumb-x, .status-thumb-x, .cmd-thumb-x)::before {
+  left: 0;
+  right: 0;
+  bottom: calc(-1 * var(--sb-inset));
+  height: var(--sb-rail);
+}
+
+.list-thumb { will-change: transform, height; }
+.list-thumb-x { will-change: transform, width; }
+
+.list-body:hover .list-thumb,
+.list-body:hover .list-thumb-x,
+.list-rail.live .list-thumb,
+.list-rail-x.live .list-thumb-x,
+.status-scroll:hover .status-thumb,
+.status-scroll:hover .status-thumb-x,
+.list-rail.live .status-thumb,
+.status-rail-x.live .status-thumb-x,
+.cmd-scroll:hover .cmd-thumb-y,
+.cmd-scroll:hover .cmd-thumb-x,
+.cmd-rail.live .cmd-thumb-y,
+.cmd-rail.live .cmd-thumb-x {
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    opacity var(--sb-fade-in),
+    background-color var(--sb-grow),
+    width var(--sb-grow),
+    height var(--sb-grow);
+}
+
+:is(.list-thumb, .list-thumb-x, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x):is(:hover, .dragging) {
+  background: var(--sb-bg-hot);
+}
+
+:is(.list-thumb, .status-thumb, .cmd-thumb-y):is(:hover, .dragging) { width: var(--sb-size-hot); }
+
+:is(.status-thumb-x, .cmd-thumb-x):is(:hover, .dragging) { height: var(--sb-size-hot); }
+
+:is(.list-thumb, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x).dragging { cursor: grabbing; }
+
+/* ════════════════════════════════════════════════════════════════
+   СПИСОК ТРЕКОВ: шапка и элементы управления
+   Шапка списка, счётчик, кнопка очистки, индикатор загрузки, текстовые кнопки.
+   ════════════════════════════════════════════════════════════════ */
+
+.list-head {
+  display: grid;
+  grid-template-rows: 0fr;
+  padding: 0 16px;
+  min-height: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  transition: grid-template-rows 260ms ease, padding 260ms ease;
+}
+
+.list-head.on {
+  grid-template-rows: 1fr;
+  padding: 2px 16px 12px;
+  transition: grid-template-rows 220ms ease, padding 220ms ease;
+}
+
+.list-head > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  filter: blur(5px);
+  transition: opacity 240ms ease, filter 280ms ease;
+}
+
+.list-head.on > div {
+  opacity: 1;
+  filter: blur(0);
+  transition: opacity 260ms ease 40ms, filter 260ms ease 40ms;
+}
+
+.list-head-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.menu-check-off { opacity: 0; }
+
+.menu-check,
+.menu-check-off { margin-left: auto; }
+
+
+.list-clear {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.list-clear:hover { color: var(--text); }
+
+.list-clear:disabled { opacity: 0.4; }
+
+.list-spinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid var(--spinner-track);
+  border-top-color: currentcolor;
+  border-radius: 50%;
+  animation: cmd-spin 0.7s linear infinite;
+}
+
+/* Индикатор чтения перед числом файлов: раскрывается по ширине, а не вставляется кадром, поэтому число не прыгает.
+   Отрицательный margin гасит gap родителя, пока индикатор свёрнут. */
+.head-spin {
+  display: grid;
+  flex: none;
+  grid-template-columns: 0fr;
+  margin-right: -6px;
+  transition:
+    grid-template-columns 240ms var(--ease-panel) 80ms,
+    margin-right 240ms var(--ease-panel) 80ms;
+}
+.head-spin.on {
+  grid-template-columns: 1fr;
+  margin-right: 0;
+  transition: grid-template-columns 220ms var(--ease-panel), margin-right 220ms var(--ease-panel);
+}
+.head-spin > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 140ms var(--ease-std);
+}
+.head-spin.on > span {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-std) 60ms;
+}
+
+.text-btn,
+.lnk {
+  height: 28px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  padding: 2px;
+  font-size: var(--fs-sm);
+}
+
+.text-btn:hover,
+.lnk:hover { color: var(--link-hover); }

@@ -1,0 +1,179 @@
+// Строка папки в дереве, её контекстное меню и цепочка компактных сегментов.
+import { type CSSProperties, type ReactNode } from 'react'
+import { copyFolderPath, openFolderPath } from '@/features/editor/lib/copy'
+import { useEditor } from '@/features/editor/model/store'
+import { WORKSPACE, buildRows, type FolderSegment } from '@/features/editor/lib/folders'
+import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { Hint } from '@/components/ui/tooltip'
+import { FadeText } from '@/shared/ui/fade-text'
+import { ChevronRightIcon, CloseIcon, CopyIcon, FolderIcon } from '@/shared/ui/icons'
+import { useI18n } from '@/shared/i18n'
+import { Row, indentOf } from './list-model'
+import { guideStyle } from './TrackRow'
+
+// Атрибуты, по которым onContextMenu списка находит папку под курсором (меню общее на весь список, см. ниже).
+function folderAttrs(row: Extract<Row, { kind: 'folder' }>, part: FolderSegment, open: boolean, closable: boolean): Record<string, string> {
+  // data-folder-toggle: что сворачивает пункт меню. У любого сегмента цепочки это самая глубокая папка строки (row.dir),
+  // у сегмента остаются только собственные путь и имя для «показать в проводнике» и «копировать путь».
+  const attrs: Record<string, string> = {
+    'data-folder-dir': part.dir,
+    'data-folder-path': part.path,
+    'data-folder-name': part.name,
+    'data-folder-open': open ? '1' : '0',
+    'data-folder-toggle': row.dir
+  }
+  if (closable && part.dir === row.dir) attrs['data-folder-closable'] = '1'
+  return attrs
+}
+
+// Сегмент компактной цепочки («folder 1 / folder 2 / folder 3»). Цепочка — это одна строка, у которой раскрыта
+// или свёрнута самая глубокая папка (в ней лежат файлы или несколько подпапок, промежуточные папки пусты).
+// Поэтому клик по любому сегменту работает как клик по всей строке: раскрывает цепочку и показывает файлы, либо
+// сворачивает её. Раньше клик по среднему сегменту сворачивал именно его: хвост цепочки пропадал из названия,
+// а файлы не показывались. Отдельным у сегмента остаётся контекстное меню (путь и имя этой папки).
+function FolderPart({
+  part,
+  last,
+  row,
+  closable
+}: {
+  part: FolderSegment
+  last: boolean
+  row: Extract<Row, { kind: 'folder' }>
+  closable: boolean
+}) {
+  if (row.segments.length === 1) return <>{part.name}</>
+  return (
+    <>
+      <span className="folder-seg" {...folderAttrs(row, part, row.open, closable)}>
+        {part.name}
+      </span>
+      {last ? null : <span className="folder-sep" aria-hidden="true">/</span>}
+    </>
+  )
+}
+
+// Контекстное меню папки (и любого сегмента компактной цепочки): раскрыть или свернуть, показать в проводнике,
+// скопировать путь, для корня ещё и закрыть папку.
+// toggleDir — папка, которую сворачивает пункт меню: для сегмента цепочки это самая глубокая папка строки, а не сам сегмент.
+export type FolderTarget = { dir: string; toggleDir: string; path: string; name: string; open: boolean; closable: boolean }
+
+export function FolderMenuContent({ target }: { target: FolderTarget | null }) {
+  const toggle = useEditor((state) => state.toggleFolder)
+  const close = useEditor((state) => state.requestCloseFolder)
+  const { pack } = useI18n()
+  if (!target) return null
+  return (
+    <ContextMenuContent>
+      <ContextMenuItem onSelect={() => toggle(target.toggleDir)}>
+        <ChevronRightIcon />
+        {target.open ? pack.collapseFolder : pack.expandFolder}
+      </ContextMenuItem>
+      {target.path ? (
+        <>
+          <ContextMenuItem onSelect={() => void openFolderPath(target.path)}>
+            <FolderIcon />
+            {pack.folderInExplorer}
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => void copyFolderPath(target.path)}>
+            <CopyIcon />
+            {pack.copyFolderPath}
+          </ContextMenuItem>
+        </>
+      ) : null}
+      {target.closable ? (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem variant="destructive" onSelect={() => close(target.dir)}>
+            <CloseIcon />
+            {pack.closeFolder}
+          </ContextMenuItem>
+        </>
+      ) : null}
+    </ContextMenuContent>
+  )
+}
+
+// Действия строки папки (обновить, сортировка и фильтры, закрыть) видны только при наведении на строку или фокусе в ней.
+// Они лежат поверх правого края строки, а имя папки при этом освобождает им место (--folder-actions-w): строка не прыгает.
+export function FolderRow({
+  row,
+  dirty,
+  tools,
+  toolCount,
+  lit,
+  leaving,
+  entering,
+  loading,
+  stuck
+}: {
+  row: Extract<Row, { kind: 'folder' }>
+  dirty: boolean
+  tools: ReactNode
+  toolCount: number
+  lit: number
+  leaving: boolean
+  entering: boolean
+  loading: boolean
+  /** Строка прикреплена к верху списка: клик прокручивает к папке (по шевронy ещё и сворачивает её). */
+  stuck?: (toggleToo: boolean) => void
+}) {
+  const toggle = useEditor((state) => state.toggleFolder)
+  const close = useEditor((state) => state.requestCloseFolder)
+  const { pack } = useI18n()
+  const closable = row.root && row.dir !== WORKSPACE
+  const buttons = (row.root ? toolCount : 0) + (closable ? 1 : 0)
+  const style = {
+    paddingLeft: indentOf(row.depth),
+    '--folder-actions-w': `${buttons ? buttons * 24 + (buttons - 1) * 2 + 6 : 0}px`
+  } as CSSProperties
+  const motionClass = leaving ? ' track-out' : entering ? ' track-in' : ''
+  return (
+    <li
+      className={`folder-item${motionClass}`}
+      role="presentation"
+      style={guideStyle(row.depth, lit)}
+      data-lit={lit >= 0 ? '' : undefined}
+      aria-hidden={leaving ? true : undefined}
+      inert={leaving ? true : undefined}
+    >
+      <div className="track-clip">
+        <div className="folder-row" style={style} {...folderAttrs(row, row.segments.at(-1)!, row.open, closable)}>
+          <button type="button" className="folder-toggle" aria-expanded={row.open}
+            data-loading={loading ? '' : undefined}
+            tabIndex={stuck ? -1 : undefined}
+            onClick={(event) => (stuck ? stuck(event.target instanceof Element && event.target.closest('.folder-lead') !== null) : toggle(row.dir))}
+          >
+            <span className="folder-lead">
+              <ChevronRightIcon className="folder-chev" />
+              {loading ? <span className="list-spinner folder-spin" role="status" aria-label={pack.reading} /> : null}
+            </span>
+            {/* Точка несохранённых правок слева от имени и с той же анимацией, что у файлов (.head-dirty). */}
+            <span className={dirty ? 'head-dirty on' : 'head-dirty'}>
+              <span>
+                <span className="dirty" role={dirty ? 'img' : undefined} aria-label={dirty ? pack.dirty : undefined} aria-hidden={dirty ? undefined : true} />
+              </span>
+            </span>
+            <FadeText className={row.segments.length > 1 ? 'folder-name compact' : 'folder-name'}>
+              {row.segments.map((part, index) => (
+                <FolderPart key={part.dir} part={part} last={index === row.segments.length - 1} row={row} closable={closable} />
+              ))}
+            </FadeText>
+          </button>
+          {buttons ? (
+            <div className="folder-actions">
+              {row.root ? tools : null}
+              {closable ? (
+                <Hint label={pack.closeFolder} align="end">
+                  <button type="button" className="icon-btn" aria-label={`${pack.closeFolder}: ${row.name}`} onClick={() => close(row.dir)}>
+                    <CloseIcon />
+                  </button>
+                </Hint>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </li>
+  )
+}

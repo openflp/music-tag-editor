@@ -15,6 +15,7 @@ import {
   type WriteJob,
   type WriteResult
 } from '@shared/types'
+import { EXTRA_TAGS, type ExtraField } from '@shared/extra-tags'
 import { describeMedia } from './file-facts'
 import { InputError } from './paths'
 
@@ -105,8 +106,30 @@ function fileStamp(filePath: string): { size: number; createdMs: number; modifie
   }
 }
 
+function readExtra(tag: TagFile['tag']): Record<ExtraField, string> {
+  const source = tag as unknown as Record<string, unknown>
+  return Object.fromEntries(EXTRA_TAGS.map(([key, kind]) => {
+    const raw = source[key]
+    if (kind === 'a') return [key, Array.isArray(raw) ? raw.join('; ') : '']
+    if (kind === 'n') return [key, typeof raw === 'number' && Number.isFinite(raw) && raw !== 0 ? String(Math.round(raw * 1e6) / 1e6) : '']
+    return [key, typeof raw === 'string' ? raw : '']
+  })) as Record<ExtraField, string>
+}
+
+function writeExtra(tag: TagFile['tag'], patch: WriteJob['patch']): void {
+  const target = tag as unknown as Record<string, unknown>
+  for (const [key, kind] of EXTRA_TAGS) {
+    const value = patch[key]
+    if (value === undefined) continue
+    if (kind === 'a') target[key] = value.split(';').map((item) => item.trim()).filter(Boolean)
+    else if (kind === 'n') target[key] = value.trim() ? Number(value.replace(',', '.')) : key === 'beatsPerMinute' ? 0 : NaN
+    else target[key] = value
+  }
+}
+
 function readTags(tag: TagFile['tag']): TrackTags {
   return {
+    ...readExtra(tag),
     title: text(tag.title),
     artist: text(tag.performers?.[0]),
     album: text(tag.album),
@@ -206,6 +229,7 @@ function applyPatch(file: TagFile, job: WriteJob): void {
   if (patch.discTotal !== undefined) tag.discCount = patch.discTotal ?? 0
   if (patch.comment !== undefined) tag.comment = patch.comment
   if (patch.lyrics !== undefined) tag.lyrics = patch.lyrics
+  writeExtra(tag, patch)
   if (job.rhythm) {
     tag.beatsPerMinute = job.rhythm.bpm
     tag.initialKey = job.rhythm.initialKey

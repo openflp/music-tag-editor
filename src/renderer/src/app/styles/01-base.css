@@ -1,0 +1,66 @@
+/* ════════════════════════════════════════════════════════════════
+   БАЗОВЫЕ СТИЛИ
+   Выделение текста, сброс box-sizing, глобальный запрет выделения, базовые стили кнопок и полей, индикация фокуса, корневой контейнер приложения (.shell).
+   ════════════════════════════════════════════════════════════════ */
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Глобальный запрет выделения текста; для отдельных элементов выделение включается локально (например, .prop-row b). */
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  /* Полоса заголовка окна (над .cet-container) — цвета сайдбара (--panel); контент ниже красит .cet-container. */
+  background: var(--panel);
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizelegibility;
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+
+button { cursor: pointer; }
+
+button:disabled { opacity: 0.45; cursor: default; }
+
+/* Подсказка в поле на ступень бледнее подписей: пустое поле не путается с заполненным. */
+input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
+
+button:focus-visible,
+.drop:focus-visible,
+.empty-stage:focus-visible,
+.resizer:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+/* Корневой контейнер приложения: контейнерный контекст app, вертикальная flex-раскладка. */
+.shell {
+  container: app / size;
+  position: relative;
+  -webkit-app-region: no-drag;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  min-height: 0;
+  min-width: 0;
+  overflow: visible;
+}
+
+input,
+textarea {
+  user-select: none;
+  -webkit-user-select: none;
+}

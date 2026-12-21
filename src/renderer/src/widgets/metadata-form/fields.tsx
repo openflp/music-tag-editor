@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEv
 import { Popover } from 'radix-ui'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
+import { keepOpenForMenus } from '@/shared/lib/keep-open'
 import { FadeText } from '@/shared/ui/fade-text'
 import { HelpTip } from '@/shared/ui/help-tip'
 import { CheckIcon, ChevronDownIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
@@ -26,9 +27,10 @@ interface CompositeProps {
   getOptions?: () => Counted[]
   history?: string[]
   multiline?: boolean
+  note?: string
 }
 
-export function CompositeField({ label, value, mixed, disabled, onChange, combo, getOptions, history = [], multiline }: CompositeProps) {
+export function CompositeField({ label, value, mixed, disabled, onChange, combo, getOptions, history = [], multiline, note }: CompositeProps) {
   const id = useId()
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -72,7 +74,7 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
   }
 
   return (
-    <div className={multiline ? 'form-row top' : 'form-row'}>
+    <div className={multiline ? 'form-row top' : 'form-row'} title={note}>
       <label className="form-label" htmlFor={id}>
         <FadeText>{label}</FadeText>
       </label>
@@ -102,6 +104,7 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
               }}
               onCloseAutoFocus={(event) => event.preventDefault()}
               onFocusOutside={(event) => event.preventDefault()}
+              onInteractOutside={keepOpenForMenus}
             >
               <Command>
                 <CommandInput ref={searchRef} onValueChange={setQuery} placeholder={pack.historySearch} aria-label={pack.historySearch} />

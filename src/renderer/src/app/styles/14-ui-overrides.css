@@ -1,0 +1,627 @@
+/* ════════════════════════════════════════════════════════════════
+   ТАБЛИЦА СВОЙСТВ
+   Таблица свойств на вкладке «Информация».
+   ════════════════════════════════════════════════════════════════ */
+
+.prop-table {
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 4px 0;
+  background: transparent;
+}
+
+.prop-table::-webkit-scrollbar { display: none; }
+
+.prop-row {
+  display: grid;
+  grid-template-columns: minmax(72px, min(140px, 40%)) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-height: 32px;
+  margin: 0 4px;
+  padding: 5px 10px 5px 7px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+}
+
+.prop-row:hover,
+.prop-row.active { background: var(--fill-1); }
+
+.prop-row .copy-swap {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  vertical-align: top;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.prop-row:hover .copy-swap,
+.prop-row:focus-within .copy-swap,
+.prop-row.active .copy-swap,
+.prop-row .copy-swap.copied {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.prop-row span,
+.prop-row b { line-height: 22px; }
+
+.prop-row span { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+
+.prop-row b { font-weight: 500; overflow-wrap: anywhere; }
+
+.info-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.info-pane .icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-btn-sm);
+}
+
+.info-tools { display: flex; gap: 2px; }
+
+.prop-row .info-spinner {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  display: inline-block;
+  vertical-align: top;
+  border: 2px solid var(--spinner-track);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: cmd-spin 0.7s linear infinite;
+}
+
+.info-pane .info-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+}
+
+.info-pane .info-scroll .cmd-edge.top {
+  height: var(--edge-shade-h);
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  /* линия 1px над тенью: отделяет прокручиваемую таблицу от вкладок, пока она прокручена */
+  background:
+    linear-gradient(var(--edge-line), var(--edge-line)) top / 100% 1px no-repeat,
+    linear-gradient(var(--edge-shade), transparent);
+}
+
+.info-pane .info-scroll .cmd-edge.bottom {
+  height: var(--edge-shade-h);
+  background: linear-gradient(rgb(0, 0, 0, 0), var(--edge-shade));
+  border-radius: 0 0 var(--r-card) var(--r-card);
+}
+
+.info-pane .info-scroll .cmd-rail-y {
+  top: 8px;
+  right: 3px;
+  bottom: 8px;
+}
+
+.info-pane .info-scroll .cmd-rail-x {
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+}
+
+@container app (max-height: 760px) {
+  .info-cell { padding: 6px 12px; }
+}
+
+@container app (max-width: 980px) {
+  .info-grid { flex: 1; min-width: 180px; }
+  .status-right { display: none; }
+}
+
+@container app (max-width: 760px) {
+  [data-slot="toast-viewport"] { width: calc(100% - 16px); right: 8px; }
+}
+
+/* Раскладка «обложка и поля» определяется шириной редактора, а не окна, поскольку боковая панель занимает 300px. */
+
+/* Вкладка «Основное» не перестраивается и не изменяется скачкообразно: каждая величина линейно зависит
+   от размера редактора (ширина — cqw у .editor, высота — cqh у .shell) между двумя границами
+   и ограничена функцией clamp().
+   Формула: min + (размер − нижняя граница) × наклон, где наклон = (max − min) / диапазон.
+   Токены объявлены на .editor и подставляются в потомках, поэтому cqw и cqh вычисляются
+   относительно нужных контейнеров. */
+
+.editor .track-head { min-height: var(--fx-top); padding-inline: var(--fx-pad-x); }
+
+.editor .stage { padding: var(--fx-stage-top) var(--fx-pad-x) 0; }
+
+.editor .sheet > .sheet-tabs { height: var(--fx-tabs-h); margin-bottom: var(--fx-gap); }
+
+.editor .sheet > .sheet-tabs > .sheet-tab { padding-inline: var(--fx-tab-x); }
+
+.editor .main-pane { gap: var(--fx-gap); }
+
+.editor .group-split,
+.editor .group-body { gap: var(--fx-colgap); }
+
+.editor .main-pane .group-head {
+  min-height: var(--fx-head);
+  padding-bottom: clamp(2px, calc(var(--fx-head) - 22px), 6px);
+  padding-inline: var(--fx-row-x);
+}
+
+.editor .main-pane .form-row {
+  min-height: var(--fx-row);
+  padding-block: calc((var(--fx-row) - var(--fx-fld)) / 2);
+  padding-inline: var(--fx-row-x);
+}
+
+.editor .main-pane .fld:not(.area) { height: var(--fx-fld); }
+
+.editor .main-pane .fld.stepped.narrow { min-width: calc(36px + var(--fx-step) * 1.27); }
+
+.editor .main-pane .year-step {
+  width: var(--fx-step);
+  min-width: 0;
+  overflow: hidden;
+  border-left-width: min(1px, var(--fx-step));
+  border-right-width: min(1px, var(--fx-step));
+}
+
+@container editor (max-width: 440px) {
+  .file-folder-row .file-actions { gap: 4px; }
+  .player-art { display: none; }
+}
+
+@container editor (max-width: 340px) {
+  .player { gap: 4px; padding-right: 6px; }
+  .player-seek { grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 4px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ТЕМА: скругления и акцентный цвет
+   Блок расположен в конце файла и переопределяет базовые правила выше
+   (список и редактор стыкуются без отступов и скруглений).
+   Настраивается токенами :root: --r-*, --accent*, --on-accent.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Панели ── */
+
+.sidebar,
+.editor { border-radius: var(--r-panel); }
+
+/* ── Заголовок окна ── */
+
+/* ── Кнопки ── */
+
+.icon-btn,
+.icon-check { border-radius: var(--r-btn); }
+
+/* ── Поля ввода ── */
+
+.fld,
+.mask-token,
+.st-input,
+.st-key,
+.st-step { border-radius: var(--r-ctl); }
+
+/* ── Блоки ── */
+
+.group-card,
+.export-scope,
+.info-grid,
+.note-editor,
+.info-pane .info-scroll,
+.error-list,
+.cover-preview { border-radius: var(--r-card); }
+
+/* ── Список треков ── */
+
+/* ── Плеер, статус-бар, тосты, диалог ── */
+
+/* ── Меню и выпадающие списки: стекло ── */
+
+[data-slot="toast"],
+.side-status { border-color: var(--hairline-strong); }
+
+/* Тост и статус-бар: более прозрачное стекло и светлая кромка. */
+
+/* Непросвечивающая подложка: полупрозрачное стекло иначе показывает текст тоста под ним. */
+
+/* ── Режим «уменьшить прозрачность»: сплошные поверхности ── */
+
+/* ════════════════════════════════════════════════════════════════
+   ВКЛАДКИ
+   Полоса вкладок в форме «pill» без скользящего индикатора (не используются --tabs и :has):
+   активная вкладка окрашивается самостоятельно, количество вкладок не ограничено.
+   ════════════════════════════════════════════════════════════════ */
+
+.sheet-tabs > .sheet-tab:not([data-active]):not([data-state='active']):hover {
+  color: var(--text);
+  background: var(--fill-1);
+}
+
+.sheet-tabs > .sheet-tab[data-active],
+.sheet-tabs > .sheet-tab[data-state='active'] {
+  color: var(--on-accent);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Акцентная «таблетка» одна и скользит под активной вкладкой (положение и ширину задаёт SheetTabs через
+   --ind-x и --ind-w), как у переключателя «список / дерево». Лёгкий перелёт в кривой даёт ощущение пружины. */
+.sheet-tabs::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--ind-w, 0px);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  translate: var(--ind-x, 0px) 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sheet-tabs[data-ind]::before { opacity: 1; }
+
+/* Плавность включается после первой раскладки (data-animate), иначе индикатор «приезжает» при монтировании. */
+.sheet-tabs[data-animate]::before {
+  transition:
+    translate 320ms cubic-bezier(0.3, 1.25, 0.5, 1),
+    width 320ms var(--ease-panel),
+    opacity 160ms var(--ease-std);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ВКЛАДКА «ИНФОРМАЦИЯ»: таблица
+   Таблица на фоне --bg с рамкой 1px.
+   ════════════════════════════════════════════════════════════════ */
+
+.info-pane .prop-table { background: transparent; }
+
+.info-pane .prop-row {
+  margin: 0;
+  padding: 8px var(--st-pad);
+  border: 0;
+  border-radius: 0;
+
+  transition: background-color 0.14s ease;
+}
+
+.info-pane .prop-row:hover,
+.info-pane .prop-row.active {
+  background: var(--st-card-hover);
+}
+
+.info-section-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 12px 0 12px;
+  background: transparent;
+  transition: background-color 0.14s ease;
+}
+
+.info-section.over-before > .info-section-head { box-shadow: inset 0 2px 0 var(--link); }
+
+.info-section.over-after { box-shadow: inset 0 -2px 0 var(--link); }
+
+.info-section.dragging { opacity: 0.45; }
+
+.info-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: 600 var(--fs-sm)/22px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.info-section-toggle span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.info-section-head:hover { background: var(--st-card-hover); }
+
+.info-section.dragging > .info-section-head:hover { background: transparent; }
+
+.info-section-toggle:focus-visible,
+.info-grip:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.info-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+
+.info-chevron.open { transform: rotate(90deg); }
+
+.info-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.info-grip:hover { color: var(--text); }
+
+.info-grip svg { display: block; width: 16px; height: 16px; }
+
+.info-grip:active { cursor: grabbing; }
+
+/* ════════════════════════════════════════════════════════════════
+   ВКЛАДКА «ИНФОРМАЦИЯ»: верхняя граница таблицы
+   Верхняя тень-край (.cmd-edge.top) рисовала дополнительную линию 1px поверх рамки,
+   и суммарная толщина достигала 2px. Оставлена только мягкая тень.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Разделы — карточки без рамки с зазором между ними; внизу запас под плеер (как у .groups). */
+.info-pane .info-scroll .prop-table {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--st-pad) var(--fx-pad-x, var(--st-pad)) 76px;
+}
+
+.editor:has(.player.player-off) .info-pane .info-scroll .prop-table,
+.editor:not(:has(.player)) .info-pane .info-scroll .prop-table { padding-bottom: 16px; }
+
+.info-pane .info-section {
+  flex: none;
+  border-radius: var(--r-card);
+  background: var(--st-card-bg);
+  overflow: hidden;
+}
+
+/* Линия между строками раздела (и между заголовком и первой строкой): отступы --st-pad, как в настройках.
+   Строки раздела — дети .info-section-body внутри Collapse, поэтому линию рисует каждая из них. */
+.info-section-body > * { position: relative; }
+
+.info-section-body > *::before,
+.group-card > .form-row + .form-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--st-pad);
+  left: var(--st-pad);
+  height: 1px;
+  background: var(--st-divider);
+  pointer-events: none;
+}
+
+/* У первой строки линии нет: между заголовком раздела (шеврон и название) и первой строкой разделитель не нужен. */
+.info-section-body > :first-child::before { display: none; }
+
+/* Значения доступны для выделения мышью, поскольку глобально задано * { user-select: none }. */
+
+.info-pane .prop-row b {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.info-pane .prop-row b .copy-swap { cursor: pointer; }
+
+/* ════════════════════════════════════════════════════════════════
+   ПОДСКАЗКИ (TOOLTIP)
+   ════════════════════════════════════════════════════════════════ */
+
+.tip-bubble .tip-label { overflow-wrap: anywhere; }
+
+.tip-bubble:not(:has(.tip-keys)) {
+  padding: 7px 11px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.tip-bubble[data-side='top']    { --tip-y: 4px; }
+
+.tip-bubble[data-side='bottom'] { --tip-y: -4px; }
+
+.tip-bubble[data-side='left']   { --tip-x: 4px; }
+
+.tip-bubble[data-side='right']  { --tip-x: -4px; }
+
+.tip-bubble[data-state='closed'] {
+  animation: tip-pop-out 100ms ease-in forwards;
+}
+
+.tip-label { min-width: 0; }
+
+.tip-keys {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  /* gap не задаём: зазор 1px между клавишами берётся из [data-slot="kbd-group"], как в command. */
+}
+
+@keyframes tip-pop-in {
+  from { opacity: 0; transform: translate(var(--tip-x, 0), var(--tip-y, 0)) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes tip-pop-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: scale(0.97); }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   СОЧЕТАНИЯ КЛАВИШ (KBD)
+   ════════════════════════════════════════════════════════════════ */
+
+/* Одна клавиша — плитка без рамки одного цвета. Сочетание (KbdGroup) — цельный блок с общим фоном и
+   скруглением: клавиши внутри без собственного фона, между ними разделитель 1px. */
+[data-slot="kbd"],
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  /* Шрифт кладёт прописные буквы и цифры выше середины строки: добавленный сверху 2px сдвигает текст на 1px вниз. */
+  padding: 2px 6px 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--kbd-bg, var(--fill-2));
+  color: var(--text-2);
+  font: 600 var(--fs-xs)/1 var(--font);
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+[data-slot="kbd-group"] {
+  display: inline-flex;
+  align-items: stretch;
+  /* Между клавишами настоящий прозрачный зазор 1px: сквозь него виден фон под сочетанием. */
+  gap: 1px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+}
+
+[data-slot="kbd-group"] > :is([data-slot="kbd"], kbd) { border-radius: 0; }
+[data-slot="kbd-group"] > :is([data-slot="kbd"], kbd):first-child { border-radius: var(--r-xs) 0 0 var(--r-xs); }
+[data-slot="kbd-group"] > :is([data-slot="kbd"], kbd):last-child { border-radius: 0 var(--r-xs) var(--r-xs) 0; }
+[data-slot="kbd-group"] > :is([data-slot="kbd"], kbd):only-child { border-radius: var(--r-xs); }
+
+.tip-bubble {
+  --kbd-bg: var(--fill-2);
+}
+
+.tip-bubble [data-slot="kbd"],
+.tip-bubble kbd {
+  color: var(--text);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   АНИМАЦИЯ ВКЛАДОК
+   Затрагивается только полоса вкладок; содержимое не изменяется.
+   Активная вкладка плавно заполняется цветом при выборе, неактивная так же плавно возвращается
+   к исходному состоянию.
+   ════════════════════════════════════════════════════════════════ */
+
+@keyframes sheet-tab-on {
+  from { background-color: rgb(var(--accent-rgb) / 0); }
+  to   { background-color: var(--accent); }
+}
+
+/* Вкладки внутри command используют ту же анимацию, что и .sheet-tab. */
+
+/* ════════════════════════════════════════════════════════════════
+   ПЛЕЕР: акцентная заливка
+   Прогресс и громкость заливаются акцентным цветом.
+   Кнопки play, prev/next и ползунок остаются нейтральными.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Кнопка play/stop всегда круглая; специфичность выше, чем у .icon-btn из темы, чтобы правило не переопределялось. */
+
+.player .player-play { border-radius: var(--r-pill); }
+
+/* Ползунок плеера также окрашен в акцентный цвет, в том числе при наведении. */
+
+.player-bar-thumb,
+.player-bar:hover .player-bar-thumb,
+.player-bar.hot .player-bar-thumb,
+.player-volume.hot .player-bar-thumb,
+.player-bar:has(input:focus-visible) .player-bar-thumb { background: var(--link); }
+
+/* ════════════════════════════════════════════════════════════════
+   КНОПКИ: иконка + текст, вертикальное центрирование
+   Применяется к .btn (например, «Загрузить пакет», «Сохранить образец»).
+   Иконка 14px под текст 12–13px, единый gap, меньший отступ со стороны иконки,
+   текст центрируется по высоте прописных.
+   ════════════════════════════════════════════════════════════════ */
+
+.btn,
+.st-actions button,
+.st-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.btn > span,
+.btn > b,
+.st-actions button > span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.btn > svg,
+.st-actions button > svg {
+  flex: none;
+  display: block;
+  margin: 0;
+}
+
+/* Толщину контура задаёт сам компонент иконки (shared/ui/icons): здесь её не перебиваем. */
+.btn > svg {
+  width: var(--btn-icon);
+  height: var(--btn-icon);
+}
+
+/* Сторона с иконкой получает меньший отступ — иконка визуально легче буквы.
+   :last-child / :only-child не используются: CSS не видит текстовые узлы,
+   и кнопка «иконка + текст» без обёртки превращалась в квадрат. */
+.btn:has(> svg:first-child) { padding-inline-start: var(--btn-pad-icon); }
+.btn:has(> span:first-child + svg:last-child) { padding-inline-end: var(--btn-pad-icon); }
+.btn.icon-only { padding-inline: 0; aspect-ratio: 1; }
+
+/* Подпись кнопки: строка высотой во всё внутреннее поле кнопки (высота минус рамка 1px сверху и снизу).
+   Раньше текст обрезался по высоте прописных (text-box) и сдвигался на top: 1px: поправка была подобрана под
+   один размер кнопки и один масштаб экрана, поэтому в других кнопках подпись оказывалась ниже центра на 1–3px.
+   Теперь положение задаёт только строка: без text-box, без position/top и без подгонки под браузер. */
+.btn > span,
+.btn > b {
+  text-box: normal;
+  position: static;
+  top: auto;
+  padding: 0;
+  height: calc(var(--btn-h) - 2px);
+  line-height: calc(var(--btn-h) - 2px);
+}

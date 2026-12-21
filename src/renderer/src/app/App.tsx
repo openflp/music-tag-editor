@@ -7,21 +7,28 @@ import { MetadataForm } from '@/widgets/metadata-form/MetadataForm'
 import { Player } from '@/widgets/player/Player'
 import { TrackHeader, SaveDialogs } from '@/widgets/save-bar/SaveBar'
 import { Toaster } from '@/components/ui/toast'
+// Правая панель временно скрыта (код сохранён): вернуть — раскомментировать импорт и <RightPanel> ниже,
+// а также кнопку RightPanelToggle в widgets/chrome/titlebar.tsx.
+// import { RightPanel } from '@/widgets/right-panel/RightPanel'
 import { TrackSidebar } from '@/widgets/track-sidebar/TrackSidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useQuickPick } from '@/widgets/chrome/quick-pick'
 import { CommandPalette, DragOverlay, EmptyStage, SidebarResizer, TitleBar } from '@/widgets/chrome/Chrome'
 import { EditMenu } from '@/widgets/chrome/edit-menu'
 import {
   readPlayerOpen,
+  readRightPanelOpen,
   readSidebarOpen,
   readSidebarWidth,
   writePlayerOpen,
+  writeRightPanelOpen,
   writeSidebarOpen,
   writeSidebarWidth
 } from '@/widgets/chrome/sidebar-layout'
 import { loadAppSettings } from '@/features/settings/app-settings'
 import { shortcutMatches, syncShortcuts } from '@/features/settings/prefs'
-import { syncLocale } from '@/shared/i18n'
+import { getPack, syncLocale } from '@/shared/i18n'
+import { openNewPicker } from '@/widgets/chrome/new-picker'
 
 // Сообщения об ошибках при перетаскивании файлов в окно. Текст задан по-русски как ключ: notify() переводит его
 // через словарь в @/shared/i18n (dropNoTrack, errCoverImage, errText, pathFail, errFormat).
@@ -69,12 +76,16 @@ export function App() {
   useEditorBindings()
   const loading = useEditor((state) => state.loading)
   const hasTracks = useEditor((state) => state.tracks.length > 0)
-  const openDialog = useEditor((state) => state.openDialog)
-  const openFolder = useEditor((state) => state.openFolder)
   const openRecentFolder = useEditor((state) => state.openRecentFolder)
   const [dropMode, setDropMode] = useState<DropMode | null>(null)
   const [dropCount, setDropCount] = useState(0)
   const [palette, setPalette] = useState(false)
+  const [rightPanelOpen, setRightPanelOpen] = useState(readRightPanelOpen)
+  // openQuickPick() можно вызвать откуда угодно: палитра откроется сама.
+  const quickPick = useQuickPick()
+  useEffect(() => {
+    if (quickPick) setPalette(true)
+  }, [quickPick])
   const [sidebar, setSidebar] = useState(readSidebarWidth)
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [playerOpen, setPlayerOpen] = useState(readPlayerOpen)
@@ -136,6 +147,10 @@ export function App() {
   }, [playerOpen])
 
   useEffect(() => {
+    writeRightPanelOpen(rightPanelOpen)
+  }, [rightPanelOpen])
+
+  useEffect(() => {
     writeSidebarWidth(sidebar)
   }, [sidebar])
 
@@ -145,12 +160,18 @@ export function App() {
     if (playCommand?.type === 'play') setPlayerOpen(true)
   }, [playCommand])
 
-  // Глобальное сочетание клавиш для открытия и закрытия командной палитры.
+  // Глобальные сочетания клавиш: командная палитра и «Новое».
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shortcutMatches('palette', event)) {
         event.preventDefault()
         setPalette((open) => !open)
+        return
+      }
+      // «Новое»: выбор файлов или папки в командной палитре.
+      if (shortcutMatches('new', event)) {
+        event.preventDefault()
+        if (!event.repeat) openNewPicker(getPack())
       }
     }
     window.addEventListener('keydown', onKey)
@@ -303,10 +324,12 @@ export function App() {
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
           playerOpen={playerOpen}
           onTogglePlayer={() => setPlayerOpen((open) => !open)}
+          rightPanelOpen={rightPanelOpen}
+          onToggleRightPanel={() => setRightPanelOpen((open) => !open)}
         />
         <div className={sidebarOpen ? 'workspace' : 'workspace sidebar-closed'}>
-          <TrackSidebar loading={loading} collapsed={!sidebarOpen} />
-          <SidebarResizer width={sidebar} onWidth={setSidebar} collapsed={!sidebarOpen} />
+          <TrackSidebar loading={loading} collapsed={!sidebarOpen} onPalette={() => setPalette(true)} />
+          <SidebarResizer width={sidebar} onWidth={setSidebar} onOpenChange={setSidebarOpen} collapsed={!sidebarOpen} />
           <div className={`${playerOpen ? 'editor player-on' : 'editor'}${opening ? ' is-opening' : ''}`}>
             {phase === 'editor' ? (
               <>
@@ -316,8 +339,6 @@ export function App() {
             ) : (
               <EmptyStage
                 leaving={phase === 'leaving'}
-                onOpenFiles={() => void openDialog()}
-                onOpenFolder={() => void openFolder()}
                 onOpenRecent={(path) => void openRecentFolder(path)}
               />
             )}
@@ -325,10 +346,11 @@ export function App() {
             <SaveDialogs />
             <Toaster />
           </div>
+          {/* Правая панель временно скрыта: <RightPanel open={rightPanelOpen} onOpenChange={setRightPanelOpen} /> */}
         </div>
         <DragOverlay mode={dropMode} count={dropCount} />
         <EditMenu />
-        <CommandPalette open={palette} onClose={() => setPalette(false)} sidebarOpen={sidebarOpen} playerOpen={playerOpen} />
+        <CommandPalette open={palette} onClose={() => setPalette(false)} />
       </div>
     </TooltipProvider>
   )

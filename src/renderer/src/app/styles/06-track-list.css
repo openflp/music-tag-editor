@@ -1,0 +1,562 @@
+/* ════════════════════════════════════════════════════════════════
+   СПИСОК ТРЕКОВ: виртуализация и анимация строк
+   Контейнер списка, окно виртуализации, индикатор перетаскивания, появление и скрытие строк.
+   ════════════════════════════════════════════════════════════════ */
+
+.track-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  /* Сверху и снизу одинаковый отступ 10px внутри прокрутки; TrackSidebar читает оба (metrics.head / tail). */
+  --list-pad: 10px;
+  padding: var(--list-pad);
+  /* Только вертикальная прокрутка: горизонтальной в sidebar нет, глубокие строки дерева умещаются по ширине,
+     длинные имена затухают (FadeText). */
+  overflow: hidden auto;
+  /* Виртуальный список самостоятельно смещает окно строк (.track-window). Браузерный scroll anchoring
+     изменял бы scrollTop поверх этого смещения и создавал обратную связь между окном и прокруткой,
+     поэтому он отключён. */
+  overflow-anchor: none;
+  scrollbar-width: none;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Прикреплённые папки: нулевой по высоте контейнер с position: sticky внутри прокручиваемого списка;
+   слоты (по строке на родителя) лежат в нём абсолютно и закрывают прокручиваемое содержимое сплошным фоном. */
+.track-sticky {
+  position: sticky;
+  /* sticky отсчитывает top с учётом padding списка: папки прилипают там же, где стоят до прокрутки, и не сдвигаются. */
+  top: 0;
+  z-index: 3;
+  flex: none;
+  height: 0;
+  min-width: 0;
+  /* Слоты ниже по уровню лежат под родителем (z-index в StickyFolders): выталкиваемый уходит под него. */   /* без горизонтальной прокрутки: ширина дерева (--tree-min) не растягивает список */
+  pointer-events: none;
+}
+
+/* Полоса отступа над прикреплёнными папками: под ней не видно прокручиваемых строк. */
+.track-sticky:not(:empty)::before {
+  content: "";
+  position: absolute;
+  z-index: 7;   /* выше слотов (до STICKY_MAX = 6) */
+  top: calc(-1 * var(--list-pad));
+  right: calc(-1 * var(--list-pad));
+  left: calc(-1 * var(--list-pad));
+  height: calc(var(--list-pad) + 1px);   /* +1px внахлёст на первый слот */
+  background: var(--edge-surface);
+  pointer-events: auto;
+}
+
+.sticky-slot {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  list-style: none;
+  background: var(--edge-surface);
+  pointer-events: auto;
+  will-change: transform;
+}
+
+/* Против щели между слотами при дробной прокрутке: фон выступает на 1px только вверх. Там он лежит под родителем
+   (z-index ниже) и виден лишь в самой щели; выступ вниз разрывал бы направляющие линии следующего слота. */
+.sticky-slot { box-shadow: 0 -1px var(--edge-surface); }
+
+/* Своей тени у прикреплённых папок нет: тень списка (05-sidebar.css) в «дереве» начинается прямо под ними
+   (--sticky-h из StickyFolders) — со скруглёнными верхними углами, переходящими в боковые тени без излома. */
+
+.track-canvas {
+  position: relative;
+  flex: none;
+  width: 100%;
+  /* Горизонтальной прокрутки нет: ширина дерева (--tree-min из TrackSidebar) больше не растягивает список. */
+  min-width: 0;
+}
+
+/* Высота canvas и transform окна задаются компонентом TrackSidebar (paintWindow). */
+
+.track-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  will-change: transform;
+}
+
+.drag-line {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  height: 2px;
+  margin: 0;
+  display: none;
+  pointer-events: none;
+  background: var(--link);
+  border-radius: 1px;
+  z-index: 2;
+}
+
+.track-row.dragging {
+  opacity: 0.4;
+  scale: 1;
+  translate: none;
+}
+
+.track-item {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-bottom: 2px;
+}
+
+.track-clip { min-width: 0; min-height: 0; }
+
+/* Дерево папок: строка папки той же высоты, что строка файла (окно списка считает по ROW). */
+.folder-item { display: grid; grid-template-rows: 1fr; --item-gap: 0px; }
+.folder-row { display: flex; align-items: center; height: 32px; min-width: 0; }
+.folder-toggle,
+.folder-close {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--r-item);
+  background: none;
+  color: var(--text-2);
+}
+/* Слева 10px (4px margin вне подсветки и 6px padding внутри), как у кнопок «Новый» и «Поиск»: шеврон папки на одной вертикали с их иконками, имя — с их подписью. */
+.folder-toggle { flex: 1; gap: var(--sp-2); height: 30px; min-width: 0; margin-left: 4px; padding: 0 var(--sp-2) 0 6px; text-align: left; }
+.folder-toggle:hover,
+.folder-close:hover { background: var(--fill-1); color: var(--text); }
+.folder-toggle svg,
+.folder-close svg { flex: none; width: 16px; height: 16px; }
+
+/* Шеврон один и тот же: раскрытая папка поворачивает его на 90°, а не подменяет другой иконкой.
+   Поворот идёт свойством rotate, поэтому не мешает scale и translate эффекта нажатия. */
+.folder-toggle .folder-chev {
+  rotate: 0deg;
+  transition: rotate 160ms var(--ease-std), color 160ms var(--ease-std);
+}
+.folder-toggle[aria-expanded="true"] .folder-chev { rotate: 90deg; }
+.folder-name { flex: 0 1 auto; min-width: 0; font-weight: 600; }
+/* Начало строки папки: шеврон и (пока папка читается) индикатор лежат друг на друге. Индикатор виден,
+   пока курсор не над строкой; при наведении или фокусе он гаснет, а на его месте появляется шеврон. */
+.folder-lead { display: grid; flex: none; width: 16px; height: 16px; place-items: center; }
+.folder-lead > * { grid-area: 1 / 1; }
+.folder-spin { transition: opacity 140ms var(--ease-std); }
+.folder-toggle[data-loading] .folder-chev { opacity: 0; }
+.folder-toggle[data-loading] .folder-chev { transition: rotate 160ms var(--ease-std), color 160ms var(--ease-std), opacity 140ms var(--ease-std); }
+.folder-toggle[data-loading]:is(:hover, :focus-visible) .folder-chev { opacity: 1; }
+.folder-toggle[data-loading]:is(:hover, :focus-visible) .folder-spin { opacity: 0; }
+
+/* Точка правок папки: слева от имени, анимация та же, что у файлов. Отрицательный margin гасит лишний gap,
+   пока точка свёрнута (ширина 0), поэтому расстояние от шеврона до имени не меняется. */
+.folder-toggle > .head-dirty { margin-right: calc(var(--sp-2) * -1); }
+.folder-toggle .head-dirty .dirty { margin: 0 8px 0 0; }   /* как в titlebar (.head-dirty .dirty) */
+
+/* Компактная цепочка папок («resources / models / samples»): клик по любому имени работает как клик по всей строке,
+   а у каждого сегмента своё контекстное меню (путь и имя этой папки). Левый край блока сдвинут на 4px,
+   чтобы текст остался на месте (отступы сегмента задаются настоящим padding, отрицательные margin обрезались бы
+   краем overflow у FadeText). */
+.folder-name.compact { margin-left: -4px; line-height: 22px; }
+.folder-seg {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: var(--r-sm);
+}
+.folder-sep { color: var(--faint); font-weight: 400; }
+/* Действия строки папки: поверх правого края, видны при наведении, фокусе внутри строки и пока открыто меню.
+   Появление и уход собраны в одну согласованную последовательность:
+     вход:  счётчик гаснет сразу (90 мс), имя уступает место (180 мс), кнопки выезжают по одной справа налево
+            со ступенькой 30 мс после небольшой паузы 40 мс (чтобы при быстром проводе курсора по строкам не мигало);
+     уход:  кнопки гаснут вместе и быстро (110 мс), имя возвращается, счётчик появляется последним.
+   Всё идёт свойствами opacity, translate и scale: контейнер кнопок не двигается целиком, как раньше. */
+.folder-row { position: relative; }
+.folder-actions {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.folder-actions .icon-btn { width: 24px; height: 24px; }
+.folder-actions > * {
+  opacity: 0;
+  translate: 8px 0;
+  scale: 0.85;
+  transition:
+    opacity 110ms var(--ease-std),
+    translate 140ms var(--ease-std),
+    scale 140ms var(--ease-std);
+}
+.folder-actions > :nth-last-child(1) { --enter-delay: 40ms; }
+.folder-actions > :nth-last-child(2) { --enter-delay: 70ms; }
+.folder-actions > :nth-last-child(3) { --enter-delay: 100ms; }
+.folder-row:is(:hover, :focus-within) .folder-actions,
+.folder-actions:has([data-state="open"]) { pointer-events: auto; }
+.folder-row:is(:hover, :focus-within) .folder-actions > *,
+.folder-actions:has([data-state="open"]) > * {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    opacity 160ms var(--ease-std) var(--enter-delay, 0ms),
+    translate 240ms var(--ease-panel) var(--enter-delay, 0ms),
+    scale 240ms var(--ease-panel) var(--enter-delay, 0ms);
+}
+/* Имя освобождает место под кнопки (на уходе чуть позже кнопок), счётчик уступает им место. */
+.folder-toggle {
+  transition:
+    padding-right 180ms var(--ease-panel) 70ms,
+    background-color 140ms var(--ease-std),
+    color 140ms var(--ease-std);
+}
+.folder-row:is(:hover, :focus-within) .folder-toggle,
+.folder-row:has(.folder-actions [data-state="open"]) .folder-toggle {
+  padding-right: var(--folder-actions-w, 0);
+  transition:
+    padding-right 180ms var(--ease-panel),
+    background-color 140ms var(--ease-std),
+    color 140ms var(--ease-std);
+}
+
+/* Направляющие вложенности: тонкая вертикальная линия под шевроном каждого родителя.
+   Шаг уровня --tree-indent (он же отступ строк в TrackSidebar). Линия идёт по центру шеврона родителя
+   (x = 18px от края: поле папки 10px + половина шеврона 8px; + уровень * шаг), а строки уровня начинаются правее неё.
+   Каждая строка рисует свой участок, нижний -2px закрывает зазор между строками, поэтому линии непрерывны. */
+.track-item,
+.folder-item { position: relative; }
+.track-item::before,
+.folder-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  z-index: 1;
+  width: calc(var(--depth, 0) * var(--tree-indent));
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--tree-indent));
+  pointer-events: none;
+  /* Линии видны только при наведении на сайдбар (или фокусе внутри него). */
+  opacity: 0;
+  transition: opacity 160ms var(--ease-std);
+}
+.sidebar:is(:hover, :focus-within) :is(.track-item, .folder-item)::before { opacity: 1; }
+/* У строки файла под ней зазор 2px (margin-bottom): линия закрывает и его. Поверх подсветки строки, чтобы не обрывалась. */
+.track-item::before { bottom: -2px; }
+/* Активная направляющая: линия под папкой выбранного файла (--lit — её колонка). Рисуется поверх обычных линий.
+   Подсветка переключается мгновенно: плавное затухание рисовало линию в колонке 0 (соседней) ещё 240 мс,
+   потому что --lit у строки, потерявшей подсветку, уже не задан. */
+.track-item[data-lit]::before,
+.folder-item[data-lit]::before {
+  background:
+    linear-gradient(var(--line-active), var(--line-active)) calc(var(--lit) * var(--tree-indent)) 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--tree-indent));
+}
+
+/* ── Появление и скрытие строк ──
+   Спокойно и коротко: высота и отступ сворачиваются (grid 1fr ↔ 0fr) вместе с прозрачностью, без сдвигов,
+   каскада и задержек. Скрытие чуть быстрее появления; 160 мс укладываются в TRACK_MS (200) в TrackSidebar. */
+.track-item { --item-gap: 2px; }
+
+.track-item.track-in,
+.folder-item.track-in {
+  /* backwards, а не both: после конца анимации строка не удерживает opacity и не остаётся на своём композитном слое,
+     иначе текст в ней рисуется в оттенках серого и выглядит мыльным. */
+  animation: track-in 180ms var(--ease-std) backwards;
+  animation-delay: var(--defer-delay, 0ms);
+}
+
+.track-item.track-out,
+.folder-item.track-out {
+  pointer-events: none;
+  animation: track-out 160ms var(--ease-std) forwards;
+}
+
+.track-item.track-in .track-clip,
+.track-item.track-out .track-clip,
+.folder-item.track-in .track-clip,
+.folder-item.track-out .track-clip { overflow: hidden; }
+
+.track-list.defer-in { --defer-delay: 220ms; }
+
+.track-list.bulk :is(.track-item, .folder-item):not(.track-in):not(.track-out) {
+  animation: none;
+}
+
+.track-list.bulk .track-item:not(.track-in):not(.track-out) {
+  height: 30px;
+  margin-bottom: 2px;
+}
+
+@keyframes track-in {
+  from {
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    margin-bottom: var(--item-gap);
+    opacity: 1;
+  }
+}
+
+@keyframes track-out {
+  from {
+    grid-template-rows: 1fr;
+    margin-bottom: var(--item-gap);
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+    opacity: 0;
+  }
+}
+
+.track-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+.groups::-webkit-scrollbar,
+.hist-menu::-webkit-scrollbar,
+.dialog::-webkit-scrollbar { width: var(--sb-rail); height: var(--sb-rail); background: transparent; }
+
+.groups::-webkit-scrollbar-track,
+.hist-menu::-webkit-scrollbar-track,
+.dialog::-webkit-scrollbar-track,
+.groups::-webkit-scrollbar-corner,
+.hist-menu::-webkit-scrollbar-corner,
+.dialog::-webkit-scrollbar-corner { background: transparent; }
+
+/* Нативный ползунок не анимируется, поэтому толщину задаёт прозрачный отступ (не видимая обводка):
+   (12 − 4) / 2 = 4px в покое, (12 − 8) / 2 = 2px при наведении. */
+.groups::-webkit-scrollbar-thumb,
+.hist-menu::-webkit-scrollbar-thumb,
+.dialog::-webkit-scrollbar-thumb {
+  background: var(--sb-bg);
+  background-clip: padding-box;
+  border: calc((var(--sb-rail) - var(--sb-size)) / 2) solid transparent;
+  border-radius: var(--sb-radius);
+  min-height: 48px;
+}
+
+.groups::-webkit-scrollbar-thumb:hover,
+.hist-menu::-webkit-scrollbar-thumb:hover,
+.dialog::-webkit-scrollbar-thumb:hover,
+.groups::-webkit-scrollbar-thumb:active,
+.hist-menu::-webkit-scrollbar-thumb:active,
+.dialog::-webkit-scrollbar-thumb:active {
+  background-color: var(--sb-bg-hot);
+  border-width: calc((var(--sb-rail) - var(--sb-size-hot)) / 2);
+}
+
+/* Firefox не знает ::-webkit-scrollbar; Chromium 121+ при scrollbar-color игнорирует webkit-стили, поэтому только здесь. */
+@supports not selector(::-webkit-scrollbar) {
+  .groups,
+  .hist-menu,
+  .dialog {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sb-bg) transparent;
+  }
+}
+
+.menu-kbd {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  opacity: 0.6;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   СТРОКА ТРЕКА
+   Строка, миниатюра, подписи, индикаторы состояния и значки.
+   ════════════════════════════════════════════════════════════════ */
+
+.track-row {
+  width: calc(100% - 3px);
+  margin-left: 3px;
+  min-width: 0;
+  height: 30px;
+  cursor: pointer;
+  -webkit-user-drag: element;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  /* Обложка 24px в строке 30px: зазор сверху, снизу и слева одинаковый (3px), а скругление строки равно
+     скруглению обложки плюс этот зазор. Так подсветка и иконка вложены друг в друга и выглядят ровно. */
+  /* Слева 6px (3px margin вне подсветки и 3px padding внутри): центр обложки (24px) стоит на одной вертикали с иконками кнопок «Новый» и «Поиск» над списком
+     (их иконка 16px с полем 10px): 6 + 12 = 10 + 8. */
+  padding: 0 8px 0 3px;
+  color: var(--text);
+  border-radius: calc(var(--r-sm) + 3px);
+}
+
+.track-row * { -webkit-user-drag: none; }
+
+.track-row:hover { background: var(--fill-1); }
+
+.track-row.selected,
+.track-row.selected:hover { background: var(--accent); color: var(--on-accent); }
+
+/* Состояния строки (наведение, выбор) переключаются плавно. Эффект нажатия (scale и сдвиг на 1px) для строк отключён:
+   пока строка смещается, браузер выносит её на отдельный слой и текст перерисовывается в оттенках серого,
+   из-за чего буквы «разъезжаются» и выглядят мыльными. Нажатие обозначает фон. */
+.track-row {
+  --press-scale: 1;
+  --press-shift: 0px;
+  transition: background-color 160ms var(--ease-std), color 160ms var(--ease-std);
+}
+
+.track-row .thumb { transition: background-color 160ms var(--ease-std), color 160ms var(--ease-std), border-color 160ms var(--ease-std); }
+.track-row .track-sub,
+.track-row .dirty,
+.track-row .badge { transition: color 160ms var(--ease-std), background-color 160ms var(--ease-std), border-color 160ms var(--ease-std); }
+
+.thumb {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid var(--field-line);
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  overflow: hidden;
+  border-radius: var(--r-sm);
+}
+
+.track-row .thumb { width: 24px; height: 24px; }
+
+.track-row.selected .thumb { background: var(--on-accent-fill); color: var(--on-accent); }
+
+.track-copy {
+  line-height: 1.15;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.fade-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.fade-text[data-fade='true'][data-side='end'] {
+  -webkit-mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, black calc(100% - 32px), transparent);
+}
+
+.fade-text[data-fade='true'][data-side='start'] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 32px);
+  mask-image: linear-gradient(90deg, transparent, black 32px);
+}
+
+.track-title,
+.track-sub {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.track-title {
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+
+.track-title .head-dirty .dirty { margin: 0 8px 0 0; }   /* как в titlebar (.head-dirty .dirty) */
+
+.track-title .fade-text { flex: 0 1 auto; }
+
+.track-sub { color: var(--muted); font-size: var(--fs-xs); font-style: normal; }
+
+.track-row.selected .track-sub { color: var(--on-accent-2); }
+
+.track-sub.error { color: var(--danger); }
+
+.track-row.selected .track-sub.error { color: var(--on-accent); }
+
+.dirty {
+  display: block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+.track-row.selected .dirty { background: var(--on-accent); }
+
+.track-badge {
+  display: grid;
+  flex: none;
+  grid-template-columns: 0fr;
+  margin-left: -10px;
+  transition: grid-template-columns 240ms var(--ease-panel), margin-left 240ms var(--ease-panel);
+}
+
+.track-badge.on {
+  grid-template-columns: 1fr;
+  margin-left: 0;
+}
+
+.track-badge > span {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateX(6px);
+  transition: opacity 180ms var(--ease-std), filter 220ms var(--ease-std), transform 260ms var(--ease-panel);
+}
+
+.track-badge.on > span {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: opacity 220ms var(--ease-std) 40ms, filter 220ms var(--ease-std) 40ms, transform 260ms var(--ease-panel);
+}
+
+.badge {
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--text-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xs);
+  padding: 1px 6px;
+  flex: none;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-row.selected .badge {
+  color: var(--on-accent);
+  border-color: var(--on-accent-line);
+}
+
+.list-status {
+  margin: 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

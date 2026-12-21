@@ -43,6 +43,9 @@ export interface MusicApi {
   checkUpdates: () => Promise<{ current: string; versions: ReleaseInfo[] }>
   openIssues: (details: string) => Promise<void>
   reloadWindow: () => Promise<void>
+  setFullScreen: (on: boolean) => Promise<boolean>
+  isFullScreen: () => Promise<boolean>
+  onFullScreen: (callback: (on: boolean) => void) => () => void
   setLocale: (locale: LocaleId) => Promise<void>
   getAppSettings: () => Promise<AppSettingsSnapshot>
   setAppSettings: (patch: Partial<AppSettings>) => Promise<AppSettingsSnapshot>

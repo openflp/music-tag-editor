@@ -1,0 +1,25 @@
+/* Каталоги, в которых Tailwind ищет используемые классы. */
+@source "../../";
+
+/* Привязка токенов приложения к цветовым переменным Tailwind (используются компонентами shadcn/ui). */
+@theme inline {
+  --color-muted: var(--card);
+  --color-muted-foreground: var(--muted);
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--card);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--pop);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--hover-solid);
+  --color-secondary-foreground: var(--text);
+  /* accent в shadcn — нейтральная подсветка наведения, а не голубой акцент приложения. */
+  --color-accent: var(--hover-solid);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--field-line);
+  --color-ring: var(--link);
+}

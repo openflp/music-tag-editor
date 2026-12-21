@@ -5,9 +5,6 @@ import {
   TITLEBAR_FOREGROUND,
   TITLEBAR_HOVER,
   TITLEBAR_OVERLAY_HEIGHT,
-  TITLEBAR_SEARCH_MAX_WIDTH_PX,
-  TITLEBAR_SEARCH_MIN_WIDTH_PX,
-  TITLEBAR_SEARCH_WIDTH_VW,
   WINDOW_MIN_HEIGHT,
   WINDOW_MIN_WIDTH,
   ensureTitlebarRegions,
@@ -44,13 +41,11 @@ function applyTitlebarHeight(bar: CustomTitlebar): void {
   root.style.lineHeight = '1'
   root.style.boxShadow = 'none'
   root.style.borderBottom = 'none'
-  root.style.setProperty('--mte-titlebar-search-min', `${TITLEBAR_SEARCH_MIN_WIDTH_PX}px`)
-  root.style.setProperty('--mte-titlebar-search-max', `${TITLEBAR_SEARCH_MAX_WIDTH_PX}px`)
-  root.style.setProperty('--mte-titlebar-search-vw', `${TITLEBAR_SEARCH_WIDTH_VW * 100}vw`)
   const container = bar.containerElement
   container.style.top = px
   container.style.borderTop = 'none'
-  container.style.overflow = 'hidden'
+  // Список заходит под заголовок (отрицательный margin), поэтому контейнер не должен обрезать содержимое.
+  container.style.overflow = 'visible'
   const controls = root.querySelector('.cet-window-controls')
   if (controls instanceof HTMLElement) controls.style.height = px
   bar.titleElement.style.display = 'none'

@@ -1,0 +1,104 @@
+// Строка файла в списке и дереве.
+import { memo, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
+import { CoverImg } from '@/entities/track/cover-thumb'
+import { formatBadge } from '@/entities/track/lib'
+import { editorPlan, type TrackVm } from '@/features/editor/model/store'
+import { FadeText } from '@/shared/ui/fade-text'
+import { CoverIcon } from '@/shared/ui/icons'
+import { shownTrackArtist, shownTrackTitle, trackDirty } from '@shared/plan'
+import { tr, useI18n } from '@/shared/i18n'
+import { indentOf, isDirty, toView } from './list-model'
+
+type RowProps = {
+  track: TrackVm
+  plan: ReturnType<typeof editorPlan>
+  active: boolean
+  leaving: boolean
+  entering: boolean
+  tabIndex: number
+  pos: number
+  size: number
+  showFormat: boolean
+  depth: number
+  onPick: (path: string, event: ReactMouseEvent) => void
+  // колонка активной направляющей, которую рисует эта строка, или -1
+  lit: number
+}
+
+// Переменные направляющих строки: --depth — сколько линий вложенности она рисует, --lit — номер подсвеченной линии.
+export function guideStyle(depth: number, lit: number): CSSProperties {
+  const style: Record<string, number> = { '--depth': depth }
+  if (lit >= 0) style['--lit'] = lit
+  return style as CSSProperties
+}
+
+// Строка списка вынесена в memo: при скролле окно сдвигается на одну строку, и раньше
+// перерисовывались все ~50 видимых строк (с FadeText, shownTrackTitle, trackDirty).
+// Теперь — только вошедшие в окно.
+export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, showFormat, depth, lit, onPick }: RowProps) {
+  const { pack } = useI18n()
+  const view = toView(track)
+  const title = shownTrackTitle(view, plan)
+  const artist = shownTrackArtist(view, plan)
+  const dirty = isDirty(track, plan)
+  const cover = track.draftCover
+  const motionClass = leaving ? 'track-out' : entering ? 'track-in' : ''
+  return (
+    <li
+      className={motionClass ? `track-item ${motionClass}` : 'track-item'}
+      style={guideStyle(depth, lit)}
+      data-lit={lit >= 0 ? '' : undefined}
+      role="presentation"
+      data-selected={active ? 'true' : 'false'}
+      aria-hidden={leaving ? true : undefined}
+      inert={leaving ? true : undefined}
+    >
+      <div className="track-clip" style={{ paddingLeft: indentOf(depth) }}>
+        <button
+          type="button"
+          role="option"
+          aria-selected={active}
+          aria-setsize={size}
+          aria-posinset={pos}
+          tabIndex={tabIndex}
+          data-selected={active ? 'true' : 'false'}
+          draggable
+          data-path={track.path}
+          className={active ? 'track-row selected' : 'track-row'}
+          onClick={(event) => onPick(track.path, event)}
+        >
+          {cover ? (
+            <CoverImg cover={cover} className="thumb" iconSize={16} />
+          ) : (
+            <span className="thumb" aria-hidden="true">
+              <CoverIcon size={16} />
+            </span>
+          )}
+          <span className="track-copy">
+            <span className="track-title">
+              <span className={dirty ? 'head-dirty on' : 'head-dirty'}>
+                <span>
+                  <span
+                    className="dirty"
+                    role={dirty ? 'img' : undefined}
+                    aria-label={dirty ? pack.dirty : undefined}
+                    aria-hidden={dirty ? undefined : true}
+                  />
+                </span>
+              </span>
+              <FadeText>{title}</FadeText>
+            </span>
+            <span className={track.error ? 'track-sub error' : 'track-sub'}>
+              <FadeText>{(track.error ? tr(track.error) : '') || artist || pack.noArtist}</FadeText>
+            </span>
+          </span>
+          <span className={showFormat ? 'track-badge on' : 'track-badge'}>
+            <span>
+              <span className="badge">{formatBadge(track.format)}</span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </li>
+  )
+})

@@ -1,0 +1,415 @@
+/* ════════════════════════════════════════════════════════════════
+   ПЛЕЕР
+   Контейнер плеера, обложка, элементы управления, полосы прогресса и громкости.
+   ════════════════════════════════════════════════════════════════ */
+
+.player {
+  position: absolute;
+  /* Слой над содержимым редактора и ниже тостов, меню и диалогов (см. токены --z-*). */
+  z-index: var(--z-player);
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px 6px 6px;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
+  transition: transform 240ms var(--ease-panel), opacity 180ms ease;
+  border-radius: var(--r-panel);
+  min-height: var(--player-h);
+}
+
+/* ── Компактный режим (класс ставит Player по ширине полосы) ──
+   Две строки: сверху обложка, кнопки по центру и громкость, снизу перемотка на всю ширину.
+   Боковые колонки равные (1fr), поэтому кнопки стоят по центру плеера; скрытая обложка (узкий редактор)
+   оставляет пустую ячейку и центр не сдвигает.
+   Переезд частей анимирует Player (FLIP), поэтому здесь только конечная раскладка. */
+.player.is-compact {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas:
+    "art controls volume"
+    "seek seek seek";
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px;
+}
+
+/* Обложка видна и в компактном режиме, даже когда узкий редактор её скрывает (см. @container editor 440px). */
+.player.is-compact .player-art { display: grid; grid-area: art; justify-self: start; width: 30px; height: 30px; }
+
+.player.is-compact .player-volume { grid-area: volume; justify-self: end; position: relative; }
+
+/* ── Громкость в компактном режиме: вертикальный ползунок ──
+   Обычный режим не меняется (горизонтальная полоса раскрывается вбок). В компактном места сбоку нет,
+   поэтому ползунок всплывает над кнопкой звука. Это настоящий вертикальный range (writing-mode),
+   заливку и бегунок Player рисует снизу вверх (paintVolume). */
+.player.is-compact .player-volume-rail {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 120px;
+  padding: 12px 0;
+  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: var(--r-item);
+  background: var(--card);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 160ms ease, transform 200ms var(--ease-panel);
+}
+
+/* Невидимый мостик над зазором 8px: курсор переходит с кнопки на ползунок, не теряя :hover. */
+.player.is-compact .player-volume-rail::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 10px;
+}
+
+.player.is-compact .player-volume:is(:hover, .hot, :has(:focus-visible)) .player-volume-rail {
+  width: 32px;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.player.is-compact .player-volume .player-bar,
+.player.is-compact .player-volume:is(:hover, .hot, :has(:focus-visible)) .player-bar {
+  width: 16px;
+  height: 100%;
+  margin: 0;
+  transform: none;
+  transition: none;
+}
+
+/* Дорожка вертикальная по центру полосы; заливка растёт от нижнего края. */
+.player.is-compact .player-volume .player-bar-track {
+  inset: 0 auto 0 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 4px;
+  height: auto;
+}
+
+.player.is-compact .player-volume .player-bar-thumb { top: 100%; left: 50%; }
+
+/* Вертикальный range: низ — минимум, верх — максимум. */
+.player.is-compact .player-volume .player-bar input[type='range'] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.player.is-compact .player-volume .player-bar input[type='range']::-webkit-slider-runnable-track {
+  width: 16px;
+  height: 100%;
+}
+.player.is-compact .player-controls { grid-area: controls; }
+.player.is-compact .player-seek { grid-area: seek; padding: 0 6px 2px; }
+
+.player.player-off {
+  transform: translateY(calc(100% + 16px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.player-art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  /* Концентрично скруглению плеера: радиус плеера минус отступ 6px и рамка 1px. */
+  border-radius: calc(var(--r-panel) - 7px);
+}
+
+.player-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.player-art-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+}
+
+.player-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.player-volume {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.player-volume-rail {
+  display: block;
+  width: 0;
+  overflow: hidden;
+  transition: width 280ms var(--ease-panel);
+}
+
+.player-volume:hover .player-volume-rail,
+.player-volume.hot .player-volume-rail,
+.player-volume:has(:focus-visible) .player-volume-rail {
+  width: 108px;
+}
+
+.player-volume .player-bar {
+  width: 92px;
+  margin: 0 8px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms var(--ease-panel);
+}
+
+.player-volume:hover .player-bar,
+.player-volume.hot .player-bar,
+.player-volume:has(:focus-visible) .player-bar {
+  transform: scaleX(1);
+}
+
+.player-skip,
+.player-play,
+.player-aux {
+  border-radius: var(--r-btn);
+}
+
+.player-aux { width: 28px; height: 28px; }
+
+.player-aux.on,
+.player-aux.on:hover { color: var(--link); background: transparent; }
+
+.player-skip {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: var(--text);
+}
+
+.player-skip:hover { background: var(--line); color: var(--text); }
+
+.player-skip:focus,
+.player-play:focus,
+.player-aux:focus { outline: none; }
+
+.player-skip:focus-visible,
+.player-play:focus-visible,
+.player-aux:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.player-play {
+  width: 30px;
+  height: 30px;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.player-play:hover:not(:disabled),
+.player-play.on { background: var(--white); color: var(--bg); }
+
+/* Состояние disabled: внешний вид не изменяется при наведении (переопределяет .icon-btn:disabled:hover и .player-play:hover). */
+
+.player .player-play:disabled,
+.player .player-play:disabled:hover { background: var(--text); color: var(--bg); }
+
+.player-seek {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-seek span:last-child { text-align: right; }
+
+.player-bar {
+  position: relative;
+  display: block;
+  height: 16px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.player-bar-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.player-bar-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--link);
+}
+
+.player-bar-thumb {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: width 140ms ease, height 140ms ease, background 140ms ease;
+  will-change: left;
+}
+
+.player-bar-thumb[data-zero='1'] { opacity: 0; }
+
+.player-bar:hover .player-bar-thumb,
+.player-bar.hot .player-bar-thumb,
+.player-volume.hot .player-bar-thumb,
+.player-bar:has(input:focus-visible) .player-bar-thumb {
+  width: 10px;
+  height: 10px;
+  background: var(--white);
+  opacity: 1;
+}
+
+.player-bar input[type='range'] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.player-seek .player-bar input[type='range'] { pointer-events: none; }
+
+.player-bar input[type='range']::-webkit-slider-runnable-track {
+  height: 16px;
+  background: transparent;
+}
+
+.player-bar input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0;
+}
+
+.player-bar input[type='range']:focus,
+.player-bar input[type='range']:focus-visible {
+  outline: none;
+}
+
+.player-bar input[type='range']:disabled { cursor: default; }
+
+.player-bar:has(input:focus-visible) .player-bar-track {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.cover-frame:hover .cover-shade,
+.cover-frame.hot .cover-shade,
+.cover-frame:focus-within .cover-shade,
+.cover-frame:hover .cover-hint,
+.cover-frame.hot .cover-hint,
+.cover-frame:focus-within .cover-hint,
+.cover-frame:hover .cover-tools,
+.cover-frame.hot .cover-tools,
+.cover-frame:focus-within .cover-tools {
+  opacity: 1;
+  transform: none;
+}
+
+.cover-frame:hover .cover-tools,
+.cover-frame.hot .cover-tools,
+.cover-frame:focus-within .cover-tools {
+  pointer-events: auto;
+}
+
+.cover-frame:hover .cover-note,
+.cover-frame.hot .cover-note,
+.cover-frame:focus-within .cover-note { opacity: 0; }
+
+.cover-art.over,
+.cover-frame.over .cover-art {
+  border-color: var(--link);
+  background: rgb(var(--link-rgb) / 0.08);
+}
+
+.cover-frame:hover .cover-art,
+.cover-frame.hot .cover-art {
+  border-color: var(--link);
+  box-shadow: var(--focus-inset);
+}
+
+.seg {
+  display: flex;
+  width: 100%;
+}
+
+.seg .btn {
+  flex: 1;
+  min-width: 0;
+  border-right: 0;
+  border-radius: var(--r-btn) 0 0 var(--r-btn);
+}
+
+.seg-check {
+  width: 34px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--field-line);
+  background: var(--card);
+  cursor: pointer;
+  border-radius: 0 var(--r-btn) var(--r-btn) 0;
+}
+
+.seg-check:hover { background: var(--hover-solid); }
+
+.cover-col .lnk { align-self: flex-start; }

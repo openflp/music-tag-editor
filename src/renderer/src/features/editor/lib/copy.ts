@@ -60,3 +60,20 @@ export async function copyPlain(text: string, ok: string, fail: string): Promise
     busy = false
   }
 }
+
+/** Путь произвольной папки дерева в буфер обмена. */
+export async function copyFolderPath(path: string): Promise<void> {
+  if (!path) return
+  await copyPlain(path, 'Путь скопирован', 'Не удалось скопировать путь')
+}
+
+/** Открыть произвольную папку дерева в проводнике. */
+export async function openFolderPath(path: string): Promise<void> {
+  const api = window.musicTagEditor
+  if (!path || !api) return
+  try {
+    await api.openDir(path)
+  } catch (error) {
+    useEditor.getState().notify({ kind: 'err', text: error instanceof Error && error.message ? error.message : 'Не удалось открыть папку' })
+  }
+}

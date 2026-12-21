@@ -3,6 +3,7 @@ import type { NativeShortcuts } from '@shared/types'
 import { isMac } from '@/shared/lib/platform'
 
 export const SHORTCUTS = [
+  { id: 'new', def: 'Ctrl+N' },
   { id: 'open', def: 'Ctrl+O' },
   { id: 'folder', def: 'Ctrl+Shift+O' },
   { id: 'openFile', def: 'Ctrl+Enter' },
@@ -21,8 +22,6 @@ export const SHORTCUTS = [
   { id: 'nextTab', def: 'Ctrl+Tab' },
   { id: 'prevTab', def: 'Ctrl+Shift+Tab' },
   { id: 'tabMain', def: 'Ctrl+1' },
-  { id: 'tabNote', def: 'Ctrl+2' },
-  { id: 'tabLyrics', def: 'Ctrl+5' },
   { id: 'tabInfo', def: 'Ctrl+3' },
   { id: 'tabFile', def: 'Ctrl+4' },
   { id: 'selectAll', def: 'Ctrl+A' },
@@ -38,6 +37,7 @@ export const SHORTCUTS = [
   { id: 'clear', def: 'Ctrl+Shift+W' },
   { id: 'quit', def: 'Ctrl+Q' },
   { id: 'onTop', def: 'Ctrl+Shift+T' },
+  { id: 'fullscreen', def: 'F11' },
   { id: 'reload', def: 'Ctrl+R' },
   { id: 'helpShortcuts', def: 'F1' },
   { id: 'github', def: 'Ctrl+Shift+G' },
@@ -208,6 +208,21 @@ export function electronAccelerator(chord: string): string {
   return [...mods, native].join('+')
 }
 
+// Знаки препинания называем по физической клавише (как на US-раскладке): на ru клавиша «,» даёт «б», а «.» стоит на «/».
+const PUNCTUATION: Record<string, string> = {
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  BracketLeft: '[',
+  BracketRight: ']',
+  Minus: '-',
+  Equal: '=',
+  Backquote: '`'
+}
+
 // Буква/цифра берётся из event.key, пока это ASCII (учитывает Dvorak/AZERTY).
 // На не-латинской раскладке (ru) и при Option на macOS event.key даёт другой символ,
 // тогда используем физический код клавиши.
@@ -215,6 +230,8 @@ function keyName(event: KeyboardEvent): string {
   if (/^[a-z0-9]$/i.test(event.key)) return event.key.toUpperCase()
   if (/^Key[A-Z]$/.test(event.code)) return event.code.slice(3)
   if (/^Digit[0-9]$/.test(event.code)) return event.code.slice(5)
+  const punctuation = PUNCTUATION[event.code]
+  if (punctuation) return punctuation
   if (event.key === ' ') return 'Space'
   return event.key.length === 1 ? event.key.toUpperCase() : event.key
 }

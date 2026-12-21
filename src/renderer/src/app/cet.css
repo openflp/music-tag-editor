@@ -126,7 +126,7 @@ body {
 }
 
 .cet-control-icon:not(.inactive):hover {
-  background-color: var(--fill-3, rgb(255 255 255 / 13%));
+  background-color: var(--line);
 }
 
 .cet-control-icon.inactive svg {

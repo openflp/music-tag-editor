@@ -37,7 +37,7 @@ After changes to the window or the interface, also start the application with `n
 - File and tag access belongs in `electron/`. The renderer talks to it only through `window.musicTagEditor`. Do not weaken `contextIsolation`, `sandbox` or the Content Security Policy.
 - Only changed fields are written to a file. The logic lives in `shared/plan.ts` and is covered by `tests/plan.test.ts`.
 - Paths and jobs must pass through `electron/services/validate.ts`.
-- Do not use inline styles. Use the CSS variables in `src/renderer/src/app/styles.css`.
+- Do not use inline styles. Use the CSS variables in `src/renderer/src/app/styles.css` (the rules live in `src/renderer/src/app/styles/`).
 - Add new interface text to both language packs in `shared/i18n.ts`.
 - Update `CHANGELOG.md` under the "Unreleased" heading for user-visible changes.
 

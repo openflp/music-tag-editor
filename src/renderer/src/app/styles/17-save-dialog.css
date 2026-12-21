@@ -1,0 +1,341 @@
+/* ════════════════════════════════════════════════════════════════
+   ОКНО «ЗАПИСАТЬ ТЕГИ В N ФАЙЛОВ» (SaveDialog в SaveBar.tsx)
+   Единственный источник стилей окна. Структура:
+     .save-dialog  →  шапка (DialogHeader) · .save-body · футер (DialogFooter)
+     .save-body    →  .save-search · .save-list > .save-scroll > .save-preview > .save-file*
+   Сверху: линия + тень от .cmd-edge (AxisScroll, shade) только при прокрутке; снизу тень там же и
+   постоянный сплошной разделитель над футером (border-top футера).
+   Раскладка диалога (отступы, ширина, шапка, футер) — в dialog.tsx.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Линии — тот же сплошной цвет, что в sidebar: белый 8% поверх --panel (непрозрачный).
+   Поэтому --edge-surface здесь --panel, а не фон диалога. */
+.save-dialog {
+  --edge-surface: var(--panel);
+  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  padding: 0;
+  gap: 0;
+  background: var(--surface);
+  /* сплошной фон: без стекла и просвета между шапкой, списком и футером */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Раскладка как у command: диалог без внутренних отступов, шапка / строка поиска / список / футер
+   идут встык на всю ширину, каждая зона отступает сама. Отступы p-4, gap-3 и -mx-4 из dialog.tsx сбрасываются. */
+
+.save-dialog [data-slot="dialog-header"] { padding: var(--sp-4) 48px var(--sp-3) var(--sp-4); }
+
+/* Тело без собственных отступов и прокрутки: прокручивается только .save-preview. */
+.save-dialog .save-body { gap: 0; margin: 0; padding: 0; overflow: visible; }
+
+/* Футер встык со списком; нижний разделитель — сплошная линия --edge-line (непрозрачная). */
+.save-dialog [data-slot="dialog-footer"] { margin: 0; padding: 10px var(--sp-4); border-top-color: var(--edge-line); }
+
+/* ── Поиск ──
+   Те же стили, что у .settings-search в окне настроек: капсула 28px, рамка --input-line, кольцо фокуса. */
+
+.save-search {
+  display: flex;
+  align-items: center;
+  height: var(--h-ctl);
+  margin: 0 var(--sp-4) var(--sp-3);
+  padding: 0 8px 0 0;
+  border: 1px solid var(--input-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  box-sizing: border-box;
+}
+
+.save-search svg { flex: none; margin-left: 8px; }
+
+.save-search:focus-within {
+  border-color: var(--link);
+  box-shadow: var(--focus-ring);
+}
+
+.save-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.save-search input::placeholder { color: var(--faint); }
+
+.save-search input::-webkit-search-cancel-button { display: none; }
+
+.save-search-count {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+/* ── Список ──
+   .save-list на всю ширину окна (края от края до края); текст — с отступом в .save-preview.
+   Высота списка фиксирована (.save-preview), поэтому окно не меняет размер ни при загрузке, ни при поиске. */
+
+.save-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* position: relative и min-размеры уже даёт .cmd-scroll (корень AxisScroll). */
+.save-scroll { flex: 1 1 auto; }
+
+.save-preview {
+  /* Фиксированная высота = полный размер окна: оно открывается сразу такого размера и не растёт
+     при появлении спиннера и файлов. На низких экранах сжимается по высоте окна. */
+  height: clamp(120px, calc(100dvh - 18rem), 320px);
+  min-height: 0;
+  padding: 0 calc(var(--sp-4) + var(--sp-1)) 0 var(--sp-4);   /* справа запас под ползунок */
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.save-preview::-webkit-scrollbar { display: none; }
+
+.save-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 var(--sp-4);
+  text-align: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* Спиннер: окно уже открыто, а превью ещё не готово (fill) или файлы добираются пачками (внизу списка). */
+.save-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  color: var(--muted);
+}
+
+.save-loading.fill { height: 100%; }
+
+/* Маленький спиннер рядом с заголовком, пока список ещё считается (как в шапке списка файлов). */
+/* Слот под спиннер всегда занимает место: заголовок не сдвигается, когда спиннер появляется и исчезает. */
+.save-title-spin {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  margin-left: var(--sp-2);
+  vertical-align: -1px;
+  color: var(--muted);
+}
+
+.save-title-spin .list-spinner { grid-area: 1 / 1; }
+
+/* Кнопка «…» в строке файла: по высоте строки, чтобы виртуальная раскладка не менялась. */
+.save-file-more {
+  width: var(--save-row-h);
+  height: var(--save-row-h);
+  margin: 0 calc(var(--sp-1) * -1) 0 calc(var(--sp-1) * -1);
+}
+
+/* ── Файл ── */
+
+/* Виртуальный список: холст имеет полную высоту, окно со строками сдвигается на верх первого показанного файла.
+   Все высоты фиксированы (--save-row-h, --save-file-pad, --save-file-gap): save-layout.ts считает по ним. */
+.save-canvas { position: relative; }
+
+.save-window {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.save-file {
+  position: relative;
+  padding: var(--save-file-pad) 0;
+  box-sizing: border-box;
+}
+
+/* Разделитель между файлами — псевдоэлемент: он не меняет высоту файла. */
+.save-file:not([data-first])::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--edge-line);
+}
+
+.save-file-head { display: flex; align-items: center; gap: var(--sp-2); height: var(--save-row-h); }
+
+.save-file-head b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;   /* полное имя — в подсказке */
+  white-space: nowrap;
+}
+
+.save-file-count {
+  flex: none;
+  min-width: 20px;
+  padding: 1px 7px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  background: var(--fill-1);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.save-file ul {
+  margin: var(--save-file-gap) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+
+.save-line {
+  display: flex;
+  align-items: center;
+  height: var(--save-row-h);
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Строка «Поле: было → стало»: подпись слева, значения справа. */
+.save-line.diff {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+
+.save-line.diff.solo { grid-template-columns: minmax(0, 1fr); }
+
+.diff-label {
+  overflow: hidden;
+  padding: 1px 0;
+  color: var(--faint);
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.diff-values { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; min-width: 0; overflow: hidden; }
+
+.diff-old,
+.diff-new {
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: var(--r-xs);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Красный — прежнее значение (удалено); зелёный — новое (добавлено или изменено). */
+.diff-old {
+  background: var(--danger-bg);
+  color: var(--danger);
+  text-decoration: line-through;
+  text-decoration-color: var(--danger-strike);
+}
+
+.diff-new { background: var(--ok-bg); color: var(--ok); }
+
+.diff-arrow { flex: none; color: var(--faint); }
+
+/* Строки без стрелки, но со знаком: «+ …» и «− …». */
+.save-line.add { color: var(--ok); }
+
+.save-line.del { color: var(--danger); }
+
+/* ── Флажок «не спрашивать снова» в окне очистки списка ──
+   Подпись выровнена по заголовку и тексту (отступ 16px); нативный флажок центрируется по строке. */
+
+/* Расположен в одной строке с кнопками футера, прижат влево; на узком экране — сверху. */
+
+.ask-skip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 auto 0 0;
+  padding: 4px 0;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.ask-skip input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-xs);
+  background: var(--input);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ask-skip input::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--on-accent);
+  border-bottom: 2px solid var(--on-accent);
+  transform: translate(0, -1px) rotate(-45deg) scale(0);
+  transition: transform 0.16s var(--ease-spring);
+}
+
+.ask-skip:hover input { border-color: var(--border-strong); }
+
+.ask-skip input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ask-skip input:checked::after { transform: translate(0, -1px) rotate(-45deg) scale(1); }
+
+.ask-skip input:focus-visible {
+  outline: none;
+  border-color: var(--link);
+  box-shadow: var(--focus-ring);
+}
+
+.ask-skip input:checked:focus-visible { border-color: var(--link); }
+
+/* ── Кнопка закрытия: Button ghost icon-sm из dialog.tsx, только цвета темы ── */
+
+.ask-dialog [data-slot="dialog-close"]:hover { color: var(--text); background: var(--hover-solid); }

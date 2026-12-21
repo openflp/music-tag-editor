@@ -1,0 +1,211 @@
+/* ════════════════════════════════════════════════════════════════
+   ПЕРЕТАСКИВАНИЕ ФАЙЛОВ (DRAG & DROP)
+   Оверлей сплошной (--drop-bg, без размытия фона и без рамки)
+   и занимает всё окно, включая заголовок.
+   Содержимое повторяет пустое состояние command: плитка-иконка, заголовок и подсказка.
+   Появление и скрытие плавные: вместо display используются opacity и visibility.
+   ════════════════════════════════════════════════════════════════ */
+
+.drag-overlay {
+  position: fixed;
+  /* Самый верхний слой приложения: выше диалогов, тостов, меню и подсказок. */
+  z-index: var(--z-overlay, 2147483000);
+  isolation: isolate;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms ease, visibility 0s linear 140ms;
+}
+
+/* Подложка на псевдоэлементе: у самого оверлея нет filter и backdrop-filter.
+   Иначе Chromium не отдаёт FileList, если отпустить файлы над «Недавними папками» или над кнопкой. */
+.drag-overlay::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: var(--drop-bg);
+  pointer-events: none;
+}
+
+.drag-overlay.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms ease, visibility 0s;
+}
+
+/* Приёмник сброса: пустой слой без filter, кнопок и картинок.
+   Событие всплывает до document, а FileList не теряется на строках «Недавних папок». */
+.drag-catch {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay, 2147483000) + 1);
+  background: transparent;
+  pointer-events: none;
+}
+
+.drag-catch.on {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+.drag-card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 360px;
+  padding: 16px;
+  transform: scale(0.98);
+  pointer-events: none;
+  transition: transform 220ms var(--ease);
+}
+
+.drag-overlay.on .drag-card { transform: none; }
+
+/* Плитка-иконка: оформление совпадает с выбранной строкой command (акцентный фон, тёмный глиф). */
+
+.drag-card > svg {
+  width: 56px;
+  height: 56px;
+  padding: 16px;
+  margin-bottom: 8px;
+  border-radius: var(--r-card);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.drag-overlay strong {
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.drag-overlay span {
+  color: var(--faint);
+  font-size: var(--fs-md);
+}
+
+.track-head {
+  min-height: 56px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: transparent;
+}
+
+.head-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.head-title-row .menu-anchor { flex: none; }
+
+.head-dirty {
+  display: grid;
+  flex: none;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 260ms ease 220ms;
+}
+
+.head-dirty.on {
+  grid-template-columns: 1fr;
+  transition: grid-template-columns 220ms ease;
+}
+
+.head-dirty > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  filter: blur(5px);
+  transition: opacity 240ms ease, filter 280ms ease;
+}
+
+.head-dirty.on > span {
+  opacity: 1;
+  filter: blur(0);
+  transition: opacity 260ms ease 40ms, filter 260ms ease 40ms;
+}
+
+.head-dirty .dirty { margin: 0 8px 0 0; }
+
+.head-title {
+  min-width: 0;
+  flex: 0 1 auto;
+  width: auto;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.head-meta {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--muted);
+  /* Одна строка без переноса; переполнение скрывается тенью (см. блок «ТЕНЬ ПО КРАЮ» в конце файла). */
+  white-space: nowrap;
+  overflow: auto hidden;
+}
+
+.head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; flex-wrap: nowrap; }
+
+.head-actions .btn {
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+
+  --btn-pad: 10px;
+  --btn-pad-icon: 8px;
+  padding-inline: var(--btn-pad);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"],
+.mask-token:disabled { opacity: 0.45; cursor: default; }
+
+/* aria-disabled вместо disabled: у недоступной кнопки остаётся подсказка (отключённый button не получает указатель). */
+.btn:disabled:hover,
+.btn[aria-disabled="true"]:hover { background: var(--card); }
+
+.btn.primary:disabled:hover,
+.btn.primary[aria-disabled="true"]:hover { background: var(--accent); color: var(--on-accent); }
+
+.icon-check {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.icon-check:hover { background: var(--line); }

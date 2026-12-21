@@ -5,12 +5,11 @@ import { displayKey, formatDetune } from '@shared/analysis'
 import { camelotOf } from '@shared/key'
 import type { Pack } from '@shared/i18n'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Hint } from '@/components/ui/tooltip'
-import { IconGripVertical } from '@tabler/icons-react'
+import { ToolbarActions } from './toolbar-actions'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Collapse } from '@/shared/ui/collapse'
-import { CheckIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon, MoreIcon } from '@/shared/ui/icons'
+import { currentTrackPath } from '@/features/editor/model/helpers'
+import { GripIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon } from '@/shared/ui/icons'
 import { useAudioAnalysis } from '@/features/analysis/use-audio-analysis'
 import { getPack, menuLocaleOf, useI18n } from '@/shared/i18n'
 
@@ -408,6 +407,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   const notify = useEditor((state) => state.notify)
   const reveal = useEditor((state) => state.revealCurrent)
   const open = useEditor((state) => state.openCurrent)
+  const hasCurrent = useEditor((state) => currentTrackPath(state) !== null)
   const loadDetails = useEditor((state) => state.loadDetails)
   // список читается «легко» — полные сведения (facts, encoder, tagTypes) догружаем для выбранных
   const pendingKey = useMemo(
@@ -492,39 +492,14 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   }
   return (
     <div className="info-pane">
-      <div className="info-head">
-        <span>{pack.tabInfo}</span>
-        <div className="info-tools">
-          <DropdownMenu>
-            <Hint label={pack.menuMore} align="end">
-              <DropdownMenuTrigger asChild>
-                <button type="button" className="icon-btn" aria-label={pack.menuMore}>
-                  <MoreIcon />
-                </button>
-              </DropdownMenuTrigger>
-            </Hint>
-            <DropdownMenuContent align="end" sideOffset={4}>
-              <DropdownMenuItem disabled={!text} onSelect={copyAll}>
-                <CopyIcon />
-                {pack.copyAll}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!text} onSelect={exportInfo}>
-                <DownloadIcon />
-                {pack.export}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!single} onSelect={() => void reveal()}>
-                <FolderOutIcon />
-                {pack.revealFile}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!single} onSelect={() => void open()}>
-                <FileIcon />
-                {pack.openFile}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+      <ToolbarActions
+        actions={[
+          { label: pack.copyAll, Icon: CopyIcon, disabled: !text, hot: true, run: copyAll },
+          { label: pack.export, Icon: DownloadIcon, disabled: !text, hot: true, run: exportInfo },
+          { label: pack.tabInfo === 'Information' ? 'Expand all' : 'Развернуть все', Icon: ChevronDownIcon, run: () => setClosed([]) },
+          { label: pack.tabInfo === 'Information' ? 'Collapse all' : 'Свернуть все', Icon: ChevronRightIcon, run: () => setClosed(sections.map((section) => section.id)) }
+        ]}
+      />
       <ContextMenu onOpenChange={(open) => { if (!open) setRowKey(null) }}>
         <AxisScroll className="info-scroll" watch={`${tracks.length}:${items.length}:${order.join()}:${closed.join()}:${settle}`} shade>
           {(ref) => (
@@ -575,7 +550,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                           aria-expanded={open}
                           onClick={() => toggle(section.id)}
                         >
-                          <ChevronRightIcon size={14} className={open ? 'info-chevron open' : 'info-chevron'} />
+                          <ChevronRightIcon className={open ? 'info-chevron open' : 'info-chevron'} />
                           <span>{titles[section.id]}</span>
                         </button>
                         <button
@@ -608,7 +583,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                             place(section.id, next)
                           }}
                         >
-                          <IconGripVertical size={16} stroke={2} aria-hidden="true" />
+                          <GripIcon />
                         </button>
                       </div>
                       <Collapse open={open} innerClassName="info-section-body" onSettled={bumpSettle}>
@@ -657,11 +632,11 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
             {pack.export}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem disabled={!single} onSelect={() => void reveal()}>
+          <ContextMenuItem disabled={!hasCurrent} onSelect={() => void reveal()}>
             <FolderOutIcon />
             {pack.revealFile}
           </ContextMenuItem>
-          <ContextMenuItem disabled={!single} onSelect={() => void open()}>
+          <ContextMenuItem disabled={!hasCurrent} onSelect={() => void open()}>
             <FileIcon />
             {pack.openFile}
           </ContextMenuItem>
@@ -679,15 +654,15 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
           ) : null}
           <ContextMenuSeparator />
           <ContextMenuItem disabled={ctxSection === null} onSelect={() => ctxSection && toggle(ctxSection)}>
-            <ChevronRightIcon size={14} className={ctxOpen ? 'info-chevron open' : 'info-chevron'} />
+            <ChevronRightIcon className={ctxOpen ? 'info-chevron open' : 'info-chevron'} />
             {ctxOpen ? pack.infoCollapseSection : pack.infoExpandSection}
           </ContextMenuItem>
           <ContextMenuItem disabled={closed.length === 0} onSelect={expandAll}>
-            <ChevronRightIcon size={14} className="info-chevron" />
+            <ChevronRightIcon className="info-chevron" />
             {pack.infoExpandAll}
           </ContextMenuItem>
           <ContextMenuItem disabled={closed.length === INFO_SECTIONS.length} onSelect={collapseAll}>
-            <ChevronRightIcon size={14} className="info-chevron open" />
+            <ChevronRightIcon className="info-chevron open" />
             {pack.infoCollapseAll}
           </ContextMenuItem>
         </ContextMenuContent>

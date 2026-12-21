@@ -6,6 +6,7 @@ export const AUDIO_EXTENSIONS = [
   '.opus',
   '.flac',
   '.m4a',
+  '.m4b',
   '.aac',
   '.aif',
   '.aiff',
@@ -36,8 +37,10 @@ export function fileCap(value: unknown): number {
 }
 export const HISTORY_LIMIT = 20
 
+import { EXTRA_FIELDS, type ExtraField } from './extra-tags'
+
 export const APPLY_FIELDS = ['artist', 'album', 'albumArtist', 'genre', 'year', 'comment'] as const
-export const SOLO_FIELDS = ['title', 'trackNumber', 'trackTotal', 'discNumber', 'discTotal', 'lyrics'] as const
+export const SOLO_FIELDS = ['title', 'trackNumber', 'trackTotal', 'discNumber', 'discTotal', 'lyrics', ...EXTRA_FIELDS] as const
 export const HISTORY_FIELDS = ['artist', 'album', 'albumArtist', 'genre'] as const
 
 export type ApplyField = (typeof APPLY_FIELDS)[number]
@@ -45,7 +48,7 @@ export type SoloField = (typeof SOLO_FIELDS)[number]
 export type TagField = ApplyField | SoloField
 export type HistoryField = (typeof HISTORY_FIELDS)[number]
 
-export interface TrackTags {
+export interface TrackTags extends Record<ExtraField, string> {
   title: string
   artist: string
   album: string
@@ -184,7 +187,7 @@ export interface ProgressEvent {
 
 export type HistoryMap = Record<HistoryField, string[]>
 
-export type SheetTab = 'main' | 'note' | 'lyrics' | 'detail' | 'file'
+export type SheetTab = 'main' | 'detail' | 'file'
 
 /** Сочетания, которые регистрирует системное меню. Пробел сюда не входит: его съел бы ввод в полях. */
 export interface NativeShortcuts {
@@ -228,15 +231,12 @@ export type MenuCommand =
   | 'reload'
   | 'quit'
   | 'alwaysOnTop'
+  | 'fullscreen'
   | 'helpShortcuts'
   | 'about'
   | 'github'
   | 'report'
   | `tab:${SheetTab}`
-
-export const MENU_BAR_MODES = ['icon', 'bar'] as const
-
-export type MenuBarMode = (typeof MENU_BAR_MODES)[number]
 
 export interface AppSettings {
   hardwareAcceleration: boolean
@@ -245,7 +245,6 @@ export interface AppSettings {
   backgroundThrottling: boolean
   alwaysOnTop: boolean
   restoreBounds: boolean
-  menuBar: MenuBarMode
   maxFiles: number
 }
 
@@ -255,7 +254,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   backgroundThrottling: false, // ИЗМЕНЕНО: было true, из-за этого в свёрнутом окне рвалось затухание плеера
   alwaysOnTop: false,
   restoreBounds: true,
-  menuBar: 'icon',
   maxFiles: MAX_FILES
 }
 
@@ -302,6 +300,9 @@ export const IPC = {
   openRelease: 'shell:open-release',
   openIssues: 'shell:open-issues',
   reloadWindow: 'window:reload',
+  setFullScreen: 'window:set-fullscreen',
+  isFullScreen: 'window:is-fullscreen',
+  fullScreenChanged: 'window:fullscreen',
   setLocale: 'app:locale',
   appVersion: 'app:version',
   checkUpdates: 'app:updates',
@@ -329,7 +330,8 @@ export function emptyTags(): TrackTags {
     discNumber: null,
     discTotal: null,
     comment: '',
-    lyrics: ''
+    lyrics: '',
+    ...(Object.fromEntries(EXTRA_FIELDS.map((key) => [key, ''])) as Record<ExtraField, string>)
   }
 }
 

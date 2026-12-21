@@ -15,7 +15,7 @@ Writing copies the file to a temporary file, edits the copy and replaces the ori
 - File and tag access lives only in `electron/`. The renderer calls `window.musicTagEditor`.
 - The window uses `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`.
 - Paths and jobs pass through `electron/services/validate.ts`. Cover art is limited to 8 MB.
-- Production builds ship a CSP without `unsafe-inline`, so styles come from CSS variables in `src/renderer/src/app/styles.css` and not from inline styles.
+- Production builds ship a CSP without `unsafe-inline`, so styles come from CSS variables in `src/renderer/src/app/styles.css` (entry point; the rules live in `src/renderer/src/app/styles/`) and not from inline styles.
 
 ## Renderer layers
 

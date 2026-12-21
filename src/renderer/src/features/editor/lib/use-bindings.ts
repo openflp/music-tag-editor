@@ -4,6 +4,7 @@ import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
 import { compareVersions, hasNewer } from '@shared/update'
 import { isMac } from '@/shared/lib/platform'
+import { toggleFullScreen } from '@/shared/lib/fullscreen'
 import { copyAllPaths, copySourceDir, copyTracks } from './copy'
 import { perFrame } from './per-frame'
 import { useEditor } from '../model/store'
@@ -87,6 +88,9 @@ export function runMenuCommand(command: MenuCommand): void {
     case 'quit':
       state.requestClose()
       break
+    case 'fullscreen':
+      toggleFullScreen()
+      break
     case 'alwaysOnTop':
       setAppSetting('alwaysOnTop', !getAppSettings().settings.alwaysOnTop)
       break
@@ -115,6 +119,7 @@ function appShortcut(event: KeyboardEvent): MenuCommand | null {
   if (shortcutMatches('refresh', event)) return 'refresh'
   if (shortcutMatches('clear', event)) return 'clear'
   if (shortcutMatches('onTop', event)) return 'alwaysOnTop'
+  if (shortcutMatches('fullscreen', event)) return 'fullscreen'
   if (shortcutMatches('reload', event)) return 'reload'
   if (shortcutMatches('helpShortcuts', event)) return 'helpShortcuts'
   if (shortcutMatches('github', event)) return 'github'

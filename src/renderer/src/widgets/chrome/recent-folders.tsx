@@ -141,8 +141,8 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
             <span key={row.pinned ? 'pin' : 'close'} className={swapGlyph ? 'recent-glyph recent-glyph-swap' : 'recent-glyph'}>
               {row.pinned ? (
                 <>
-                  <PinIcon size={14} className="recent-glyph-pin" />
-                  <UnpinIcon size={14} className="recent-glyph-unpin" />
+                  <PinIcon className="recent-glyph-pin" />
+                  <UnpinIcon className="recent-glyph-unpin" />
                 </>
               ) : (
                 <CloseIcon />

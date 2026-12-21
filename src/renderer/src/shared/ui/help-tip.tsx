@@ -10,7 +10,7 @@ export const HelpButton = forwardRef<HTMLButtonElement, ComponentProps<'button'>
   ref
 ) {
   return (
-    <button ref={ref} type={type} className={cn('icon-btn settings-help', className)} {...props}>
+    <button ref={ref} type={type} className={cn('icon-btn st-help', className)} {...props}>
       <HelpIcon />
     </button>
   )

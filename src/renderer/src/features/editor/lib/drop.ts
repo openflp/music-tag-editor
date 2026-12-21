@@ -1,4 +1,4 @@
-import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_COVER_BYTES, MAX_LYRICS_CHARS, type CoverArt, type SheetTab } from '@shared/types'
+import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_COVER_BYTES, MAX_LYRICS_CHARS, type CoverArt } from '@shared/types'
 
 const AUDIO = new Set<string>(AUDIO_EXTENSIONS)
 const IMAGES = new Set<string>(IMAGE_EXTENSIONS)
@@ -8,15 +8,9 @@ export type FileKind = 'audio' | 'folder' | 'image' | 'text' | 'other'
 export type DropMode = 'library' | 'cover' | 'comment' | 'lyrics'
 export type TextDropField = 'comment' | 'lyrics'
 
-// Вкладка листа тегов: текстовый файл пишется в поле открытой вкладки.
-let sheetTab: SheetTab = 'main'
-
-export function setTextDropTab(tab: SheetTab): void {
-  sheetTab = tab
-}
-
+// Перетащенный текстовый файл пишется в комментарий.
 export function textDropField(): TextDropField {
-  return sheetTab === 'lyrics' ? 'lyrics' : 'comment'
+  return 'comment'
 }
 
 export interface OsDrop {

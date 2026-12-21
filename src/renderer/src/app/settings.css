@@ -1,0 +1,735 @@
+/* ════════════════════════════════════════════════════════════════
+   ОКНО НАСТРОЕК
+   Всё окно описано здесь и больше нигде. Префикс классов — st-.
+   Структура:
+     .settings-window            рамка диалога (размер, анимация, развёрнутое состояние)
+       .st-shell                   боковая панель | разделитель | содержимое
+         .st-side                  заголовок, поиск, вкладки (.st-tab, .st-nav-sep)
+         .st-main                  шапка (.st-head) и прокручиваемая страница (.st-body)
+           .st-page                  колонка групп
+             .st-group               подпись (.st-group-head) + карточка (.st-card)
+               .st-row               строка: слева .st-copy, справа элемент управления
+   Ритм: отступ карточки от края страницы и текста строки от края карточки — --st-pad;
+   линия между строками начинается и кончается на том же отступе --st-pad.
+   Карточки без рамки: фон --fill-1, скругление --r-card, строки подсвечиваются --fill-2.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Переменные общие для окна настроек и вкладок главного окна: один язык оформления. */
+:root {
+  --st-pad: 16px;
+  --st-gap: 20px;
+  --st-row-h: 52px;
+  --st-ctl-h: 28px;
+  --st-card-bg: var(--card);
+  --st-card-hover: var(--pop);
+  --st-divider: var(--line);
+  --st-field: var(--settings-field-bg);
+  --st-field-hover: var(--settings-field-hover);
+  --sg-title: 34px;
+  --sg-edge: 12px;
+}
+
+.settings-window {
+  font-size: var(--fs-md);
+  line-height: 18px;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Рамка диалога ─────────────────────────────────────────── */
+
+[data-slot="dialog-content"].settings-window {
+  --edge-surface: var(--surface);
+  --cmd-solid: var(--surface);
+  --settings-side: 220px;
+  display: flex;
+  flex-direction: column;
+  width: min(880px, calc(100% - 32px));
+  max-width: min(880px, calc(100% - 32px));
+  height: min(600px, calc(100% - var(--sg-title) - var(--sg-edge) * 2));
+  max-height: calc(100% - var(--sg-title) - var(--sg-edge) * 2);
+  inset: var(--sg-title) 0 0 0;
+  margin: auto;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  translate: none;
+  background: var(--surface);
+  transition:
+    width 300ms var(--ease-panel),
+    max-width 300ms var(--ease-panel),
+    height 300ms var(--ease-panel);
+}
+
+[data-slot="dialog-content"].settings-window.is-max {
+  width: calc(100% - var(--sg-edge) * 2);
+  max-width: calc(100% - var(--sg-edge) * 2);
+  height: calc(100% - var(--sg-title) - var(--sg-edge) * 2);
+}
+
+[data-slot="dialog-content"].settings-window[data-state="open"] {
+  animation: cmd-in 180ms var(--ease) both;
+  animation-fill-mode: backwards;
+}
+
+[data-slot="dialog-content"].settings-window[data-state="closed"] {
+  animation: cmd-out 140ms ease both;
+}
+
+.st-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.settings-window .cmd-scroll-body {
+  overflow: auto;
+  scrollbar-width: none;
+  scrollbar-gutter: stable;
+  outline: none;
+}
+
+.settings-window .cmd-scroll-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* ── Боковая панель ────────────────────────────────────────── */
+
+.st-side {
+  --st-side-pad: 18px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--settings-side);
+  min-width: 0;
+  overflow: hidden;
+  background: var(--settings-nav-bg);
+  --edge-surface: var(--settings-nav-bg);
+  /* Без линии-разделителя, как sidebar основного окна: рамка прозрачная, ширина сохранена ради ресайза. */
+  border-right: 1px solid transparent;
+}
+
+.st-side-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 var(--st-side-pad);
+  font-size: var(--fs-title);
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.st-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0 var(--st-side-pad) 8px;
+  padding: 0 8px 0 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-item);
+  background: var(--settings-search-bg);
+  color: var(--muted);
+}
+
+.st-search svg { flex: none; margin-left: 8px; }
+
+.st-search:focus-within {
+  border-color: var(--link);
+  box-shadow: var(--focus-ring);
+}
+
+.st-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.st-nav-scroll { flex: 1; min-height: 0; }
+
+.st-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--st-side-pad) var(--st-side-pad);
+  overflow: auto;
+}
+
+.st-tab {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 0.16s ease,
+    color 0.16s ease,
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+.st-tab:not(.on):hover { background: var(--fill-1); }
+
+.st-tab.on,
+.st-tab.on:hover {
+  background: var(--settings-nav-active);
+  color: var(--text);
+}
+
+.st-tab.on .st-count { background: var(--fill-3); color: var(--text); }
+
+.st-tab-icon { flex: none; }
+
+.st-tab-title { flex: 1 1 auto; min-width: 0; text-align: left; }
+
+/* Разделитель групп вкладок: начинается там же, где иконки вкладок (отступ как у padding вкладки). */
+.st-nav-sep {
+  flex: none;
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--settings-nav-sep);
+}
+
+.st-count {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--fill-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.st-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  left: calc(var(--settings-side) - 4px);
+  width: 8px;
+  cursor: auto;
+}
+
+.st-resizer:focus { outline: none; }
+
+.st-resizer:focus-visible {
+  background: linear-gradient(var(--link), var(--link)) center / 2px 36px no-repeat;
+  border-radius: var(--r-xs);
+}
+
+/* ── Содержимое ────────────────────────────────────────────── */
+
+.st-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  /* Шапка (.st-head) — часть «titlebar» окна настроек: светлая, на подложке боковой панели. */
+  background: var(--settings-nav-bg);
+  --edge-surface: var(--settings-nav-bg);
+}
+
+.st-head {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 var(--st-pad);
+}
+
+.st-head-title {
+  /* Левый край совпадает с карточками (отступ .st-head = отступ .st-body), а не с подписями групп. */
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.st-head .icon-btn { width: 24px; height: 24px; }
+
+.st-head-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+
+.st-max[data-toggled] svg { animation: settings-max-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+
+.st-scroll { flex: 1; min-height: 0; z-index: 1; }
+
+/* Содержимое под шапкой — тёмная карточка, как основной блок главного окна: скругление и отступ от краёв окна.
+   Скругление концентрично окну: радиус окна минус отступ. */
+/* При прокрутке сверху у содержимого и списка вкладок только тень, без линии-разделителя 1px (как в основном окне). */
+.settings-window .cmd-edge.top { background: linear-gradient(var(--edge-shade), transparent); }
+
+.st-main > :is(.st-scroll, .st-empty) {
+  --edge-surface: var(--settings-content-bg);
+
+  margin: 0 8px 8px 0;
+  border-radius: calc(var(--r-dialog) - 8px);
+  background: var(--settings-content-bg);
+  overflow: hidden;
+}
+
+/* Внутри карточки содержимого отступ одинаковый со всех сторон (сверху раньше было 4px — содержимое липло к краю). */
+.st-body { height: 100%; padding: var(--st-pad); }
+
+.st-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ── Страница, группа, карточка ────────────────────────────── */
+
+.st-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-gap);
+  min-width: 0;
+}
+
+/* Закрытый блок (Collapse) не оставляет зазора между группами. */
+.st-page > .settings-collapse[data-open="false"] { margin-top: calc(var(--st-gap) * -1); }
+
+.st-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+.st-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+  padding: 0 var(--st-pad);
+}
+
+.st-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.st-card {
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--st-card-bg);
+  overflow: hidden;
+}
+
+.st-note {
+  margin: 0;
+  padding: 0 var(--st-pad);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 16px;
+}
+
+/* ── Строка ────────────────────────────────────────────────── */
+
+.st-row {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--st-row-h);
+  padding: 8px var(--st-pad);
+  transition: background-color 0.14s ease;
+}
+
+.st-row:hover { background: var(--st-card-hover); }
+
+/* Разделитель: линия 1px над каждой строкой, кроме первой, с боковыми отступами --st-pad. */
+.st-card > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--st-pad);
+  left: var(--st-pad);
+  height: 1px;
+  background: var(--st-divider);
+  pointer-events: none;
+}
+
+.st-card > * + * { position: relative; }
+
+.st-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  gap: 2px;
+  min-width: 0;
+}
+
+.st-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.st-title b,
+.st-title label b { font-size: var(--fs-md); line-height: 18px; font-weight: 500; color: var(--text); }
+
+.st-title label { cursor: inherit; }
+
+.st-title .hint-host { display: inline-flex; }
+
+.st-hint {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.st-stack { flex-direction: column; align-items: flex-start; gap: 10px; }
+
+.st-stack > .st-copy { flex: none; width: 100%; }
+
+.st-stack > .st-actions { justify-content: flex-start; }
+
+.st-compact { min-height: 40px; padding-block: 4px; }
+
+.st-mark {
+  padding: 0 1px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--white) 22%, transparent);
+  color: inherit;
+}
+
+/* ── Элементы управления: заливка поля, без рамок ──────────── */
+
+.st-input {
+  width: 96px;
+  height: var(--st-ctl-h);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  outline: 0;
+  background: var(--st-field);
+  color: var(--text);
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.st-input:hover { background: var(--st-field-hover); }
+
+.st-input:focus {
+  background: var(--st-field);
+  box-shadow: 0 0 0 1px var(--link), var(--focus-ring);
+}
+
+.st-input::placeholder { color: var(--faint); }
+
+.st-step {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--st-ctl-h);
+  box-sizing: border-box;
+  border-radius: var(--r-ctl);
+  background: var(--st-field);
+  overflow: hidden;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.st-step:hover { background: var(--st-field-hover); }
+
+.st-step:focus-within { box-shadow: 0 0 0 1px var(--link), var(--focus-ring); }
+
+.st-step .st-input,
+.st-step .st-input:hover,
+.st-step .st-input:focus {
+  width: 52px;
+  height: 100%;
+  padding: 0 2px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+
+.st-step.wide { width: var(--settings-control-w); }
+
+.st-step.wide .st-input { flex: 1; width: auto; min-width: 0; }
+
+.st-step-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.st-step-btn:hover:not(:disabled) { color: var(--text); background: var(--fill-2); }
+
+.st-step-btn:disabled { opacity: 0.35; }
+
+.st-key {
+  min-width: 120px;
+  height: var(--st-ctl-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--st-field);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 0.14s ease,
+    box-shadow 0.14s ease,
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+.st-key:hover { background: var(--st-field-hover); }
+
+.st-key.on { box-shadow: 0 0 0 1px var(--accent), var(--focus-ring); }
+
+.st-switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+  transition: background 180ms ease,
+    scale var(--press-dur) var(--press-ease) var(--press-delay),
+    translate var(--press-dur) var(--press-ease) var(--press-delay);
+}
+
+.st-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--white);
+  transition: transform 180ms var(--ease-panel);
+}
+
+.st-switch.on { background: var(--accent); }
+
+.st-switch.on span { transform: translateX(14px); }
+
+.st-switch:focus-visible,
+.st-key:focus-visible,
+.st-step-btn:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.st-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.st-status .st-actions { justify-content: flex-start; }
+
+.st-actions .btn,
+.settings-window .btn {
+  gap: 6px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+}
+
+.settings-window .btn > svg { margin: 0; align-self: center; }
+
+.st-spin { animation: settings-spin 0.9s linear infinite; }
+
+.settings-window .btn:has(.st-spin) { contain: layout paint; }
+
+.st-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.st-more { flex: none; margin-right: -4px; }
+
+/* ── Язык ──────────────────────────────────────────────────── */
+
+.st-pick { cursor: pointer; }
+
+.st-pick:focus-visible { outline: 0; background: var(--st-card-hover); box-shadow: inset 0 0 0 2px var(--link); }
+
+.st-name { min-width: 0; }
+
+.st-check { flex: none; color: var(--accent); opacity: 0; transform: scale(0.8); transition: opacity 0.14s ease, transform 0.14s ease; }
+
+.st-pick.on .st-check { opacity: 1; transform: none; }
+
+/* ── Операторы ─────────────────────────────────────────────── */
+
+/* Колонки добавления, списка и правки общие: код/поле имени, значение, действия. */
+.st-op {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 28px;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 6px;
+}
+
+.st-op.st-edit { grid-template-columns: 140px minmax(0, 1fr) auto; }
+
+.st-op .st-input { width: 100%; }
+
+.st-op code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  color: var(--link);
+}
+
+.st-op.is-off code,
+.st-op.is-off .st-clip { opacity: 0.45; }
+
+.st-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.st-builtin .st-clip { color: var(--muted); }
+
+.st-edit-actions { display: flex; align-items: center; gap: 4px; }
+
+/* ── Обновления ────────────────────────────────────────────── */
+
+.st-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px var(--st-pad);
+  border-radius: var(--r-card);
+  background: var(--st-card-bg);
+}
+
+.st-status.is-new { background: color-mix(in srgb, var(--ok) 12%, var(--st-card-bg)); }
+
+.st-status.is-fail { background: var(--danger-bg); }
+
+.st-status-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.st-status-copy strong { font-size: var(--fs-md); line-height: 18px; font-weight: 600; color: var(--text); }
+
+.st-status-copy span { color: var(--muted); font-size: var(--fs-sm); line-height: 16px; }
+
+.st-release {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 28px;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 6px;
+}
+
+.st-version { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+.st-date,
+.st-note-cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+
+.st-release.is-current .st-version { color: var(--link); }
+
+/* ── Узкое окно ────────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  [data-slot="dialog-content"].settings-window { --settings-side: 176px; }
+  .st-key { min-width: 96px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-switch span,
+  .st-check { transition: none; }
+}
+
+/* Кнопка (?) — общая для настроек и главного окна. */
+.st-help {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  color: var(--faint);
+  transform: none;
+  transition: color var(--dur-1) ease;
+}
+
+.st-help:hover { color: var(--text); }

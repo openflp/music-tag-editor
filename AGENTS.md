@@ -8,7 +8,7 @@ The project is Music Tag Editor. The interface is already built: change behavior
 - Keep `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`. Do not weaken them for convenience.
 - Only changed fields are written. The logic is in `shared/plan.ts` and is tested in `tests/plan.test.ts`.
 - Cover art is limited to 8 MB. Paths and jobs pass through `electron/services/validate.ts`.
-- Styles are CSS variables in `src/renderer/src/app/styles.css`. Do not add inline styles: the production CSP has no `unsafe-inline`.
+- Styles are CSS variables in `src/renderer/src/app/styles.css` (entry point; the rules live in `src/renderer/src/app/styles/`). Do not add inline styles: the production CSP has no `unsafe-inline`.
 
 ## Verification
 

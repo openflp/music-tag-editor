@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { MoreIcon } from '@/shared/ui/icons'
 
 // 2px — gap у .sheet-tabs, 30px — ширина кнопки «…» (.sheet-tab-more)
 const GAP = 2
@@ -107,6 +108,29 @@ export function SheetTabs<T extends string>({ ids, labels, active, onSelect, lab
     return () => observer.disconnect()
   }, [measure, key])
 
+  // Скользящий индикатор активной вкладки (как у переключателя «список / дерево»): положение и ширину берём у самой
+  // вкладки и отдаём в CSS переменными, без перерисовки React. Меняются они и при выборе вкладки, и при
+  // схлопывании соседних вкладок в «…», поэтому следим за размерами всех вкладок.
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const place = () => {
+      const tab = list.querySelector<HTMLElement>(`[data-tab-id="${active}"]`)
+      if (!tab || tab.offsetWidth === 0) {
+        list.removeAttribute('data-ind')
+        return
+      }
+      list.style.setProperty('--ind-x', `${tab.offsetLeft}px`)
+      list.style.setProperty('--ind-w', `${tab.offsetWidth}px`)
+      list.setAttribute('data-ind', '')
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(list)
+    list.querySelectorAll('[data-tab-id]').forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [active, key, hidden, widths])
+
   return (
     <TabsList ref={listRef} aria-label={label} variant="line" className="sheet-tabs" data-animate={animate ? 'true' : undefined}>
       {ids.map((id) => {
@@ -122,6 +146,8 @@ export function SheetTabs<T extends string>({ ids, labels, active, onSelect, lab
             // скрытая вкладка не должна ловить фокус стрелками (Radix пропускает disabled)
             disabled={off}
             aria-hidden={off || undefined}
+            // содержимое вкладок лежит в другом дереве (MetadataForm), ссылка aria-controls вела бы в пустоту
+            aria-controls={undefined}
           >
             <span className="sheet-tab-label">{labels[id]}</span>
           </TabsTrigger>
@@ -139,11 +165,7 @@ export function SheetTabs<T extends string>({ ids, labels, active, onSelect, lab
             aria-hidden={hidden.length ? undefined : true}
             tabIndex={hidden.length ? undefined : -1}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <circle cx="5" cy="12" r="1.8" />
-              <circle cx="12" cy="12" r="1.8" />
-              <circle cx="19" cy="12" r="1.8" />
-            </svg>
+            <MoreIcon />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={6}>

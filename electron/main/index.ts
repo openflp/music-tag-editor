@@ -291,8 +291,6 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
           label: text.sections,
           submenu: [
             cmd(text.tabMain, 'tab:main'),
-            cmd(text.tabNote, 'tab:note'),
-            cmd(text.tabLyrics, 'tab:lyrics'),
             cmd(text.tabInfo, 'tab:detail'),
             cmd(text.tabFile, 'tab:file')
           ]
@@ -433,6 +431,11 @@ async function createWindow(): Promise<void> {
     console.error('Titlebar failed', error)
   }
   win.on('ready-to-show', () => win?.show())
+  const announceFullScreen = (on: boolean) => {
+    if (win && !win.isDestroyed()) win.webContents.send(IPC.fullScreenChanged, on)
+  }
+  win.on('enter-full-screen', () => announceFullScreen(true))
+  win.on('leave-full-screen', () => announceFullScreen(false))
   win.on('closed', () => {
     win = null
   })
@@ -879,6 +882,13 @@ function registerIpc(): void {
   ipcMain.handle(IPC.reloadWindow, (event) => {
     if (!event.sender.isDestroyed()) event.sender.reload()
   })
+
+  ipcMain.handle(IPC.setFullScreen, (_event, on: unknown) => {
+    if (typeof on !== 'boolean') throw new Error('Некорректное значение')
+    win?.setFullScreen(on)
+    return win?.isFullScreen() ?? false
+  })
+  ipcMain.handle(IPC.isFullScreen, () => win?.isFullScreen() ?? false)
 
   ipcMain.handle(IPC.closeConfirm, (_event, payload: unknown) => {
     assertCloseConfirm(payload)

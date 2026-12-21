@@ -8,26 +8,24 @@ import { sameValue, uniformField } from '@shared/plan'
 import { HoverCard } from 'radix-ui'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { SheetTabs } from './sheet-tabs'
+import { SHEET_TABS, useSheetTab } from '@/features/editor/lib/sheet-tab'
+import type { SheetTab } from '@shared/types'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
-import { CoverIcon, DownloadIcon, EyeIcon, FolderOpenIcon, ImageIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { CoverIcon, DownloadIcon, EyeIcon, FolderOpenIcon, ImageIcon, MoreIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
 import { HelpButton, HelpTip } from '@/shared/ui/help-tip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { useCoverActions } from './cover-actions'
-import { CompositeField, FieldGroup, IndexRow, NumberField } from './fields'
-import { CommentEditor } from './comment-editor'
+import { TagTable, extraRows, type TagRow } from './TagTable'
 import { InfoPane } from './info-pane'
-import { setTextDropTab } from '@/features/editor/lib/drop'
+import { ToolbarActions } from './toolbar-actions'
 import { getLocale, tr, useI18n } from '@/shared/i18n'
 import type { Pack } from '@shared/i18n'
 
-const SHEET_TABS = ['main', 'note', 'lyrics', 'detail', 'file'] as const
-type SheetTab = (typeof SHEET_TABS)[number]
 
 const TAB_SHORTCUT: Record<SheetTab, ShortcutId> = {
   main: 'tabMain',
-  note: 'tabNote',
-  lyrics: 'tabLyrics',
   detail: 'tabInfo',
   file: 'tabFile'
 }
@@ -56,37 +54,40 @@ function TrackCover() {
   const { cover, disabled, canRemove, replace, remove, download } = useCoverActions()
   const [view, setView] = useState(false)
   return (
-    <div className="cover-slot">
-      <div
-        className="track-cover cover-frame"
-        onMouseLeave={(event) => {
-          const active = document.activeElement
-          if (active instanceof HTMLElement && event.currentTarget.contains(active)) active.blur()
-        }}
-      >
-        {cover ? <img alt="" src={coverSrc(cover.mime, cover.dataBase64)} /> : <CoverIcon />}
-        <div className="cover-veil" />
-        <div className="cover-split">
-          <button type="button" aria-label={pack.replaceCover} disabled={disabled} onClick={() => void replace()}>
-            <ImageIcon />
-          </button>
-          <button type="button" aria-label={pack.removeCover} disabled={disabled || !canRemove} onClick={remove}>
-            <TrashIcon />
-          </button>
-          <button type="button" aria-label={pack.viewCover} disabled={!cover} onClick={() => setView(true)}>
-            <EyeIcon />
-          </button>
-          <button
-            type="button"
-            aria-label={pack.saveCover}
-            disabled={disabled || !cover}
-            onClick={() => {
-              if (cover) void download(cover)
-            }}
-          >
-            <DownloadIcon />
-          </button>
-        </div>
+    <div className="form-row">
+      <span className="form-label">{pack.cover}</span>
+      <div className="cover-value">
+        <button type="button" className="cover-thumb-btn" aria-label={pack.viewCover} disabled={!cover} onClick={() => setView(true)}>
+          {cover ? <img alt="" src={coverSrc(cover.mime, cover.dataBase64)} /> : <CoverIcon />}
+        </button>
+        <DropdownMenu>
+          <Hint label={pack.menuMore} align="end">
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="icon-btn cover-more" aria-label={pack.menuMore}>
+                <MoreIcon />
+              </button>
+            </DropdownMenuTrigger>
+          </Hint>
+          <DropdownMenuContent align="end" sideOffset={4}>
+            <DropdownMenuItem disabled={!cover} onSelect={() => setView(true)}>
+              <EyeIcon />
+              {pack.viewCover}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={disabled} onSelect={() => void replace()}>
+              <ImageIcon />
+              {pack.replaceCover}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={disabled || !cover} onSelect={() => { if (cover) void download(cover) }}>
+              <DownloadIcon />
+              {pack.saveCover}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={disabled || !canRemove} onSelect={remove}>
+              <TrashIcon />
+              {pack.removeCover}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <Dialog open={view} onOpenChange={setView}>
         <DialogContent className="cover-dialog" data-no-track-nav="">
@@ -120,11 +121,7 @@ export function MetadataForm() {
   const setApplyScope = useEditor((state) => state.setApplyScope)
   const pickFileDir = useEditor((state) => state.pickFileDir)
   const maskRef = useRef<HTMLInputElement>(null)
-  const [tab, setTab] = useState<SheetTab>('main')
-  useEffect(() => {
-    setTextDropTab(tab)
-    return () => setTextDropTab('main')
-  }, [tab])
+  const [tab, setTab] = useSheetTab()
   const everywhere = fileAll && applyCover && APPLY_FIELDS.every((field) => applyAll[field])
 
   useEffect(() => {
@@ -138,7 +135,7 @@ export function MetadataForm() {
         })
         return
       }
-      if (detail === 'main' || detail === 'note' || detail === 'lyrics' || detail === 'detail' || detail === 'file') setTab(detail)
+      if (detail === 'main' || detail === 'detail' || detail === 'file') setTab(detail)
     }
     window.addEventListener('mte-sheet-tab', onSheet)
     return () => window.removeEventListener('mte-sheet-tab', onSheet)
@@ -230,22 +227,22 @@ export function MetadataForm() {
     )
   }
 
-  const title = textField('title')
-  const artist = textField('artist')
-  const album = textField('album')
-  const albumArtist = textField('albumArtist')
-  const genre = textField('genre')
-  const comment = textField('comment')
-  const lyricsView = uniformField(
-    editable.map((track) => track.draft.lyrics ?? track.tech.lyrics ?? ''),
-    (left, right) => left === right
-  )
-  const lyrics = { mixed: lyricsView.mixed, value: lyricsView.value ?? '' }
-  const year = numberField('year')
-  const trackNumber = numberField('trackNumber')
-  const trackTotal = numberField('trackTotal')
-  const discNumber = numberField('discNumber')
-  const discTotal = numberField('discTotal')
+  const text = (field: TagField, label: string, kind: 'text' | 'long' = 'text'): TagRow => ({ kind, field, label, ...textField(field) })
+  const combo = (field: HistoryField, label: string): TagRow => ({ kind: 'text', field, label, ...textField(field), getOptions: optionGetters[field], history: history[field] ?? [] })
+  const rows: TagRow[] = [
+    text('title', pack.fieldTitle),
+    combo('artist', pack.fieldArtist),
+    combo('genre', pack.fieldGenre),
+    { kind: 'index', field: 'trackNumber', total: 'trackTotal', label: pack.fieldTrackNo, left: numberField('trackNumber'), right: numberField('trackTotal') },
+    combo('album', pack.fieldAlbum),
+    combo('albumArtist', pack.fieldAlbumArtist),
+    { kind: 'number', field: 'year', label: pack.fieldYear, ...numberField('year') },
+    { kind: 'index', field: 'discNumber', total: 'discTotal', label: pack.fieldDiscNo, left: numberField('discNumber'), right: numberField('discTotal') },
+    text('comment', pack.comment, 'long'),
+    text('lyrics', pack.infoLyrics, 'long'),
+    ...extraRows(textField)
+  ]
+  const formats = [...new Set(editable.map((track) => track.format))]
 
   const putToken = (token: string) => {
     const field = maskRef.current
@@ -265,106 +262,22 @@ export function MetadataForm() {
       <Tabs value={tab} onValueChange={(value) => {
         if ((SHEET_TABS as readonly string[]).includes(value)) setTab(value as SheetTab)
       }} className="sheet">
-        <SheetTabs
-          ids={SHEET_TABS}
-          labels={{ main: pack.tabMain, note: pack.tabNote, lyrics: pack.tabLyrics, detail: pack.tabInfo, file: pack.tabFile }}
-          active={tab}
-          onSelect={setTab}
-          label={pack.tabs}
-          moreLabel={pack.tabs}
-        />
+      <SheetTabs
+        ids={SHEET_TABS}
+        labels={{ main: pack.tabMain, detail: pack.tabInfo, file: pack.tabFile }}
+        active={tab}
+        onSelect={setTab}
+        label={pack.tabs}
+        moreLabel={pack.more}
+      />
       <TabsContent value="main" className="groups main-pane">
-        <FieldGroup
-          title={pack.groupTrack}
-          asideTitle={pack.cover}
-          asideHint={pack.coverHint}
-          aside={<TrackCover />}
-        >
-          <CompositeField label={pack.fieldTitle} value={title.value} mixed={title.mixed} disabled={disabled} onChange={(value) => setField('title', value)} />
-          <CompositeField
-            label={pack.fieldArtist}
-            value={artist.value}
-            mixed={artist.mixed}
-            disabled={disabled}
-            combo
-            getOptions={optionGetters.artist}
-            history={history.artist ?? []}
-            onChange={(value) => setField('artist', value)}
-          />
-          <CompositeField
-            label={pack.fieldGenre}
-            value={genre.value}
-            mixed={genre.mixed}
-            disabled={disabled}
-            combo
-            getOptions={optionGetters.genre}
-            history={history.genre ?? []}
-            onChange={(value) => setField('genre', value)}
-          />
-          <IndexRow
-            label={pack.fieldTrackNo}
-            left={trackNumber}
-            right={trackTotal}
-            disabled={disabled}
-            onLeft={(value) => setField('trackNumber', value)}
-            onRight={(value) => setField('trackTotal', value)}
-          />
-        </FieldGroup>
-        <FieldGroup title={pack.groupAlbum}>
-          <CompositeField
-            label={pack.fieldAlbum}
-            value={album.value}
-            mixed={album.mixed}
-            disabled={disabled}
-            combo
-            getOptions={optionGetters.album}
-            history={history.album ?? []}
-            onChange={(value) => setField('album', value)}
-          />
-          <CompositeField
-            label={pack.fieldAlbumArtist}
-            value={albumArtist.value}
-            mixed={albumArtist.mixed}
-            disabled={disabled}
-            combo
-            getOptions={optionGetters.albumArtist}
-            history={history.albumArtist ?? []}
-            onChange={(value) => setField('albumArtist', value)}
-          />
-          <NumberField
-            label={pack.fieldYear}
-            stepper
-            value={year.value}
-            mixed={year.mixed}
-            disabled={disabled}
-            onChange={(value) => setField('year', value)}
-          />
-          <IndexRow
-            label={pack.fieldDiscNo}
-            left={discNumber}
-            right={discTotal}
-            disabled={disabled}
-            onLeft={(value) => setField('discNumber', value)}
-            onRight={(value) => setField('discTotal', value)}
-          />
-        </FieldGroup>
-      </TabsContent>
-      <TabsContent value="note" className="groups note-pane">
-        <div className="note-head">
-          <span>{pack.comment}</span>
-        </div>
-        <CommentEditor value={comment.value} mixed={comment.mixed} disabled={disabled} onChange={(value) => setField('comment', value)} />
-      </TabsContent>
-      <TabsContent value="lyrics" className="groups note-pane">
-        <div className="note-head">
-          <span>{pack.infoLyrics}</span>
-        </div>
-        <CommentEditor value={lyrics.value} mixed={lyrics.mixed} disabled={disabled} label={pack.infoLyrics} onChange={(value) => setField('lyrics', value)} />
+        <TagTable cover={<TrackCover />} rows={rows} formats={formats} disabled={disabled} onChange={setField} />
       </TabsContent>
       <TabsContent value="detail" className="groups info-scroll">
         <InfoPane tracks={editable} />
       </TabsContent>
       <TabsContent value="file" className="groups file-pane">
+        <ToolbarActions actions={[]} />
         <section>
           <div className="group-head">
             <span className="group-title">
@@ -377,7 +290,7 @@ export function MetadataForm() {
             <button
               type="button"
               role="switch"
-              className={everywhere ? 'settings-switch on' : 'settings-switch'}
+              className={everywhere ? 'st-switch on' : 'st-switch'}
               aria-checked={everywhere}
               aria-labelledby="apply-everywhere"
               disabled={disabled}

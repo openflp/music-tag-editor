@@ -1,0 +1,677 @@
+/* ════════════════════════════════════════════════════════════════
+   МЕНЮ ИСТОРИИ ЗНАЧЕНИЙ (.hist-menu)
+   Командный поповер с историей значений поля.
+   ════════════════════════════════════════════════════════════════ */
+
+.hist-menu [data-slot="command"] {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+}
+
+.hist-menu [data-slot="command-input-wrapper"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin: -5px 0 0;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+  position: relative;
+  z-index: 2;
+  transition: border-bottom-color 0.6s ease;
+}
+
+/* Линия под полем ввода отображается только при активных тенях (список прокручен). */
+
+.hist-menu:has(.cmd-edge.top.on) [data-slot="command-input-wrapper"] {
+  border-bottom-color: color-mix(in srgb, var(--white) 14%, var(--edge-surface));
+  transition-duration: 0.15s;
+}
+
+/* Линия и тень под полем ввода повторяют .cmd-edge.top у command:
+   линия (var(--line)) сверху, тень направлена вниз. */
+
+.hist-menu [data-slot="command-input-wrapper"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: var(--edge-shade-h);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+
+  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  background:
+    linear-gradient(var(--edge-line), var(--edge-line)) top / 100% 1px no-repeat,
+    linear-gradient(var(--edge-shade), transparent);
+}
+
+.hist-menu:has(.cmd-edge.top.on) [data-slot="command-input-wrapper"]::after {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+
+.hist-menu [data-slot="command-input-wrapper"] svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+.hist-menu [data-slot="command-input"] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  padding: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.hist-menu .cmd-edge {
+  left: 0;
+  right: 0;
+}
+
+/* Верхняя кромка отрисовывается на ::after элемента command-input-wrapper (см. выше);
+   штатный .cmd-edge.top используется только как индикатор состояния .on. */
+
+.hist-menu .cmd-edge.top {
+  background: none;
+}
+
+.hist-menu [data-slot="command-list"] {
+  max-height: 240px;
+  padding: 0 5px 5px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.hist-menu [data-slot="command-list"]::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.hist-menu [cmdk-group-heading] {
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.hist-menu [data-slot="command-item"] > svg {
+  display: none;
+}
+
+.hist-menu [data-slot="command-item"][data-selected="true"] {
+  background: var(--hover-solid);
+  color: var(--text);
+}
+
+.hist-menu [data-slot="command-item"][data-selected="true"] .hist-count {
+  color: var(--on-accent-2);
+}
+
+.hist-menu [data-slot="command-item"][data-selected="true"] .hist-mark {
+  color: var(--on-accent);
+}
+
+.hist-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.hist-menu .hist-value {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.35;
+  text-overflow: clip;
+  -webkit-mask-image: none;
+  mask-image: none;
+  animation: none;
+}
+
+.hist-count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.hist-mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.hist-menu [data-slot="command-empty"] {
+  margin: 0;
+  padding: 8px 10px 10px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.hist-menu [data-slot="command-separator"] {
+  margin: 4px 13px;
+  background: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+}
+
+.error-list {
+  flex: none;
+  list-style: none;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--danger-bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-item);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.error-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--danger);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   СТАТУС БОКОВОЙ ПАНЕЛИ И ИНДИКАТОРЫ ПРОГРЕССА
+   Панель статуса, копирование, прогресс, список ошибок.
+   ════════════════════════════════════════════════════════════════ */
+
+.side-status {
+  position: absolute;
+  z-index: 6;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 8px 8px 8px 12px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: transform 0.24s var(--ease-panel), opacity 0.2s ease;
+  pointer-events: none;
+  border-radius: var(--r-card);
+  background: var(--status-bg);
+}
+
+.side-status.on {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.side-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.side-status-row .fade-text {
+  min-width: 0;
+  flex: 1 1 auto;
+  color: var(--text);
+}
+
+.side-status-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+
+.side-status-actions .icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-btn-sm);
+}
+
+.copy-swap { position: relative; }
+
+.copy-swap-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.copy-swap-icon.copy {
+  color: var(--muted);
+  opacity: 1;
+  transform: scale(1);
+}
+
+.copy-swap-icon.check {
+  color: var(--ok);
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.copy-swap.copied .copy-swap-icon.copy {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.copy-swap.copied .copy-swap-icon.check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.copy-swap:hover .copy-swap-icon.copy { color: var(--text); }
+
+.copy-swap.copied:hover .copy-swap-icon.check { color: var(--ok); }
+
+.side-status-toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.side-status-toggle.on svg {
+  transform: rotate(180deg);
+}
+
+.side-status .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+.side-status.err .status-dot { background: var(--danger); }
+
+.side-progress-slot,
+.side-status-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease-panel);
+}
+
+.side-progress-slot.on,
+.side-status.expanded .side-status-panel { grid-template-rows: 1fr; }
+
+.side-progress-slot > div,
+.side-status-panel > div { overflow: hidden; }
+
+.side-progress {
+  height: 4px;
+  margin: 8px 30px 2px 16px;
+  border-radius: var(--r-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.side-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--link);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.status-scroll {
+  position: relative;
+  margin-top: 8px;
+}
+
+.side-status .error-list {
+  margin-top: 0;
+  padding: 0 4px 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  max-height: 132px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.side-status .error-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+.side-status .error-list li {
+  width: max-content;
+  min-width: 100%;
+  justify-content: flex-start;
+}
+
+.side-status .error-list li > span:last-of-type {
+  flex: none;
+  white-space: nowrap;
+}
+
+.side-status .error-list .btn {
+  --btn-h: 24px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+}
+
+.list-pane:has(.side-status.on) .track-list { padding-bottom: 64px; }
+
+.list-pane:has(.side-status.on.expanded) .track-list { padding-bottom: 160px; }
+
+.status p { margin: 0; }
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-xs);
+  background: var(--link);
+  flex: none;
+}
+
+.status > span,
+.status-left .fade-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.status-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.progress {
+  width: 140px;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--track);
+  flex: none;
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar { background: var(--track); }
+
+.progress::-webkit-progress-value { background: var(--link); border-radius: 2px; }
+
+.progress::-moz-progress-bar { background: var(--link); }
+
+/* ════════════════════════════════════════════════════════════════
+   УВЕДОМЛЕНИЯ (TOAST)
+   Контейнер и оформление уведомлений.
+   ════════════════════════════════════════════════════════════════ */
+
+/* Вьюпорт shadcn/base-ui. Стопка, свайп и таймер живут в компоненте;
+   здесь только место на экране. Полоса ниже синхронизирована с TOAST_MS (3.2 с)
+   и UPDATE_TOAST_MS (10 с) в сторе. У ошибок таймера нет: они закрываются только крестиком, полосы у них тоже нет. */
+[data-slot="toast-viewport"] {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  left: auto;
+  z-index: var(--z-toast);
+  width: min(360px, calc(100% - 16px));
+  max-width: none;
+  margin: 0;
+  pointer-events: none;
+  outline: none;
+  transition: bottom 240ms var(--ease-panel);
+}
+
+/* Высота полосы приходит из Player (--player-band). Снизу — поле плеера и зазор, без константы 54px. */
+body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
+  bottom: calc(var(--sp-2) + var(--player-band, var(--player-h)) + var(--sp-2));
+}
+
+/* Скрытый плеер: тост уезжает вниз за край окна. Открытый — только вверх на зазор и в прозрачность, не через полосу. */
+[data-slot="toast"][data-starting-style] {
+  transform: translateY(150%);
+}
+
+[data-slot="toast"][data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+  transform: translateY(150%);
+}
+
+body:has(.player:not(.player-off)) [data-slot="toast"][data-starting-style],
+body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+  opacity: 0;
+  transform: translateY(calc(var(--sp-2) * -1));
+}
+
+[data-slot="toast"] {
+  --toast-accent: var(--link);
+  --toast-tint: rgb(var(--link-rgb) / 0.14);
+
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-card);
+  color: var(--text);
+  font-size: var(--fs-md);
+  background: var(--status-bg);
+  box-shadow: var(--shadow-lift);
+}
+
+[data-slot="toast"][data-type="success"] { --toast-accent: var(--ok); --toast-tint: var(--ok-bg); }
+
+[data-slot="toast"][data-type="error"] { --toast-accent: var(--danger); --toast-tint: var(--danger-bg); }
+
+[data-slot="toast-content"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  overflow: hidden;
+  position: relative;
+  border-radius: calc(var(--r-card) - 1px);  /* внутренний радиус карточки: обрезает полосу таймера */
+  padding: 12px;
+}
+
+/* В стопке текст задних карточек скрыт, пока список не развернут наведением. */
+[data-slot="toast-content"][data-behind] { opacity: 0; }
+
+[data-slot="toast-content"][data-behind][data-expanded] { opacity: 1; }
+
+[data-slot="toast-icon"] {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--toast-tint);
+  color: var(--toast-accent);
+}
+
+[data-slot="toast-icon"] svg { display: block; }
+
+.toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+[data-slot="toast-title"] {
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="toast-description"] {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.toast-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.toast-tools .icon-btn,
+[data-slot="toast-action"],
+[data-slot="toast-close"] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+[data-slot="toast-action"]:hover,
+[data-slot="toast-close"]:hover {
+  background: var(--line);
+  color: var(--text);
+}
+
+[data-slot="toast"]:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+[data-slot="toast-close"]:focus-visible {
+  outline: 2px solid var(--toast-accent);
+  outline-offset: var(--focus-offset-tight);
+}
+
+[data-slot="toast-bar"] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--toast-accent);
+  opacity: 0.7;
+  transform-origin: left center;
+  animation: toast-life 3.2s linear forwards;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+[data-slot="toast"][data-type="update"] [data-slot="toast-bar"] { animation-duration: 10s; }
+
+/* В стопке видна полоса только переднего тоста; в развёрнутом виде — у каждого. */
+[data-slot="toast-viewport"]:not([data-expanded]) [data-slot="toast"] ~ [data-slot="toast"] [data-slot="toast-bar"] {
+  opacity: 0;
+}
+
+/* Пауза вместе с таймером base-ui: наведение, фокус и уход окна на задний план. */
+[data-slot="toast-viewport"]:is(:hover, :focus-within, [data-hold]) [data-slot="toast-bar"] {
+  opacity: 0.25;
+  animation-play-state: paused;
+}
+
+@keyframes toast-life {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-layer);
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--scrim);
+}
+
+.edit-menu-anchor {
+  position: fixed;
+  z-index: var(--z-pop);
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.menu-edit[data-slot="dropdown-menu-content"] {
+  z-index: calc(var(--z-pop) + 2);
+  width: max-content;
+  min-width: 220px;
+  pointer-events: auto;
+}
+
+[data-radix-popper-content-wrapper]:has(> .menu-edit) {
+  z-index: calc(var(--z-pop) + 2);
+  pointer-events: auto;
+}
+
+.menu-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+/* !important: утилита Tailwind backdrop-blur-xs в сборке может оказаться позже этого правила.
+   Размытие делает только стекло command (.command-glass); оверлей лишь затемняет. */
+/* stylelint-disable declaration-no-important */
+[data-slot="dialog-overlay"] {
+  z-index: var(--z-dialog);
+  background: var(--scrim);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* stylelint-enable declaration-no-important */
+
+[data-slot="dialog-overlay"]:has(+ .command-glass),
+[data-slot="dialog-overlay"]:has(+ .settings-window) {
+  background: var(--scrim-soft);
+}
+
+[data-slot="dialog-overlay"][data-state="open"] {
+  animation: ui-fade-in 180ms ease;
+}
+
+[data-slot="dialog-overlay"][data-state="closed"] {
+  animation: ui-fade-out 140ms ease;
+}
+
+@keyframes cmd-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes cmd-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.97; }
+}

@@ -3,7 +3,7 @@ import { cn } from "cn"
 
 /** Тень по краям поля: показывается только с той стороны, где текст уходит за границу.
  *  Прокрутка внутри <input> не создаёт scroll-timeline, поэтому состояние считается в JS
- *  и передаётся в CSS через data-fade-l / data-fade-r (см. «ТЕНЬ ПО КРАЮ У INPUT» в styles.css). */
+ *  и передаётся в CSS через data-fade-l / data-fade-r (см. «ТЕНЬ ПО КРАЮ У INPUT» в styles/20-preview.css). */
 function updateFade(el: HTMLInputElement) {
   const max = el.scrollWidth - el.clientWidth
   const left = max > 1 && el.scrollLeft > 1

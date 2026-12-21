@@ -120,6 +120,7 @@ All shortcuts can be changed in the settings. The list below shows the defaults;
 
 | Action                     | Shortcut             |
 | -------------------------- | -------------------- |
+| New (pick files or folder) | `Ctrl+N`             |
 | Open files                 | `Ctrl+O`             |
 | Open folder                | `Ctrl+Shift+O`       |
 | Save                       | `Ctrl+S`             |
@@ -137,6 +138,7 @@ All shortcuts can be changed in the settings. The list below shows the defaults;
 | Copy file / path / list    | `Ctrl+C` / `Ctrl+Shift+C` / `Ctrl+Alt+Shift+C` |
 | Previous / next file       | `Alt+Left` / `Alt+Right` |
 | Window always on top       | `Ctrl+Shift+T`       |
+| Full screen                | `F11`                |
 
 ## Installation
 

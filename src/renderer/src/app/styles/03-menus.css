@@ -1,0 +1,754 @@
+/* ════════════════════════════════════════════════════════════════
+   МЕНЮ
+   Единый блок стилей для menubar, dropdown, context, select, командного поповера (.hist-menu),
+   справки, поповеров и .menu.
+   Поверхность: --r-card, стекло, рамка --border-2.
+   Пункт: высота --h-menu-item (30px), радиус --r-item, подсветка --hover-solid.
+   Особенности отдельных меню (размеры .hist-menu, .file-help, .menu-edit и др.)
+   размещены рядом с соответствующими компонентами.
+   ════════════════════════════════════════════════════════════════ */
+
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ── Поверхность ── */
+:is(
+  .mte-menubar-content,
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"],
+  .hist-menu,
+  .file-help,
+  .file-number-pop,
+  .menu
+) {
+  z-index: var(--z-pop);
+
+  --edge-surface: var(--menu-bg);
+  color: var(--text);
+  background: var(--menu-bg);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-card);
+  box-shadow: none;
+}
+
+[data-slot="menubar-sub-content"],
+[data-slot="dropdown-menu-sub-content"] { z-index: var(--z-pop-sub); }
+
+[data-radix-popper-content-wrapper]:has([data-slot="select-content"]) { z-index: var(--z-pop); }
+
+/* ── Radix-меню: размеры и отступы ── */
+:is(
+  .mte-menubar-content,
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+) {
+  --menu-min: 200px;
+  width: max-content;
+  min-width: var(--menu-min);
+  max-width: min(280px, calc(100vw - 16px));
+  padding: var(--sp-1);
+}
+
+/* ── Появление и исчезновение выпадающих меню и списков ──
+   Radix ставит на содержимое data-state="open" / "closed" и ждёт конца анимации выхода, прежде чем убрать его из DOM.
+   Сдвиг идёт от стороны, где закреплено меню (data-side), масштаб от точки привязки (transform-origin). */
+@keyframes menu-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--menu-shift-x, 0), var(--menu-shift-y, -4px)) scale(0.96);
+  }
+}
+
+@keyframes menu-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+:is(
+  .mte-menubar-content,
+  [data-slot="menubar-content"],
+  [data-slot="menubar-sub-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+) {
+  transform-origin: var(--radix-popper-transform-origin);
+}
+
+:is(
+  [data-slot="menubar-content"],
+  [data-slot="menubar-sub-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+) {
+  &[data-side="top"] { --menu-shift-x: 0px; --menu-shift-y: 4px; }
+  &[data-side="right"] { --menu-shift-x: -4px; --menu-shift-y: 0px; }
+  &[data-side="left"] { --menu-shift-x: 4px; --menu-shift-y: 0px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .mte-menubar-content,
+    [data-slot="menubar-content"],
+    [data-slot="menubar-sub-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"],
+    [data-slot="select-content"]
+  )[data-state] { animation: none; }
+}
+
+/* Подписи и сочетания клавиш в одной строке: 280px не хватает на «…» в сайдбаре. */
+:is(
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"]
+) {
+  max-width: min(480px, calc(100vw - 16px));
+}
+
+.mte-menubar-content {
+  --menu-min: 260px;
+  max-width: calc(100vw - 16px);
+  transform-origin: var(--radix-menubar-content-transform-origin);
+  max-height: var(--radix-menubar-content-available-height);
+}
+
+[data-slot="select-content"] {
+  --menu-min: max(200px, var(--radix-select-trigger-width));
+  transform-origin: var(--radix-select-content-transform-origin);
+}
+
+[data-slot="context-menu-content"] {
+  display: flex;
+  flex-direction: column;
+  transform-origin: var(--radix-context-menu-content-transform-origin);
+  max-height: var(--radix-context-menu-content-available-height);
+}
+
+/* Длинные меню прокручиваются и не выходят за границы окна (select прокручивает собственный viewport). */
+:is(
+  .mte-menubar-content,
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"]
+) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+:is(
+  .mte-menubar-content,
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"]
+)::-webkit-scrollbar { display: none; }
+
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"] {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  max-height: var(--radix-dropdown-menu-content-available-height);
+}
+
+.hist-menu {
+  width: max-content;
+  min-width: min(220px, var(--radix-popper-available-width, 220px));
+  max-width: min(380px, var(--radix-popper-available-width, 380px));
+  max-height: min(320px, var(--radix-popper-available-height));
+  padding: 5px 0 0;
+  overflow: hidden;
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+
+/* ── Появление и закрытие ──
+   Меню и списки выезжают со сдвигом и лёгким масштабом (menu-pop-in / menu-pop-out), всплывающее окно истории — простое затухание. */
+:is(
+  .mte-menubar-content,
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+)[data-state="open"] { animation: menu-pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+:is(
+  .mte-menubar-content,
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="select-content"]
+)[data-state="closed"] { animation: menu-pop-out 110ms ease-in both; }
+
+.hist-menu[data-state="open"] { animation: ui-fade-in var(--dur-2) var(--ease) both; }
+.hist-menu[data-state="closed"] { animation: ui-fade-out var(--dur-1) ease both; }
+
+/* ── Пункт меню ── */
+:is(
+  [data-slot="menubar-item"],
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"],
+  [data-slot="select-item"],
+  .menu-item
+) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--h-menu-item);
+  padding: 0 8px;
+  border-radius: var(--r-item);
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:is(
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"]
+) {
+  white-space: nowrap;
+}
+
+:is(
+  [data-slot="menubar-item"],
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"],
+  .menu-item
+) svg {
+  flex: none;
+  color: var(--muted);
+}
+
+:is(
+  [data-slot="menubar-item"],
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"],
+  [data-slot="select-item"]
+)[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:is(
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"]
+) {
+  position: relative;
+}
+
+[data-slot="select-item"] { padding-right: 28px; }
+[data-slot="select-item"] svg { color: var(--text); }
+
+/* Стрелка подменю выравнивается по правому краю. */
+:is(
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-sub-trigger"]
+) > svg:last-child { margin-left: auto; }
+
+/* ── Подсветка: клавиатурный фокус и наведение (нейтральная --hover-solid) ── */
+:is(
+  [data-slot="menubar-item"],
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"]
+):is(:focus, [data-highlighted]):not([data-variant="destructive"]),
+:is(
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-sub-trigger"]
+)[data-state="open"],
+[data-slot="select-item"][data-highlighted] {
+  background: var(--hover-solid);
+  color: var(--text);
+}
+
+:is(
+  [data-slot="menubar-item"],
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"]
+):is(:focus, [data-highlighted]):not([data-variant="destructive"]) svg,
+:is(
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-sub-trigger"]
+)[data-state="open"] svg,
+[data-slot="select-item"][data-highlighted] svg { color: var(--text); }
+
+/* Открытый sub-trigger при фокусе внутри подменю получает подсветку слабее, чем пункт под курсором:
+   --fill-3 поверх --pop светлее --hover-solid, и иерархия была перевёрнута. */
+:is(
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-sub-trigger"]
+)[data-state="open"]:not(:focus):not([data-highlighted]) {
+  background: color-mix(in srgb, var(--hover-solid) 55%, var(--pop));
+  color: var(--text);
+}
+
+:is(
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-sub-trigger"]
+)[data-state="open"]:not(:focus):not([data-highlighted]) svg { color: var(--text); }
+
+/* ── Деструктивные пункты ── */
+:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"],
+:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"] svg {
+  color: var(--danger);
+}
+
+:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"]:is(:focus, [data-highlighted]) {
+  background: var(--danger-bg-strong);
+}
+
+/* ── Сочетания клавиш ── */
+:is(
+  [data-slot="menubar-shortcut"],
+  [data-slot="dropdown-menu-shortcut"],
+  [data-slot="context-menu-shortcut"]
+) {
+  order: 2;
+  margin-left: auto;
+  padding-left: 24px;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+:is(
+  [data-slot="menubar-item"],
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="menubar-radio-item"],
+  [data-slot="menubar-sub-trigger"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-radio-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="context-menu-item"],
+  [data-slot="context-menu-checkbox-item"],
+  [data-slot="context-menu-radio-item"],
+  [data-slot="context-menu-sub-trigger"]
+):is(:focus, [data-highlighted], [data-state="open"]):not([data-variant="destructive"])
+:is(
+  [data-slot="menubar-shortcut"],
+  [data-slot="dropdown-menu-shortcut"],
+  [data-slot="context-menu-shortcut"]
+) { color: var(--on-accent-2); }
+
+/* ── Разделители ── */
+:is(
+  [data-slot="menubar-separator"],
+  [data-slot="dropdown-menu-separator"],
+  [data-slot="context-menu-separator"]
+) {
+  flex: none;
+  height: 1px;
+  margin: 4px 10px;
+  background: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+}
+
+/* ── .menu-item: кнопка встроенного меню; наведение нейтральное ── */
+.menu-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.menu-item:hover,
+.menu-item.on { background: var(--fill-3); }
+
+.hist-menu [data-slot="command-item"] {
+  display: flex;
+  align-items: center;
+  /* Длинные подписи переносятся на следующую строку, а не прокручиваются: пункт растёт по высоте. */
+  height: auto;
+  min-height: var(--h-menu-item);
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: var(--r-item);
+  font-size: var(--fs-md);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.menu-tick {
+  /* По стандарту галочка стоит у правого края пункта.
+     Место под неё занимает только отмеченный пункт: у неотмеченного span пустой и скрыт. */
+  order: 3;
+  flex: none;
+  display: flex;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.menu-tick:empty { display: none; }
+
+/* У пункта с сочетанием клавиш правый край занят подсказкой: галочка встаёт на место значка слева
+   и скрывает его, пока пункт отмечен. */
+:is(
+  [data-slot="menubar-checkbox-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="context-menu-checkbox-item"]
+):has(> :is([data-slot="menubar-shortcut"], [data-slot="dropdown-menu-shortcut"], [data-slot="context-menu-shortcut"])) {
+  > .menu-tick {
+    order: -1;
+    margin-left: 0;
+  }
+
+  &[data-state="checked"] > svg { display: none; }
+}
+
+.menu-tick svg {
+  width: 16px;
+  height: 16px;
+}
+
+.menu-anchor { position: relative; }
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-menu-inline);
+  min-width: 260px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: var(--sp-1);
+}
+
+.menu.menu-float {
+  position: fixed;
+  z-index: var(--z-pop);
+}
+
+.menu.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.menu.right { left: auto; right: 0; }
+
+.menu.compact { min-width: 168px; }
+
+label.menu-item { cursor: pointer; }
+
+.menu-item.danger,
+.menu-item.danger svg { color: var(--danger); }
+
+.menu-gap { width: 16px; flex: none; }
+
+.menu-key {
+  margin-left: auto;
+  padding-left: 24px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.menu-sep { height: 1px; margin: 4px 6px; background: color-mix(in srgb, var(--white) 8%, var(--edge-surface)); }
+
+.menu-caption,
+.menu-note,
+.menu-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.menu-caption { padding: 6px 10px 2px; font-weight: 600; }
+
+.menu-note { padding: 8px 10px; font-size: var(--fs-sm); line-height: 1.4; white-space: normal; max-width: 280px; }
+
+.menu-label { padding: 6px 10px 2px; font-size: var(--fs-xs); line-height: 1.3; color: var(--muted); }
+
+.menu-empty { padding: 8px 10px 10px; }
+
+.safe-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0 4px 3px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--r-item);
+  background: var(--danger-bg-soft);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.safe-banner-icon {
+  flex: none;
+  color: var(--danger);
+}
+
+.safe-banner-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.safe-banner-actions {
+  display: flex;
+  flex: none;
+  gap: var(--sp-2);
+}
+
+.workspace {
+  -webkit-app-region: no-drag;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+  /* Высота заголовка окна: список заходит на неё вверх. */
+  --titlebar-h: 34px;
+  background: var(--panel);
+  /* Открытие и закрытие боковой панели: одна длительность и одна кривая у всего, что меняет ширину
+     (панель, разделитель, зазор), иначе края редактора и панели расходятся во время движения. */
+  --sb-dur: 300ms;
+  --sb-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  transition: gap var(--sb-dur) var(--sb-ease);
+}
+
+.workspace.sb-drag,
+.workspace.sb-drag .sidebar,
+.workspace.sb-drag .resizer {
+  transition: none;
+}
+
+/* Sidebar скрыт: слева у блока полный отступ от края окна (едет вместе с закрытием панели). */
+.workspace.sidebar-closed .editor { margin-left: var(--editor-gap); }
+
+
+/* Анимация боковой панели.
+   Панель всегда сохраняет полную ширину (--sbw), поэтому её содержимое (включая кнопку «Очистить»)
+   не смещается и не сжимается.
+   При закрытии место в раскладке освобождается отрицательным margin-right, а панель одновременно
+   обрезается справа налево через clip-path: край панели перемещается вместе с краем редактора. */
+
+.sidebar {
+  clip-path: inset(0 0 0 0);
+  transition: width var(--sb-dur) var(--sb-ease),
+    margin-left var(--sb-dur) var(--sb-ease),
+    margin-right var(--sb-dur) var(--sb-ease),
+    clip-path var(--sb-dur) var(--sb-ease),
+    visibility 0s linear 0s;
+  --tree-indent: 20px;
+  width: var(--sbw);
+  min-width: 0;
+  flex: none;
+  align-self: stretch;
+  height: auto;
+  /* Список заходит под заголовок окна: растёт вверх на его высоту, содержимое начинается ниже заголовка. */
+  /* Сверху: список заходит под заголовок окна. Слева и снизу — отступ от края окна, как у основного блока (.editor).
+     Зазор до основного блока делится поровну: половина у sidebar справа, половина у блока слева, — так у обоих
+     есть свой отступ, а ручка ресайза (.resizer, между ними) стоит ровно посередине зазора. */
+  margin: calc(var(--titlebar-h) * -1) calc(var(--editor-gap) / 2) var(--editor-gap) var(--editor-gap);
+  max-height: calc(100% + var(--titlebar-h) - var(--editor-gap));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(var(--titlebar-h) + 10px) 10px 0;
+  /* Область перетаскивания окна. Список лежит позже заголовка в дереве и унаследованным no-drag
+     вычитал бы её из заголовка; здесь он не задаёт область вовсе, и окно двигается за заголовок. */
+  -webkit-app-region: initial;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+  /* Панели стыкуются без зазоров и скруглений. Разделительной линии нет: рамка прозрачная, ширина 1px сохранена,
+     чтобы раскладка и ручка ресайза (.resizer) остались на месте. */
+  border: 1px solid transparent;
+  border-width: 0 1px 0 0;
+  border-radius: 0;
+}
+
+.resizer {
+  transition: width var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease),
+    opacity 160ms ease,
+    background-color 120ms ease;
+  flex: none;
+  width: 8px;
+  /* Как и список, разделитель поднят на высоту заголовка: полоска идёт от верхнего края окна до нижнего. */
+  margin: calc(var(--titlebar-h) * -1) -4px 0;
+  position: relative;
+  z-index: 6;
+  cursor: col-resize;
+  border-radius: 0;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+}
+
+.workspace.sidebar-closed { gap: 0; }
+
+.workspace.sidebar-closed .sidebar {
+  margin-left: 0;
+  margin-right: calc(var(--sbw) * -1);
+  clip-path: inset(0 100% 0 0);
+  visibility: hidden;
+  pointer-events: none;
+  /* Свойство visibility отключается только после завершения анимации. */
+  transition:
+    width var(--sb-dur) var(--sb-ease),
+    margin-left var(--sb-dur) var(--sb-ease),
+    margin-right var(--sb-dur) var(--sb-ease),
+    clip-path var(--sb-dur) var(--sb-ease),
+    visibility 0s linear var(--sb-dur);
+}
+
+/* Содержимое панели не просто обрезается краем, а уезжает влево и гаснет, при открытии возвращается с нарастающей задержкой. */
+.sidebar > .list-pane {
+  transition: opacity calc(var(--sb-dur) * 0.8) var(--sb-ease) 75ms, translate var(--sb-dur) var(--sb-ease) 75ms;
+}
+
+.workspace.sidebar-closed .sidebar > :is(.sidebar-search, .view-bar, .list-pane) {
+  opacity: 0;
+  translate: -16px 0;
+  transition-delay: 0s;
+}
+
+.workspace.sidebar-closed .resizer {
+  width: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Подсветка при наведении, фокусе с клавиатуры и перетаскивании: полоса 4px по центру зазора между sidebar
+   и основным блоком, во всю высоту окна (ручка тоже поднята в зону titlebar), с отступом 2px от верхнего
+   и нижнего края окна, как по бокам, — иначе скругление упиралось в край окна и выглядело срезанным.
+   Плавно и с небольшой задержкой при наведении, чтобы не мигала при случайном проходе курсора. */
+.resizer::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: var(--r-pill);
+  background: var(--link);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  pointer-events: none;
+}
+
+.resizer:hover::after { opacity: 0.7; transition-delay: 120ms; }
+.resizer:focus-visible::after,
+.workspace.sb-drag .resizer::after { opacity: 1; transition-delay: 0s; }
+
+.resizer:focus-visible { outline: none; }
+
+.editor {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  /* Основной блок — карточка: скругление и отступ от краёв окна, фон --bg на подложке --panel (.workspace).
+     Рамка прозрачная, 1px сохранён ради неизменной раскладки. */
+  border: 1px solid transparent;
+  border-width: 1px 0 0;
+  /* Слева половина зазора до sidebar (вторая половина — у sidebar справа); если sidebar скрыт — полный отступ. */
+  margin: 0 var(--editor-gap) var(--editor-gap) calc(var(--editor-gap) / 2);
+  border-radius: var(--r-panel);
+  background: var(--bg);
+  transition: margin-left var(--sb-dur) var(--sb-ease);
+  container: editor / inline-size;
+  /* Масштабирование по высоте: от 520px до 700px. */
+  --fx-row: clamp(30px, calc(30px + (100cqh - 520px) * 0.0334), 36px);
+  --fx-fld: clamp(24px, calc(var(--fx-row) - 8px), 28px);
+  --fx-gap: clamp(8px, calc(8px + (100cqh - 520px) * 0.0445), 16px);
+  --fx-head: clamp(20px, calc(20px + (100cqh - 520px) * 0.0445), 28px);
+  --fx-top: clamp(44px, calc(44px + (100cqh - 520px) * 0.0667), 56px);
+  --fx-stage-top: clamp(8px, calc(8px + (100cqh - 520px) * 0.0222), 12px);
+  --fx-tabs-h: clamp(30px, calc(30px + (100cqh - 520px) * 0.0222), 34px);
+  /* Стрелки счётчиков уменьшаются до нуля при ширине от 435px до 380px. */
+  --fx-step: clamp(0px, calc((100cqw - 380px) * 0.4), 22px);
+  --fx-pad-x: clamp(12px, calc(12px + (100vw - 760px) * 0.0333), 16px);
+  --fx-row-x: clamp(10px, calc(10px + (100vw - 760px) * 0.0167), 12px);
+  --fx-colgap: clamp(10px, calc(10px + (100vw - 760px) * 0.05), 16px);
+  --fx-tab-x: clamp(4px, calc(4px + (100vw - 760px) * 0.0333), 8px);
+}
