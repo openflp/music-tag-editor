@@ -105,6 +105,7 @@
   min-width: 0;
   overflow: hidden;
   background: var(--settings-nav-bg);
+
   --edge-surface: var(--settings-nav-bg);
   /* Без линии-разделителя, как sidebar основного окна: рамка прозрачная, ширина сохранена ради ресайза. */
   border-right: 1px solid transparent;
@@ -247,8 +248,8 @@
 .st-resizer:focus { outline: none; }
 
 .st-resizer:focus-visible {
-  background: linear-gradient(var(--link), var(--link)) center / 2px 36px no-repeat;
-  border-radius: var(--r-xs);
+  background: linear-gradient(var(--link), var(--link)) center / 2px 100% no-repeat;
+  border-radius: 0;
 }
 
 /* ── Содержимое ────────────────────────────────────────────── */
@@ -263,6 +264,7 @@
   box-sizing: border-box;
   /* Шапка (.st-head) — часть «titlebar» окна настроек: светлая, на подложке боковой панели. */
   background: var(--settings-nav-bg);
+
   --edge-surface: var(--settings-nav-bg);
 }
 
@@ -303,18 +305,12 @@
 
 .st-scroll { flex: 1; min-height: 0; z-index: 1; }
 
-/* Ползунок стоит ровно посередине правого поля, а по высоте совпадает с краями карточек.
-   Центрируется внутри направляющей, поэтому при наведении расширяется в обе стороны. */
-.settings-window .st-scroll .cmd-rail-y {
-  top: var(--st-pad);
-  right: calc((var(--st-pad) - var(--sb-rail)) / 2);
-  bottom: var(--st-pad);
-}
+/* Ползунок как в редакторе основного окна: у правого края, расширяется влево. Сверху начинается на уровне
+   первого заголовка: не выше содержимого и не на скруглённом углу карточки. */
+.settings-window .st-scroll .cmd-rail-y { top: var(--st-pad); right: 2px; bottom: 8px; }
 
 /* У списка вкладок поле 18px, а первая вкладка начинается от самого верха. */
-.settings-window .st-nav-scroll .cmd-rail-y { top: 0; right: 3px; bottom: 18px; }
-
-.settings-window .cmd-thumb-y { right: 0; left: 0; margin-inline: auto; }
+.settings-window .st-nav-scroll .cmd-rail-y { top: 0; right: 2px; bottom: 8px; }
 
 /* Содержимое под шапкой — тёмная карточка, как основной блок главного окна: скругление и отступ от краёв окна.
    Скругление концентрично окну: радиус окна минус отступ. */
@@ -403,7 +399,6 @@
   gap: 16px;
   min-height: var(--st-row-h);
   padding: 8px var(--st-pad);
-  transition: background-color 0.14s ease;
 }
 
 .st-row:hover { background: var(--st-card-hover); }

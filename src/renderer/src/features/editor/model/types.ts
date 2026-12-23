@@ -32,6 +32,7 @@ export interface UndoSnap {
   fileAll: boolean
   fileNumbers: Record<string, string>
   fileNumberSeed: number
+  fileTargets?: string[] | null
 }
 
 export interface Toast {
@@ -76,6 +77,8 @@ export interface EditorState {
   fileNumbers: Record<string, string>
   fileNumberSeed: number
   fileApplied: readonly string[]
+  /** Файлы, для которых задан экспорт (пока не «для всех»). */
+  fileTargets: string[] | null
   sourceDir: string | null
   // Открытые папки (не пересекаются). Файлы вне них лежат в рабочей области.
   folders: readonly string[]
@@ -106,6 +109,8 @@ export interface EditorState {
   resetOnly: string[] | null
   /** пути, которые пишет текущая запись; null — все изменённые */
   saveOnly: string[] | null
+  /** Запрошено «для всех»: правки переносятся только после подтверждения. */
+  saveSpread: boolean
   closeAsk: boolean
   reloadAsk: boolean
   clearAsk: boolean

@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { createPortal } from 'react-dom'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
-import { CheckIcon, CopyIcon, FileIcon, FolderOutIcon, MoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { CopyIcon, FileIcon, FolderOutIcon, MoreIcon, TrashIcon } from '@/shared/ui/icons'
 import { copyTracks } from '@/features/editor/lib/copy'
 import { currentTrackPath } from '@/features/editor/model/helpers'
 import { selectionTracks, useEditor } from '@/features/editor/model/store'
@@ -86,12 +87,7 @@ function useFileActions(): ToolbarAction[] {
 // Копирование с той же сменой значка на галочку, что и на вкладке «Информация» (.copy-swap).
 function CopyToolbarButton({ label, disabled, run }: Pick<ToolbarAction, 'label' | 'disabled' | 'run'>) {
   const { pack } = useI18n()
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1600)
-    return () => window.clearTimeout(timer)
-  }, [copied])
+  const [copied, flash] = useCopied()
   return (
     <Hint label={copied ? pack.copied : label}>
       <button
@@ -100,14 +96,9 @@ function CopyToolbarButton({ label, disabled, run }: Pick<ToolbarAction, 'label'
         data-toolbar-hot=""
         aria-label={copied ? pack.copied : label}
         disabled={disabled}
-        onClick={() => void Promise.resolve(run()).then((ok) => { if (ok) setCopied(true) })}
+        onClick={() => void Promise.resolve(run()).then((ok) => { if (ok) flash() })}
       >
-        <span className="copy-swap-icon copy">
-          <CopyIcon />
-        </span>
-        <span className="copy-swap-icon check">
-          <CheckIcon />
-        </span>
+        <CopySwapIcons />
       </button>
     </Hint>
   )

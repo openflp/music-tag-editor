@@ -58,6 +58,15 @@ if (typeof document !== 'undefined') {
   }, true)
 }
 
+/** Действия, одинаковые для обычных и форматируемых полей: фокус и команда браузера. */
+function commandActions(focus: () => void) {
+  const run = (name: string) => () => {
+    focus()
+    command(name)
+  }
+  return { undo: run('undo'), redo: run('redo'), cut: run('cut'), copy: run('copy'), remove: run('delete') }
+}
+
 function inputActions(el: HTMLInputElement | HTMLTextAreaElement): EditActions {
   const readOnly = el.readOnly
   const start = el.selectionStart ?? 0
@@ -80,22 +89,7 @@ function inputActions(el: HTMLInputElement | HTMLTextAreaElement): EditActions {
     canRemove: picked && !readOnly,
     // Уже выделено всё: «Выделить всё» ничего не изменит.
     canSelectAll: el.value.length > 0 && !(start === 0 && end === el.value.length),
-    undo: () => {
-      focus()
-      command('undo')
-    },
-    redo: () => {
-      focus()
-      command('redo')
-    },
-    cut: () => {
-      focus()
-      command('cut')
-    },
-    copy: () => {
-      focus()
-      command('copy')
-    },
+    ...commandActions(focus),
     paste: () => {
       focus()
       void navigator.clipboard.readText().then((text) => {
@@ -105,10 +99,6 @@ function inputActions(el: HTMLInputElement | HTMLTextAreaElement): EditActions {
         focus()
         command('paste')
       })
-    },
-    remove: () => {
-      focus()
-      command('delete')
     },
     selectAll: () => {
       const apply = () => {
@@ -140,29 +130,10 @@ function richActions(el: HTMLElement): EditActions {
     canPaste: true,
     canRemove: picked,
     canSelectAll: text.length > 0 && !(picked && (selection?.toString().length ?? 0) >= text.length),
-    undo: () => {
-      focus()
-      command('undo')
-    },
-    redo: () => {
-      focus()
-      command('redo')
-    },
-    cut: () => {
-      focus()
-      command('cut')
-    },
-    copy: () => {
-      focus()
-      command('copy')
-    },
+    ...commandActions(focus),
     paste: () => {
       focus()
       command('paste')
-    },
-    remove: () => {
-      focus()
-      command('delete')
     },
     selectAll: () => {
       const apply = () => {

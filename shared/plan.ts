@@ -1,6 +1,7 @@
 import { EXTRA_FIELDS } from './extra-tags'
 import { expandOperators, fileName, fileParts, hasNumberToken, resolveTarget, sameFilePath, shuffleNumbers, type FileNamePlan } from './filename'
-import { EXTRA_TAGS, type ExtraField } from './extra-tags'
+import { fieldLabels } from './field-labels'
+import { packFor } from './i18n'
 import { APPLY_FIELDS, SOLO_FIELDS, type CoverArt, type TagField, type TrackTags, type WriteJob } from './types'
 
 export interface PlanTrack {
@@ -20,23 +21,7 @@ export interface PlanState {
   fileName?: FileNamePlan
 }
 
-const EXTRA_LABEL = Object.fromEntries(EXTRA_TAGS.map((item) => [item[0], item[2]])) as Record<ExtraField, string>
-
-const FIELD_LABEL: Record<TagField, string> = {
-  title: 'Название',
-  artist: 'Исполнитель',
-  album: 'Альбом',
-  albumArtist: 'Исполнитель альбома',
-  genre: 'Жанр',
-  year: 'Год',
-  trackNumber: 'Номер трека',
-  trackTotal: 'Число треков',
-  discNumber: 'Номер диска',
-  discTotal: 'Число дисков',
-  comment: 'Комментарий',
-  lyrics: 'Текст',
-  ...EXTRA_LABEL
-}
+const FIELD_LABEL = fieldLabels(packFor('ru'), 'ru')
 
 export interface WriteChange {
   path: string

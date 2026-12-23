@@ -8,6 +8,7 @@
 
 .editor .sheet > .sheet-tabs {
   align-self: stretch;
+  margin: var(--editor-step) var(--fx-pad-x);
   width: auto;
   height: var(--fx-tabs-h, 34px);
   gap: 2px;

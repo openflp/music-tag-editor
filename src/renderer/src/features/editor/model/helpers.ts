@@ -1,5 +1,6 @@
 // Чистые функции над состоянием редактора: массовые правки, группы папок, undo/redo, порядок выбора, подписи шагов истории.
-import { EXTRA_FIELDS, EXTRA_TAGS, type ExtraField } from '@shared/extra-tags'
+import { fieldLabels } from '@shared/field-labels'
+import { EXTRA_FIELDS } from '@shared/extra-tags'
 import type { CoverArt, TrackSnapshot, TrackTags } from '@shared/types'
 import { APPLY_FIELDS, emptyTags } from '@shared/types'
 import { coverSame, preparePlan, sameValue, uniformField, type PlanState, type PlanTrack } from '@shared/plan'
@@ -50,7 +51,9 @@ export function inDir(filePath: string, dir: string): boolean {
   return key === base || key.startsWith(`${base}/`)
 }
 
-const BULK_KEYS = ['applyAll', 'applyValues', 'applyCover', 'sharedCover', 'fileMask', 'fileDir', 'fileClean', 'fileAll', 'fileNumbers', 'fileNumberSeed', 'fileApplied', 'undo', 'redo'] as const
+/** Массовые правки, от которых зависит план записи. Новое поле такого рода добавляется только сюда. */
+export const PLAN_BULK_KEYS = ['applyAll', 'applyValues', 'applyCover', 'sharedCover', 'fileMask', 'fileDir', 'fileClean', 'fileAll', 'fileNumbers', 'fileNumberSeed', 'fileApplied', 'fileTargets'] as const
+const BULK_KEYS = [...PLAN_BULK_KEYS, 'undo', 'redo'] as const
 
 export type Bulk = Pick<EditorState, (typeof BULK_KEYS)[number]>
 
@@ -66,6 +69,7 @@ export const emptyBulk = (): Bulk => ({
   fileNumbers: {},
   fileNumberSeed: 1,
   fileApplied: [],
+  fileTargets: null,
   undo: [],
   redo: []
 })
@@ -188,7 +192,7 @@ export function planOf(track: TrackVm): PlanTrack {
   }
 }
 
-export function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied'>): PlanState {
+export function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied' | 'fileTargets'>): PlanState {
   return preparePlan(state.tracks.map(planOf), {
     applyAll: state.applyAll,
     applyValues: state.applyValues,
@@ -203,7 +207,8 @@ export function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'appl
       done: state.fileApplied,
       fixed: state.fileNumbers,
       all: state.fileAll,
-      selected: state.selected,
+      // файлы, для которых задавали маску: переключение выделения не переносит переименование на другие
+      selected: state.fileTargets ?? state.selected,
       start: getPrefs().numberStart,
       width: getPrefs().numberWidth,
       tokens: planTokens(),
@@ -248,7 +253,7 @@ export function pushFieldUndo(state: EditorState, field: string): { undo: UndoSn
   return next
 }
 
-export function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied'> {
+export function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied' | 'fileTargets'> {
   const sameName = (snap.fileMask ?? state.fileMask) === state.fileMask && (snap.fileDir ?? state.fileDir) === state.fileDir && String(snap.fileClean ?? state.fileClean) === String(state.fileClean)
   const fileClean = snap.fileClean ?? state.fileClean
   return {
@@ -261,6 +266,7 @@ export function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState,
     fileMask: snap.fileMask ?? state.fileMask,
     fileDir: snap.fileDir ?? state.fileDir,
     fileAll: snap.fileAll ?? state.fileAll,
+    fileTargets: snap.fileTargets === undefined ? state.fileTargets : snap.fileTargets,
     fileNumbers: snap.fileNumbers ?? state.fileNumbers,
     fileNumberSeed: snap.fileNumberSeed ?? state.fileNumberSeed,
     tracks: state.tracks.map((track) =>
@@ -280,7 +286,8 @@ export function remapSnap(snap: UndoSnap, moved: Map<string, string>): UndoSnap 
   }
   const fileNumbers: Record<string, string> = {}
   for (const [path, value] of Object.entries(snap.fileNumbers ?? {})) fileNumbers[moved.get(path) ?? path] = value
-  return { ...snap, drafts, covers, fileNumbers }
+  const fileTargets = snap.fileTargets && snap.fileTargets.map((path) => moved.get(path) ?? path)
+  return { ...snap, drafts, covers, fileNumbers, fileTargets }
 }
 
 export function currentTrackPath(state: EditorState): string | null {
@@ -290,6 +297,7 @@ export function currentTrackPath(state: EditorState): string | null {
 }
 
 export function samePaths(left: readonly string[], right: readonly string[]): boolean {
+  if (left === right) return true
   if (left.length !== right.length) return false
   for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
   return true
@@ -363,28 +371,8 @@ function sameCover(left: CoverArt | null | undefined, right: CoverArt | null | u
 
 const STEP_FIELDS = ['title', 'artist', 'album', 'albumArtist', 'genre', 'year', 'trackNumber', 'trackTotal', 'discNumber', 'discTotal', 'comment', 'lyrics', ...EXTRA_FIELDS] as const
 
-function extraLabels(): Record<ExtraField, string> {
-  const at = getLocale().startsWith('ru') ? 2 : 3
-  return Object.fromEntries(EXTRA_TAGS.map((item) => [item[0], item[at]])) as Record<ExtraField, string>
-}
-
 function stepLabel(field: string): string {
-  const pack = getPack()
-  const labels: Record<string, string> = {
-    title: pack.fieldTitle,
-    artist: pack.fieldArtist,
-    album: pack.fieldAlbum,
-    albumArtist: pack.fieldAlbumArtist,
-    genre: pack.fieldGenre,
-    year: pack.fieldYear,
-    trackNumber: pack.fieldTrack,
-    trackTotal: pack.fieldTrackCount,
-    discNumber: pack.fieldDisc,
-    discTotal: pack.fieldDiscCount,
-    comment: pack.comment,
-    lyrics: pack.infoLyrics,
-    ...extraLabels()
-  }
+  const labels: Record<string, string> = fieldLabels(getPack(), getLocale())
   return labels[field] ?? field
 }
 
@@ -396,21 +384,7 @@ export function previewWords(): PreviewWords {
     coverReplace: pack.previewCoverReplace,
     name: pack.previewName,
     folder: pack.previewFolder,
-    fields: {
-      title: pack.fieldTitle,
-      artist: pack.fieldArtist,
-      album: pack.fieldAlbum,
-      albumArtist: pack.fieldAlbumArtist,
-      genre: pack.fieldGenre,
-      year: pack.fieldYear,
-      trackNumber: pack.fieldTrack,
-      trackTotal: pack.fieldTrackCount,
-      discNumber: pack.fieldDisc,
-      discTotal: pack.fieldDiscCount,
-      comment: pack.comment,
-      lyrics: pack.infoLyrics,
-      ...extraLabels()
-    }
+    fields: fieldLabels(pack, getLocale())
   }
 }
 
@@ -452,24 +426,7 @@ function describeStep(before: UndoSnap, after: UndoSnap): string {
 
 // takeSnap копирует draft КАЖДОГО трека. Раньше кэш держался на identity всего state, а он новый
 // после любого set (клик по строке, пачка загрузки) — снимок пересобирался каждый раз.
-const HISTORY_KEYS = [
-  'folders',
-  'grouped',
-  'active',
-  'undo',
-  'redo',
-  'tracks',
-  'applyAll',
-  'applyValues',
-  'applyCover',
-  'sharedCover',
-  'fileMask',
-  'fileDir',
-  'fileClean',
-  'fileAll',
-  'fileNumbers',
-  'fileNumberSeed'
-] as const
+const HISTORY_KEYS = ['folders', 'grouped', 'active', 'tracks', ...BULK_KEYS] as const
 
 type HistoryInputs = Pick<EditorState, (typeof HISTORY_KEYS)[number]>
 
@@ -518,6 +475,7 @@ export function takeSnap(state: EditorState): UndoSnap {
     fileClean: state.fileClean,
     fileAll: state.fileAll,
     fileNumbers: { ...state.fileNumbers },
-    fileNumberSeed: state.fileNumberSeed
+    fileNumberSeed: state.fileNumberSeed,
+    fileTargets: state.fileTargets
   }
 }

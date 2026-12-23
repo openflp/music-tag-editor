@@ -79,7 +79,7 @@ export default defineConfig({
         output: {
           format: 'cjs',
           entryFileNames: '[name].js',
-          inlineDynamicImports: true
+          codeSplitting: false
         }
       }
     }

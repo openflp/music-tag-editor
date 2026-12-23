@@ -1,6 +1,6 @@
 // Вкладка «Экспорт»: имя и папка, выгрузка списка и обложек.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Collapse } from '@/shared/ui/collapse'
+import { useRef, useState, type ReactNode } from 'react'
+import { Section, useSections } from './sections'
 import { ToolbarActions } from './toolbar-actions'
 import type { ListKind, ListRow } from '@shared/export-lists'
 import { create } from 'zustand'
@@ -13,7 +13,7 @@ import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Menu, Picker } from '@/shared/ui/picker'
 import { useEditor } from '@/features/editor/model/store'
 import { useI18n } from '@/shared/i18n'
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, GripIcon, CopyIcon, DownloadIcon, FolderOpenIcon, ImageIcon, Loader2Icon, PencilIcon, PlusIcon, RefreshIcon, SaveIcon, CloseIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FolderOpenIcon, ImageIcon, Loader2Icon, PencilIcon, PlusIcon, RefreshIcon, SaveIcon, CloseIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
 
 const TOKEN_KEY: Record<string, keyof Pack> = {
   '%artist%': 'fieldArtist',
@@ -72,27 +72,6 @@ function IconAction({ icon, hint, onClick, disabled }: { icon: ReactNode; hint: 
 
 type SectionId = 'rename' | 'export' | 'convert'
 const IDS: SectionId[] = ['rename', 'export', 'convert']
-const CLOSED_KEY = 'mte.export.closed'
-const ORDER_KEY = 'mte.export.order'
-const DRAG_MIME = 'application/x-mte-export-section'
-
-function readIds(key: string): SectionId[] {
-  try {
-    const list: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-    return Array.isArray(list) ? IDS.filter((id) => list.includes(id)).sort((a, b) => list.indexOf(a) - list.indexOf(b)) : []
-  } catch {
-    return []
-  }
-}
-
-function saveIds(key: string, value: SectionId[]): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    /* storage can be unavailable */
-  }
-}
-
 export function ExportPane({ disabled }: { disabled: boolean }) {
   const { pack, locale } = useI18n()
   const ru = String(locale).startsWith('ru')
@@ -116,27 +95,8 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
   const [naming, setNaming] = useState<'create' | 'rename' | null>(null)
   const [name, setName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [closed, setClosed] = useState(() => readIds(CLOSED_KEY))
-  const [order, setOrder] = useState(() => {
-    const saved = readIds(ORDER_KEY)
-    return [...saved, ...IDS.filter((id) => !saved.includes(id))]
-  })
-  const [dragId, setDragId] = useState<SectionId | null>(null)
-  const [overId, setOverId] = useState<SectionId | null>(null)
-  const [settle, setSettle] = useState(0)
-  useEffect(() => saveIds(CLOSED_KEY, closed), [closed])
-  useEffect(() => saveIds(ORDER_KEY, order), [order])
-  const place = (from: SectionId, to: SectionId) => {
-    setOrder((current) => {
-      const next = current.filter((id) => id !== from)
-      next.splice(current.indexOf(to), 0, from)
-      return next
-    })
-  }
-  const endDrag = () => {
-    setDragId(null)
-    setOverId(null)
-  }
+  const sections = useSections({ ids: IDS, name: 'export' })
+  const { order, closed, settle } = sections
   const maskRef = useRef<HTMLInputElement>(null)
   const insertedRef = useRef(false)
 
@@ -405,69 +365,19 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
         actions={[
           { label: t('Копировать список', 'Copy list'), Icon: CopyIcon, hot: true, disabled: none, run: copy },
           { label: t('Обложки в папки', 'Covers to folders'), Icon: ImageIcon, hot: true, disabled: none || saving, run: () => void covers() },
-          { label: t('Развернуть все', 'Expand all'), Icon: ChevronDownIcon, run: () => setClosed([]) },
-          { label: t('Свернуть все', 'Collapse all'), Icon: ChevronRightIcon, run: () => setClosed([...IDS]) },
-          { label: t('Сбросить порядок секций', 'Reset section order'), Icon: RestoreIcon, run: () => setOrder([...IDS]) }
+          { label: pack.expandAll, Icon: ChevronDownIcon, run: sections.expandAll },
+          { label: pack.collapseAll, Icon: ChevronRightIcon, run: sections.collapseAll },
+          { label: pack.resetSectionOrder, Icon: RestoreIcon, run: sections.resetOrder }
         ]}
       />
       <AxisScroll className="info-scroll" watch={`${order.join()}:${closed.join()}:${settle}:${naming}:${selectedValue}:${locale}`} shade>
         {(ref) => (
           <div ref={ref} className="prop-table export-grid">
-            {order.map((id) => {
-              const open = !closed.includes(id)
-              return (
-                <section
-                  key={id}
-                  className={['info-section', dragId === id ? 'dragging' : '', dragId && overId === id && dragId !== id ? (order.indexOf(dragId) > order.indexOf(id) ? 'over-before' : 'over-after') : ''].filter(Boolean).join(' ')}
-                  onDragOver={(event) => {
-                    if (!dragId || !event.dataTransfer.types.includes(DRAG_MIME)) return
-                    event.preventDefault()
-                    event.stopPropagation()
-                    if (overId !== id) setOverId(id)
-                  }}
-                  onDrop={(event) => {
-                    if (!dragId || !event.dataTransfer.types.includes(DRAG_MIME)) return
-                    event.preventDefault()
-                    event.stopPropagation()
-                    place(dragId, id)
-                    endDrag()
-                  }}
-                >
-                  <div className="info-section-head">
-                    <button type="button" className="info-section-toggle" aria-expanded={open} onClick={() => setClosed((now) => (now.includes(id) ? now.filter((item) => item !== id) : [...now, id]))}>
-                      <ChevronRightIcon className={open ? 'info-chevron open' : 'info-chevron'} />
-                      <span>{titles[id]}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="info-grip"
-                      draggable
-                      aria-label={pack.infoMoveSection}
-                      onDragStart={(event) => {
-                        event.stopPropagation()
-                        event.dataTransfer.effectAllowed = 'move'
-                        event.dataTransfer.setData(DRAG_MIME, id)
-                        const host = event.currentTarget.closest('.info-section')
-                        if (host) event.dataTransfer.setDragImage(host, 20, 16)
-                        window.setTimeout(() => setDragId(id), 0)
-                      }}
-                      onDragEnd={endDrag}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                        event.preventDefault()
-                        const next = order[order.indexOf(id) + (event.key === 'ArrowUp' ? -1 : 1)]
-                        if (next) place(id, next)
-                      }}
-                    >
-                      <GripIcon />
-                    </button>
-                  </div>
-                  <Collapse open={open} innerClassName="info-section-body" onSettled={() => setSettle((value) => value + 1)}>
-                    {bodies[id]}
-                  </Collapse>
-                </section>
-              )
-            })}
+            {order.map((id) => (
+              <Section key={id} id={id} title={titles[id]} sections={sections}>
+                {bodies[id]}
+              </Section>
+            ))}
           </div>
         )}
       </AxisScroll>

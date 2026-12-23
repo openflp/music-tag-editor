@@ -6,7 +6,7 @@ import { editorPlan, useEditor, type TrackVm } from '@/features/editor/model/sto
 import { tr, useI18n } from '@/shared/i18n'
 import { CoverIcon } from '@/shared/ui/icons'
 import { shownTrackArtist, shownTrackTitle } from '@shared/plan'
-import { toView } from './list-model'
+import { planOf } from '@/features/editor/model/helpers'
 
 // Предпросмотр файла при наведении на строку списка. Не появляется сразу, чтобы не мешать: сначала пауза
 // SHOW_MS. Если карточка только что была открыта, соседняя строка показывается быстрее (SWITCH_MS).
@@ -46,7 +46,7 @@ function Card({ track, plan, anchor }: { track: TrackVm; plan: ReturnType<typeof
   const { pack } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
-  const view = toView(track)
+  const view = planOf(track)
   const title = shownTrackTitle(view, plan)
   const artist = shownTrackArtist(view, plan)
   const tags = track.draft

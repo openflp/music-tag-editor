@@ -199,12 +199,19 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .cover-action:disabled { opacity: 0.4; pointer-events: none; }
 .cover-action svg { width: 16px; height: 16px; }
 .tag-grid .form-label .fade-text { white-space: normal; overflow-wrap: anywhere; line-height: 18px; -webkit-mask-image: none; mask-image: none; }
-.editor .track-head.with-toolbar { flex-direction: column; align-items: stretch; gap: 8px; padding-block: 8px 0; }
-.track-head.with-toolbar .head-actions { justify-content: flex-start; min-height: 32px; }
-.track-head.with-toolbar .head-spacer { flex: 1; }
+.editor .track-head.with-toolbar { flex-direction: column; align-items: stretch; gap: 0; padding-block: var(--editor-step) 0; min-width: 0; min-height: 0; }
+/* Toolbar в одну строку при любой ширине: кнопки, которым не хватило места, прячутся в меню «…» (toolbar-actions.tsx). */
+.track-head.with-toolbar .head-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 24px;
+  gap: 4px;
+  margin: 0 calc(-1 * var(--fx-pad-x));
+  padding: 0 var(--fx-pad-x);
+}
 .track-head.with-toolbar .head-copy { flex: none; width: 100%; }
-.editor .track-head.with-toolbar { gap: 0; padding-top: 4px; }
-.track-head.with-toolbar .head-actions { gap: 4px; min-height: 0; margin: 0 calc(-1 * var(--fx-pad-x)) 8px; padding: 0 var(--fx-pad-x) 4px; border-bottom: 1px solid transparent; }
 .track-head.with-toolbar .head-actions .icon-btn { width: 24px; height: 24px; }
 .track-head.with-toolbar .head-actions svg { width: 16px; height: 16px; }
 .tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; font-size: var(--fs-sm); color: inherit; border-radius: var(--r-sm); }
@@ -223,22 +230,18 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .editor .cmd-edge.top,
 .editor .stage .info-pane .info-scroll .cmd-edge.top { background: linear-gradient(var(--edge-shade), transparent); }
 .editor .stage .info-pane > :not(.info-scroll) { padding-inline: 11px; }
-.editor .track-head.with-toolbar .head-actions { margin-bottom: 0; }
-.editor .track-head.with-toolbar { min-height: 0; padding-bottom: 0; }
-.toolbar-slot { display: flex; align-items: center; gap: 2px; flex: 1 1 0; min-width: 24px; }
+.toolbar-slot { display: flex; align-items: center; gap: 2px; flex: 1 1 0; min-width: 24px; flex-wrap: nowrap; overflow: clip; overflow-clip-margin: 2px; }
 .track-head.with-toolbar .head-actions > .tool-sep,
 .track-head.with-toolbar .head-actions > .hint-host { flex: none; }
 .tool-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--line); }
-/* Toolbar в одну строку при любой ширине боковой панели */
-.editor .track-head.with-toolbar { min-width: 0; }
-.track-head.with-toolbar .head-actions { flex-wrap: nowrap; height: 33px; box-sizing: border-box; }
 .track-head.with-toolbar .head-actions > *, .toolbar-slot > * { flex: none; }
-.track-head.with-toolbar .head-spacer { flex: 1 1 0; }
+.track-head.with-toolbar .head-spacer { flex: 0 0 0; }
 .tool-btn { white-space: nowrap; }
 /* Строки таблиц не выезжают за край в узком окне */
 .tag-grid .form-row > * { min-width: 0; }
 /* Плавные переходы состояний кнопок toolbar: наведение, доступность, акцент */
 .track-head.with-toolbar .head-actions button { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease, filter 180ms ease; }
+
 @media (prefers-reduced-motion: reduce) {
   .track-head.with-toolbar .head-actions button { transition: none; }
 }
@@ -255,17 +258,8 @@ html.col-resizing * {
 
 /* Правая панель уступает место редактору. */
 
-/* Переноса на вторую строку нет: кнопки, которым не хватило места, прячутся в меню «…» (toolbar-actions.tsx). */
-.track-head.with-toolbar .head-actions {
-  flex-wrap: nowrap;
-  height: 33px;
-  min-height: 33px;
-}
-
 /* Слот занимает всё свободное место между историей и правой группой; его ширину и измеряет ToolbarActions. */
-.toolbar-slot { flex: 1 1 0; min-width: 24px; flex-wrap: nowrap; overflow: clip; overflow-clip-margin: 2px; }
 .track-head.with-toolbar .head-actions > .toolbar-slot { flex: 1 1 0; }
-.track-head.with-toolbar .head-spacer { flex: 0 0 0; }
 /* Вкладка «Экспорт» без действий: слот пуст, разделитель перед ним не нужен. */
 .head-actions > .tool-sep:has(+ .toolbar-slot:empty) { display: none; }
 

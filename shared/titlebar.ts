@@ -2,7 +2,7 @@ export const TITLEBAR_BACKGROUND = '#1f1f1f'
 export const TITLEBAR_FOREGROUND = '#f5f5f7'
 export const TITLEBAR_HOVER = '#303030'
 export const TITLEBAR_OVERLAY_HEIGHT = 34
-/** Три кнопки справа (интерфейс, плеер, правая панель) с зазорами и отступом: место резервируется заранее. */
+/** Кнопки справа (интерфейс, плеер) с зазорами и отступом: место резервируется заранее. */
 export const TITLEBAR_PANEL_BUTTONS_WIDTH_PX = 92
 export const TITLEBAR_OVERLAY_FALLBACK_PX = 138
 export const WINDOW_MIN_WIDTH = 960

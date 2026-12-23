@@ -146,10 +146,6 @@
 
 .editor .stage { padding: var(--fx-stage-top) var(--fx-pad-x) 0; }
 
-.editor .sheet > .sheet-tabs { height: var(--fx-tabs-h); margin-bottom: var(--fx-gap); }
-
-.editor .sheet > .sheet-tabs > .sheet-tab { padding-inline: var(--fx-tab-x); }
-
 .editor .main-pane { gap: var(--fx-gap); }
 
 .editor .group-split,
@@ -182,11 +178,6 @@
 @container editor (max-width: 440px) {
   .file-folder-row .file-actions { gap: 4px; }
   .player-art { display: none; }
-}
-
-@container editor (max-width: 340px) {
-  .player { gap: 4px; }
-  .player-seek { grid-template-columns: 28px minmax(0, 1fr) 28px; gap: 4px; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -268,10 +259,10 @@
   top: 3px;
   bottom: 3px;
   left: 0;
-  width: var(--ind-w, 0px);
+  width: var(--ind-w, 0);
   border-radius: var(--r-pill);
   background: var(--accent);
-  translate: var(--ind-x, 0px) 0;
+  translate: var(--ind-x, 0) 0;
   opacity: 0;
   pointer-events: none;
 }
@@ -616,8 +607,11 @@ kbd {
    Раньше текст обрезался по высоте прописных (text-box) и сдвигался на top: 1px: поправка была подобрана под
    один размер кнопки и один масштаб экрана, поэтому в других кнопках подпись оказывалась ниже центра на 1–3px.
    Теперь положение задаёт только строка: без text-box, без position/top и без подгонки под браузер. */
+/* .st-actions button.btn > span: иначе общее правило .st-actions button > span (оно специфичнее .btn > span)
+   возвращает line-height: 1, и подпись «Экспортировать» / «Конвертировать» встаёт выше центра. */
 .btn > span,
-.btn > b {
+.btn > b,
+.st-actions button.btn > span {
   text-box: normal;
   position: static;
   top: auto;

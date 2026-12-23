@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { currentTrackPath } from '@/features/editor/model/helpers'
 import type { MenuCommand, ProgressEvent } from '@shared/types'
 import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
@@ -65,12 +66,7 @@ export function runMenuCommand(command: MenuCommand): void {
       setShowFormatBadges(!getPrefs().showFormatBadges)
       break
     case 'play': {
-      const path =
-        state.focus && state.selected.includes(state.focus)
-          ? state.focus
-          : state.anchor && state.selected.includes(state.anchor)
-            ? state.anchor
-            : (state.selected[0] ?? null)
+      const path = currentTrackPath(state)
       if (path) state.requestPlay(path)
       break
     }

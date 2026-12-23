@@ -616,6 +616,7 @@ label.menu-item { cursor: pointer; }
     margin-right var(--sb-dur) var(--sb-ease),
     clip-path var(--sb-dur) var(--sb-ease),
     visibility 0s linear 0s;
+
   --tree-indent: 20px;
   width: var(--sbw);
   min-width: 0;
@@ -655,7 +656,9 @@ label.menu-item { cursor: pointer; }
   /* Как и список, разделитель поднят на высоту заголовка: полоска идёт от верхнего края окна до нижнего. */
   margin: calc(var(--titlebar-h) * -1) -4px 0;
   position: relative;
-  z-index: 6;
+  /* выше заголовка окна, но ниже диалогов; no-drag, чтобы верх ручки не уходил в перетаскивание окна */
+  z-index: calc(var(--z-titlebar) + 1);
+  -webkit-app-region: no-drag;
   cursor: col-resize;
   border-radius: 0;
   background: transparent;
@@ -698,15 +701,13 @@ label.menu-item { cursor: pointer; }
   pointer-events: none;
 }
 
-/* Подсветка при наведении, фокусе с клавиатуры и перетаскивании: полоса 4px по центру зазора между sidebar
-   и основным блоком, во всю высоту окна (ручка тоже поднята в зону titlebar), с отступом 12px от верхнего
-   и нижнего края окна и 2px по бокам.
-   Плавно и с небольшой задержкой при наведении, чтобы не мигала при случайном проходе курсора. */
+/* Подсветка при наведении, фокусе с клавиатуры и перетаскивании: прямая полоса 2px по центру ручки во всю высоту окна, поверх всего,
+   без отступов и скруглений. Плавно и с небольшой задержкой при наведении, чтобы не мигала при случайном проходе курсора. */
 .resizer::after {
   content: "";
   position: absolute;
-  inset: 12px 2px;
-  border-radius: var(--r-pill);
+  inset: 0 3px;
+  border-radius: 0;
   background: var(--link);
   opacity: 0;
   transition: opacity 140ms ease;

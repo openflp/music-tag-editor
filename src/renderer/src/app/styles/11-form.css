@@ -656,7 +656,9 @@
 .fld.export-select > svg { flex: none; color: var(--muted); }
 
 .export-convert { transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease; }
-.export-convert > .state-swap { position: relative; display: block; flex: none; width: 16px; height: 16px; }
+/* .st-actions button.export-convert: иначе правило подписей .st-actions button.btn > span (14-ui-overrides) растягивает обёртку до 26px,
+   и иконка уезжает вверх. */
+.st-actions button.export-convert > .state-swap { position: relative; display: block; flex: none; width: 16px; height: 16px; }
 .state-swap > span { position: absolute; inset: 0; opacity: 0; scale: 0.6; transition: opacity 0.2s ease, scale 0.2s ease; }
 .state-swap > span.on { opacity: 1; scale: 1; }
 

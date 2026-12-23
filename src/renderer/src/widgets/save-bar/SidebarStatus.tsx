@@ -1,10 +1,11 @@
 // Строка статуса под списком файлов: прогресс чтения и записи, итоги и ошибки.
+import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { useEffect, useRef, useState } from 'react'
 import { baseName } from '@/entities/track/lib'
 import { useEditor } from '@/features/editor/model/store'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
-import { CheckIcon, ChevronDownIcon, CloseIcon, CopyIcon } from '@/shared/ui/icons'
+import { ChevronDownIcon, CloseIcon } from '@/shared/ui/icons'
 import { tr, useI18n } from '@/shared/i18n'
 import { ErrorScroll } from './ErrorScroll'
 import { useSaveState } from './save-state'
@@ -57,7 +58,7 @@ export function SidebarStatus() {
   const notify = useEditor((state) => state.notify)
   const [expanded, setExpanded] = useState(false)
   const [closed, setClosed] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, flash] = useCopied()
   const [open, setOpen] = useState(false)
   const [shown, setShown] = useState<StatusFrame | null>(null)
   const fillRef = useRef<HTMLSpanElement>(null)
@@ -66,7 +67,6 @@ export function SidebarStatus() {
   const fillGoal = useRef({ ratio: 0, step: 0, saving: false, prepare: false })
   const liveRef = useRef(false)
   const [run, setRun] = useState(0)
-  const copiedTimer = useRef(0)
   const hideTimer = useRef(0)
   const openRef = useRef(false)
   const session = statusSession(saving, progress ? progress.total : null, writeErrors)
@@ -177,17 +177,11 @@ export function SidebarStatus() {
     return () => cancelAnimationFrame(frame)
   }, [fillActive, run, saving])
 
-  useEffect(() => {
-    return () => window.clearTimeout(copiedTimer.current)
-  }, [])
-
   const copyErrors = () => {
     const text = (view?.errors ?? []).map((item) => `${baseName(item.path)} — ${item.error}`).join('\n')
     if (!text) return
     void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true)
-      window.clearTimeout(copiedTimer.current)
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 1600)
+      flash()
     }).catch(() => notify({ kind: 'err', text: 'Не удалось скопировать ошибку' }))
   }
 
@@ -210,12 +204,7 @@ export function SidebarStatus() {
               aria-label={copied ? pack.copied : pack.copyError}
               onClick={copyErrors}
             >
-              <span className="copy-swap-icon copy">
-                <CopyIcon />
-              </span>
-              <span className="copy-swap-icon check">
-                <CheckIcon />
-              </span>
+              <CopySwapIcons />
             </button>
           ) : null}
           {view?.failed ? (

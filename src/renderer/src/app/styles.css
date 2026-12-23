@@ -17,7 +17,6 @@
 @import "./tokens.css";
 /* @source и @theme: привязка токенов к переменным Tailwind */
 @import "./styles/00-theme.css";
-
 @import "./styles/01-base.css"; /* Базовые стили */
 @import "./styles/02-titlebar.css"; /* Заголовок окна: размеры, поиск, меню */
 @import "./styles/03-menus.css"; /* Меню (menubar, dropdown, context) */

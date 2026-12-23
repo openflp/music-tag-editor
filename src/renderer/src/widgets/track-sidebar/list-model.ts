@@ -1,4 +1,6 @@
 // Модель списка треков: константы вёрстки, типы строк, сортировка и вспомогательные функции окна виртуализации.
+import { samePaths } from '@/features/editor/model/helpers'
+export { samePaths }
 import { editorPlan, isTrackDirty, type TrackVm } from '@/features/editor/model/store'
 import { type TreeRow } from '@/features/editor/lib/folders'
 
@@ -101,13 +103,6 @@ export function holdOrder<T extends { path: string }>(sorted: readonly T[], prev
   return [...sorted].sort((left, right) => (place.get(left.path) ?? previous.length) - (place.get(right.path) ?? previous.length))
 }
 
-export function samePaths(left: readonly string[], right: readonly string[]): boolean {
-  if (left === right) return true
-  if (left.length !== right.length) return false
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
-  return true
-}
-
 export function sameFiles(left: readonly string[], right: readonly string[]): boolean {
   if (left.length !== right.length) return false
   const known = new Set(left)
@@ -159,17 +154,6 @@ export function compareKeys(left: string | number, right: string | number, sort:
   if (typeof left === 'number' || typeof right === 'number') return Number(right) - Number(left)
   if (sort === 'artist') return compareArtist(left, right, text)
   return text(left, right)
-}
-
-export function toView(track: TrackVm) {
-  return {
-    path: track.path,
-    error: track.error,
-    original: track.original,
-    draft: track.draft,
-    originalCover: track.originalCover,
-    draftCover: track.draftCover
-  }
 }
 
 export function isDirty(track: TrackVm, plan: ReturnType<typeof editorPlan>): boolean {

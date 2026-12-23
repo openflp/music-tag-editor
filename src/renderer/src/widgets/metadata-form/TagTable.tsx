@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { useEditor } from '@/features/editor/model/store'
 import { ToolbarActions } from './toolbar-actions'
-import { Collapse } from '@/shared/ui/collapse'
-import { ChevronDownIcon, ChevronRightIcon, CopyIcon, GripIcon, RestoreIcon } from '@/shared/ui/icons'
+import { Section, useSections } from './sections'
+import { ChevronDownIcon, ChevronRightIcon, CopyIcon, RestoreIcon } from '@/shared/ui/icons'
 import { CompositeField, IndexRow, NumberField } from './fields'
 import { EXTRA_TAGS } from '@shared/extra-tags'
 import type { TagField } from '@shared/types'
@@ -46,32 +46,6 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number][0]
 const IDS: SectionId[] = SECTIONS.map((item) => item[0])
-const ORDER_KEY = 'mte.tags.order'
-const CLOSED_KEY = 'mte.tags.closed'
-const DRAG_MIME = 'application/x-mte-tag-section'
-
-function readIds(key: string): SectionId[] {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) || '[]')
-    return Array.isArray(raw) ? raw.filter((id): id is SectionId => IDS.includes(id as SectionId)) : []
-  } catch {
-    return []
-  }
-}
-
-function readOrder(): SectionId[] {
-  const saved = readIds(ORDER_KEY)
-  return [...saved, ...IDS.filter((id) => !saved.includes(id))]
-}
-
-function store(key: string, value: SectionId[]): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    /* storage can be unavailable */
-  }
-}
-
 function sectionOf(row: TagRow): (typeof SECTIONS)[number][0] {
   if (row.field === 'comment' || row.field === 'lyrics') return 'text'
   if (/^(musicBrainz|musicIp|amazon|replayGain)/.test(row.field)) return 'ids'
@@ -79,30 +53,8 @@ function sectionOf(row: TagRow): (typeof SECTIONS)[number][0] {
 }
 
 export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
-  const [closed, setClosed] = useState(() => readIds(CLOSED_KEY))
-  const [order, setOrder] = useState(readOrder)
-  const [dragId, setDragId] = useState<SectionId | null>(null)
-  const [overId, setOverId] = useState<SectionId | null>(null)
-  const [settle, setSettle] = useState(0)
-  const refocus = useRef<SectionId | null>(null)
-  useEffect(() => store(ORDER_KEY, order), [order])
-  useEffect(() => store(CLOSED_KEY, closed), [closed])
-  useLayoutEffect(() => {
-    if (!refocus.current) return
-    document.querySelector<HTMLElement>(`[data-tag-grip="${refocus.current}"]`)?.focus()
-    refocus.current = null
-  }, [order])
-  const place = (from: SectionId, to: SectionId) => {
-    setOrder((current) => {
-      const next = current.filter((id) => id !== from)
-      next.splice(current.indexOf(to), 0, from)
-      return next
-    })
-  }
-  const endDrag = () => {
-    setDragId(null)
-    setOverId(null)
-  }
+  const sections = useSections({ ids: IDS, name: 'tags' })
+  const { order, closed, settle } = sections
   const { pack } = useI18n()
   const ru = getLocale().startsWith('ru')
   const notify = useEditor((state) => state.notify)
@@ -124,9 +76,9 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
       <ToolbarActions
         actions={[
           { label: pack.copyAll, Icon: CopyIcon, hot: true, run: copyTags },
-          { label: ru ? 'Развернуть все' : 'Expand all', Icon: ChevronDownIcon, run: () => setClosed([]) },
-          { label: ru ? 'Свернуть все' : 'Collapse all', Icon: ChevronRightIcon, run: () => setClosed([...IDS]) },
-          { label: ru ? 'Сбросить порядок секций' : 'Reset section order', Icon: RestoreIcon, run: () => setOrder([...IDS]) }
+          { label: pack.expandAll, Icon: ChevronDownIcon, run: sections.expandAll },
+          { label: pack.collapseAll, Icon: ChevronRightIcon, run: sections.collapseAll },
+          { label: pack.resetSectionOrder, Icon: RestoreIcon, run: sections.resetOrder }
         ]}
       />
       <AxisScroll className="info-scroll" watch={`${rows.length}:${order.join()}:${closed.join()}:${settle}`} shade>
@@ -137,59 +89,8 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
           const list = rows.filter((row) => sectionOf(row) === id)
           const showCover = id === 'main'
           if (!list.length && !showCover) return null
-          const open = !closed.includes(id)
           return (
-            <section
-              key={id}
-              className={['info-section', dragId === id ? 'dragging' : '', dragId && overId === id && dragId !== id ? (order.indexOf(dragId) > order.indexOf(id) ? 'over-before' : 'over-after') : ''].filter(Boolean).join(' ')}
-              onDragOver={(event) => {
-                if (!dragId || !event.dataTransfer.types.includes(DRAG_MIME)) return
-                event.preventDefault()
-                event.stopPropagation()
-                event.dataTransfer.dropEffect = 'move'
-                if (overId !== id) setOverId(id)
-              }}
-              onDrop={(event) => {
-                if (!dragId || !event.dataTransfer.types.includes(DRAG_MIME)) return
-                event.preventDefault()
-                event.stopPropagation()
-                place(dragId, id)
-                endDrag()
-              }}
-            >
-              <div className="info-section-head">
-                <button type="button" className="info-section-toggle" aria-expanded={open} onClick={() => setClosed((now) => (now.includes(id) ? now.filter((item) => item !== id) : [...now, id]))}>
-                  <ChevronRightIcon className={open ? 'info-chevron open' : 'info-chevron'} />
-                  <span>{ru ? ruTitle : enTitle}</span>
-                </button>
-                <button
-                  type="button"
-                  className="info-grip"
-                  data-tag-grip={id}
-                  draggable
-                  aria-label={pack.infoMoveSection}
-                  onDragStart={(event) => {
-                    event.stopPropagation()
-                    event.dataTransfer.effectAllowed = 'move'
-                    event.dataTransfer.setData(DRAG_MIME, id)
-                    const host = event.currentTarget.closest('.info-section')
-                    if (host) event.dataTransfer.setDragImage(host, 20, 16)
-                    window.setTimeout(() => setDragId(id), 0)
-                  }}
-                  onDragEnd={endDrag}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                    event.preventDefault()
-                    const next = order[order.indexOf(id) + (event.key === 'ArrowUp' ? -1 : 1)]
-                    if (!next) return
-                    refocus.current = id
-                    place(id, next)
-                  }}
-                >
-                  <GripIcon />
-                </button>
-              </div>
-              <Collapse open={open} innerClassName="info-section-body" onSettled={() => setSettle((value) => value + 1)}>
+            <Section key={id} id={id} title={ru ? ruTitle : enTitle} sections={sections}>
                 {showCover ? cover : null}
                 {list.map((row) => {
                   if (row.kind === 'index') {
@@ -216,8 +117,7 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
             />
           )
                 })}
-              </Collapse>
-            </section>
+            </Section>
           )
         })}
           </div>

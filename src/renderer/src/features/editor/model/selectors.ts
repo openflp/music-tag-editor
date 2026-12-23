@@ -6,7 +6,7 @@ import { candidatesFor, loadFullCover, plainCover } from '@/entities/track/cover
 import { numberingActive, preparePlan, trackDirty, type PlanState } from '@shared/plan'
 import { WORKSPACE } from '@/features/editor/lib/folders'
 import { EditorState, TrackVm } from './types'
-import { bulkOf, foldersFor, groupFor, groupTracks, planOf, planState, scoped } from './helpers'
+import { PLAN_BULK_KEYS, bulkOf, foldersFor, groupFor, groupTracks, planOf, planState, scoped } from './helpers'
 
 // Перед записью/копией заглушки обложек (lazy) заменяются полными байтами из файлов.
 // Если прочитать нельзя или файл изменился — бросаем ошибку: пустую обложку в файл не пишем никогда.
@@ -37,21 +37,7 @@ export function readableTracks(tracks: TrackVm[]): TrackVm[] {
 
 type PlanInputs = Parameters<typeof planState>[0]
 
-const PLAN_INPUT_KEYS = [
-  'tracks',
-  'selected',
-  'applyAll',
-  'applyValues',
-  'applyCover',
-  'sharedCover',
-  'fileMask',
-  'fileDir',
-  'fileClean',
-  'fileAll',
-  'fileNumbers',
-  'fileNumberSeed',
-  'fileApplied'
-] as const
+const PLAN_INPUT_KEYS = ['tracks', 'selected', ...PLAN_BULK_KEYS] as const
 
 // planState читает ещё и настройки (нумерация, токены) — их смена должна сбрасывать кэш.
 let prefsVersion = 0
@@ -144,7 +130,8 @@ function cachedPlan(state: PlanInputs): PlanState {
       fileAll: state.fileAll,
       fileNumbers: state.fileNumbers,
       fileNumberSeed: state.fileNumberSeed,
-      fileApplied: state.fileApplied
+      fileApplied: state.fileApplied,
+      fileTargets: state.fileTargets
     },
     version: prefsVersion,
     plan
@@ -306,7 +293,7 @@ export function draftCount(input: Pick<EditorState, 'tracks' | 'folders' | 'grou
 
 let dirtyCache: { plan: PlanState; tracks: TrackVm[]; value: number } | null = null
 
-export function dirtyCount(input: Pick<EditorState, 'tracks' | 'folders' | 'grouped' | 'active' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied'>): number {
+export function dirtyCount(input: Pick<EditorState, 'tracks' | 'folders' | 'grouped' | 'active' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied' | 'fileTargets'>): number {
   const state = scoped(input)
   const plan = cachedPlan(state)
   if (dirtyCache && dirtyCache.plan === plan && dirtyCache.tracks === state.tracks) return dirtyCache.value

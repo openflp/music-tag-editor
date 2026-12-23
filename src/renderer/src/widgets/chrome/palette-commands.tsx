@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { currentTrackPath } from '@/features/editor/model/helpers'
 import type { ReactNode } from 'react'
 import { useEditor } from '@/features/editor/model/store'
 import { runMenuCommand } from '@/features/editor/lib/use-bindings'
@@ -49,12 +50,7 @@ export function usePaletteCommands(active: boolean): PaletteCommand[] {
   const loading = useEditor((state) => (active ? state.loading : false))
   const playing = useEditor((state) => {
     if (!active) return false
-    const path =
-      state.focus && state.selected.includes(state.focus)
-        ? state.focus
-        : state.anchor && state.selected.includes(state.anchor)
-          ? state.anchor
-          : (state.selected[0] ?? null)
+    const path = currentTrackPath(state)
     return path !== null && state.nowPlaying === path
   })
 

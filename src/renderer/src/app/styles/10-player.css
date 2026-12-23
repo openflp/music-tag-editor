@@ -23,6 +23,11 @@
   min-height: var(--player-h);
 }
 
+/* ── Компактный режим (класс ставит Player по ширине полосы) ──
+   Две строки: сверху обложка, кнопки по центру и громкость, снизу перемотка на всю ширину.
+   Боковые колонки равные (1fr), поэтому кнопки стоят по центру плеера; скрытая обложка (узкий редактор)
+   оставляет пустую ячейку и центр не сдвигает.
+   Переезд частей анимирует Player (FLIP), поэтому здесь только конечная раскладка. */
 /* Вогнутые углы над плеером: содержимое редактора выглядит как карточка со скруглённым низом. */
 .player::before,
 .player::after {
@@ -37,21 +42,16 @@
 
 .player::before {
   left: 0;
-  -webkit-mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
-  mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
+  -webkit-mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
+  mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
 }
 
 .player::after {
   right: 0;
-  -webkit-mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
-  mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), #000 calc(var(--r-panel) + 0.5px));
+  -webkit-mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
+  mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
 }
 
-/* ── Компактный режим (класс ставит Player по ширине полосы) ──
-   Две строки: сверху обложка, кнопки по центру и громкость, снизу перемотка на всю ширину.
-   Боковые колонки равные (1fr), поэтому кнопки стоят по центру плеера; скрытая обложка (узкий редактор)
-   оставляет пустую ячейку и центр не сдвигает.
-   Переезд частей анимирует Player (FLIP), поэтому здесь только конечная раскладка. */
 .player.is-compact {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

@@ -7,7 +7,8 @@ import { FadeText } from '@/shared/ui/fade-text'
 import { CoverIcon } from '@/shared/ui/icons'
 import { shownTrackArtist, shownTrackTitle } from '@shared/plan'
 import { tr, useI18n } from '@/shared/i18n'
-import { MAX_INDENT, indentOf, isDirty, toView } from './list-model'
+import { MAX_INDENT, indentOf, isDirty } from './list-model'
+import { planOf } from '@/features/editor/model/helpers'
 
 type RowProps = {
   track: TrackVm
@@ -39,7 +40,7 @@ export function guideStyle(depth: number, lit: number): CSSProperties {
 // Теперь — только вошедшие в окно.
 export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, level, showFormat, depth, lit, onPick }: RowProps) {
   const { pack } = useI18n()
-  const view = toView(track)
+  const view = planOf(track)
   const title = shownTrackTitle(view, plan)
   const artist = shownTrackArtist(view, plan)
   const dirty = isDirty(track, plan)

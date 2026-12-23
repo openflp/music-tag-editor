@@ -1,4 +1,5 @@
 // Меню заголовка окна (Файл, Правка, Вид и другие) и кнопка-меню.
+import { currentTrackPath } from '@/features/editor/model/helpers'
 import { useState } from 'react'
 import { Menubar, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarShortcut, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger } from '@/components/ui/menubar'
 import { useEditor } from '@/features/editor/model/store'
@@ -83,21 +84,11 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         : (state.selected[0] ?? null)
   )
   const currentBroken = useEditor((state) => {
-    const path =
-      state.focus && state.selected.includes(state.focus)
-        ? state.focus
-        : state.anchor && state.selected.includes(state.anchor)
-          ? state.anchor
-          : (state.selected[0] ?? null)
+    const path = currentTrackPath(state)
     return path ? Boolean(state.tracks.find((item) => item.path === path)?.error) : false
   })
   const currentPlaying = useEditor((state) => {
-    const path =
-      state.focus && state.selected.includes(state.focus)
-        ? state.focus
-        : state.anchor && state.selected.includes(state.anchor)
-          ? state.anchor
-          : (state.selected[0] ?? null)
+    const path = currentTrackPath(state)
     return path !== null && state.nowPlaying === path
   })
   const showFormat = usePrefs().showFormatBadges

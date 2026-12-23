@@ -134,13 +134,6 @@
   animation: none;
 }
 
-.hist-mark {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  display: grid;
-  place-items: center;
-}
 
 .hist-menu [data-slot="command-empty"] {
   margin: 0;

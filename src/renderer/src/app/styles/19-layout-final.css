@@ -281,7 +281,8 @@
   .player-skip,
   .player-aux { width: 24px; height: 24px; }
   .player-play { width: 28px; height: 28px; }
-  .player-seek { font-size: var(--fs-2xs); grid-template-columns: 26px minmax(0, 1fr) 26px; }
+  .player { gap: 8px; }
+  .player-seek { font-size: var(--fs-2xs); grid-template-columns: 26px minmax(0, 1fr) 26px; gap: 6px; }
   .player-volume:hover .player-volume-rail,
   .player-volume.hot .player-volume-rail,
   .player-volume:has(:focus-visible) .player-volume-rail { width: 72px; }
@@ -355,11 +356,6 @@
 
 @container editor (max-width: 440px) {
   .file-folder-row .file-actions { gap: 8px; }
-}
-
-@container editor (max-width: 340px) {
-  .player { gap: 8px; }
-  .player-seek { gap: 6px; }
 }
 
 /* ── РАЗДЕЛИТЕЛЬ ПЕРЕД ШЕВРОНОМ ──

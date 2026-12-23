@@ -133,6 +133,8 @@ function useAxisScroll(watch: string, extent: number | undefined, smooth: boolea
       latest.current.placeNow()
     })
     observer.observe(el)
+    // высота содержимого меняется и без изменения самой области: раскрытие блоков, дозагрузка страницы
+    for (const child of el.children) observer.observe(child)
     latest.current.measure()
     latest.current.placeNow()
     return () => {

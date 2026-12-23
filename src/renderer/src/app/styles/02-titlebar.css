@@ -58,6 +58,9 @@
   background: var(--bg);
 }
 
+/* Двойной класс: библиотека добавляет свой z-index: 1 во время работы, и его слой запирал бы ручку панели под заголовком. */
+.cet-container.cet-container { z-index: auto; }
+
 .cet-title { display: none; }
 
 .cet-window-controls {
@@ -207,7 +210,8 @@
   -webkit-app-region: drag;
 }
 
-#mte-titlebar-nav-host .icon-btn {
+#mte-titlebar-nav-host .icon-btn,
+#mte-titlebar-panels-host .icon-btn {
   width: 28px;
   height: 22px;
   margin: 0;
@@ -284,13 +288,6 @@
   -webkit-app-region: drag;
 }
 
-#mte-titlebar-panels-host .icon-btn {
-  width: 28px;
-  height: 22px;
-  margin: 0;
-  -webkit-app-region: no-drag;
-  border-radius: var(--r-btn-sm);
-}
 
 /* ════════════════════════════════════════════════════════════════
    ЗАГОЛОВОК ОКНА: строка поиска

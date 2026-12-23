@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { baseName, formatBadge, formatBitrate, formatBytes, formatDuration, formatRate, formatStamp } from '@/entities/track/lib'
 import { useEditor, type TrackVm } from '@/features/editor/model/store'
 import { displayKey, formatDetune } from '@shared/analysis'
@@ -7,9 +7,10 @@ import type { Pack } from '@shared/i18n'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { ToolbarActions } from './toolbar-actions'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
-import { Collapse } from '@/shared/ui/collapse'
+import { Section, useSections } from './sections'
+import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { currentTrackPath } from '@/features/editor/model/helpers'
-import { GripIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon } from '@/shared/ui/icons'
+import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon } from '@/shared/ui/icons'
 import { useAudioAnalysis } from '@/features/analysis/use-audio-analysis'
 import { getPack, menuLocaleOf, useI18n } from '@/shared/i18n'
 
@@ -28,52 +29,8 @@ interface InfoRow {
   tuning?: boolean
 }
 
-const ORDER_KEY = 'mte.info.order'
-const CLOSED_KEY = 'mte.info.closed'
-// Свой MIME, а не text/plain: иначе при отпускании над полем ввода туда вставился бы id раздела,
-// а App.dropInfo по пустому/чужому набору types не примет перетаскивание за файловое.
-const DRAG_MIME = 'application/x-mte-info-section'
-
-function store(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    /* storage can be unavailable */
-  }
-}
-
 function isSection(value: unknown): value is InfoSectionId {
   return value === 'file' || value === 'audio' || value === 'rhythm' || value === 'tags'
-}
-
-function readOrder(): InfoSectionId[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(ORDER_KEY) || '')
-    if (!Array.isArray(raw)) return [...INFO_SECTIONS]
-    const known = raw.filter(isSection)
-    return [...known, ...INFO_SECTIONS.filter((id) => !known.includes(id))]
-  } catch {
-    return [...INFO_SECTIONS]
-  }
-}
-
-function readClosed(): InfoSectionId[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]')
-    return Array.isArray(raw) ? raw.filter(isSection) : []
-  } catch {
-    return []
-  }
-}
-
-function moveSection(list: InfoSectionId[], from: InfoSectionId, to: InfoSectionId): InfoSectionId[] {
-  const fromIndex = list.indexOf(from)
-  const toIndex = list.indexOf(to)
-  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return list
-  const next = list.slice()
-  next.splice(fromIndex, 1)
-  next.splice(toIndex, 0, from)
-  return next
 }
 
 function uniform(values: string[]): string {
@@ -370,7 +327,7 @@ function report(items: InfoRow[]): string {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const { pack } = useI18n()
   const notify = useEditor((state) => state.notify)
-  const [copied, setCopied] = useState(false)
+  const [copied, flash] = useCopied()
   const disabled = !text || text === pack.mixedShort
   return (
     <button
@@ -381,19 +338,11 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       onClick={() => {
         void navigator.clipboard
           .writeText(text)
-          .then(() => {
-            setCopied(true)
-            window.setTimeout(() => setCopied(false), 1600)
-          })
+          .then(flash)
           .catch(() => notify({ kind: 'err', text: pack.copyFail }))
       }}
     >
-      <span className="copy-swap-icon copy">
-        <CopyIcon />
-      </span>
-      <span className="copy-swap-icon check">
-        <CheckIcon />
-      </span>
+      <CopySwapIcons />
     </button>
   )
 }
@@ -422,13 +371,9 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   const [rowKey, setRowKey] = useState<string | null>(null)
   // раздел, на котором открыли контекстное меню (null — клик мимо разделов)
   const [ctxSection, setCtxSection] = useState<InfoSectionId | null>(null)
-  const [order, setOrder] = useState(readOrder)
-  const [closed, setClosed] = useState(readClosed)
-  const [dragId, setDragId] = useState<InfoSectionId | null>(null)
-  const [overId, setOverId] = useState<InfoSectionId | null>(null)
+  const sectionState = useSections({ ids: INFO_SECTIONS, name: 'info' })
+  const { order, closed, settle } = sectionState
   // блоки с анимацией сообщают, что высота устоялась: прокрутка и тени пересчитываются
-  const [settle, setSettle] = useState(0)
-  const bumpSettle = useCallback(() => setSettle((count) => count + 1), [])
   // расстройка есть только у одного трека: у группы нет общего значения
   const detuneText = single ? formatDetune(analysis.result?.detune) : ''
   const items = useMemo(() => rowsOf(tracks, menuLocaleOf(locale), detuneText), [tracks, locale, detuneText])
@@ -447,29 +392,8 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
     rhythm: pack.infoSectionRhythm,
     tags: pack.infoSectionTags
   }
-  useEffect(() => {
-    store(ORDER_KEY, order)
-  }, [order])
-  useEffect(() => {
-    store(CLOSED_KEY, closed)
-  }, [closed])
-  // после перестановки с клавиатуры DOM-узел раздела переезжает и теряет фокус: возвращаем его на ручку
-  const refocus = useRef<InfoSectionId | null>(null)
-  useLayoutEffect(() => {
-    const id = refocus.current
-    if (!id) return
-    refocus.current = null
-    document.querySelector<HTMLElement>(`[data-info-grip="${id}"]`)?.focus()
-  }, [order])
-  const place = (from: InfoSectionId, to: InfoSectionId) => {
-    setOrder((current) => moveSection(current, from, to))
-  }
-  const toggle = (id: InfoSectionId) => {
-    setClosed((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
-  }
   const ctxOpen = ctxSection !== null && !closed.includes(ctxSection)
-  const expandAll = () => setClosed([])
-  const collapseAll = () => setClosed([...INFO_SECTIONS])
+  const { expandAll, collapseAll, toggle } = sectionState
   const rowPending = isPending(row)
   const bpmRowPicked = single && row?.id === 'rhythm:BPM'
   const copyText = (value: string) => {
@@ -499,8 +423,8 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
         actions={[
           { label: pack.copyAll, Icon: CopyIcon, disabled: !text, hot: true, run: copyAll },
           { label: pack.export, Icon: DownloadIcon, disabled: !text, hot: true, run: exportInfo },
-          { label: pack.tabInfo === 'Information' ? 'Expand all' : 'Развернуть все', Icon: ChevronDownIcon, run: () => setClosed([]) },
-          { label: pack.tabInfo === 'Information' ? 'Collapse all' : 'Свернуть все', Icon: ChevronRightIcon, run: () => setClosed(sections.map((section) => section.id)) }
+          { label: pack.expandAll, Icon: ChevronDownIcon, run: expandAll },
+          { label: pack.collapseAll, Icon: ChevronRightIcon, run: collapseAll }
         ]}
       />
       <ContextMenu onOpenChange={(open) => { if (!open) setRowKey(null) }}>
@@ -518,78 +442,8 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                 }}
               >
                 {sections.map((section) => {
-                  const open = !closed.includes(section.id)
-                  const dragging = dragId === section.id
-                  const over = overId === section.id && dragId !== null && dragId !== section.id
-                  // линия показывает, куда встанет раздел: при переносе вверх — над целью, вниз — под ней
-                  const overClass = !over ? '' : order.indexOf(dragId) > order.indexOf(section.id) ? 'over-before' : 'over-after'
                   return (
-                    <section
-                      key={section.id}
-                      data-section={section.id}
-                      className={['info-section', dragging ? 'dragging' : '', overClass].filter(Boolean).join(' ')}
-                      onDragOver={(event) => {
-                        if (!dragId || !event.dataTransfer.types.includes(DRAG_MIME)) return
-                        event.preventDefault()
-                        // preload (window dragover) выставляет dropEffect = 'copy' для любого драга и при
-                        // effectAllowed = 'move' отменял бы drop. Не даём событию дойти до window.
-                        event.stopPropagation()
-                        event.dataTransfer.dropEffect = 'move'
-                        if (overId !== section.id) setOverId(section.id)
-                      }}
-                      onDrop={(event) => {
-                        if (!dragId || !event.dataTransfer.types.includes(DRAG_MIME)) return
-                        event.preventDefault()
-                        event.stopPropagation()
-                        place(dragId, section.id)
-                        setDragId(null)
-                        setOverId(null)
-                      }}
-                    >
-                      <div className="info-section-head">
-                        <button
-                          type="button"
-                          className="info-section-toggle"
-                          aria-expanded={open}
-                          onClick={() => toggle(section.id)}
-                        >
-                          <ChevronRightIcon className={open ? 'info-chevron open' : 'info-chevron'} />
-                          <span>{titles[section.id]}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="info-grip"
-                          data-info-grip={section.id}
-                          draggable
-                          aria-label={pack.infoMoveSection}
-                          onDragStart={(event) => {
-                            event.stopPropagation()
-                            event.dataTransfer.effectAllowed = 'move'
-                            event.dataTransfer.setData(DRAG_MIME, section.id)
-                            const host = event.currentTarget.closest('.info-section')
-                            if (host) event.dataTransfer.setDragImage(host, 20, 16)
-                            // состояние ставим после снимка drag-образа, иначе он снимется уже с .dragging (opacity .45)
-                            const id = section.id
-                            window.setTimeout(() => setDragId(id), 0)
-                          }}
-                          onDragEnd={() => {
-                            setDragId(null)
-                            setOverId(null)
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                            event.preventDefault()
-                            const index = order.indexOf(section.id)
-                            const next = order[index + (event.key === 'ArrowUp' ? -1 : 1)]
-                            if (!next) return
-                            refocus.current = section.id
-                            place(section.id, next)
-                          }}
-                        >
-                          <GripIcon />
-                        </button>
-                      </div>
-                      <Collapse open={open} innerClassName="info-section-body" onSettled={bumpSettle}>
+                    <Section key={section.id} id={section.id} title={titles[section.id]} sections={sectionState}>
                         {section.rows.map((item) => {
                           const key = item.id
                           const pending = isPending(item)
@@ -608,8 +462,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                             </div>
                           )
                         })}
-                      </Collapse>
-                    </section>
+                    </Section>
                   )
                 })}
               </div>

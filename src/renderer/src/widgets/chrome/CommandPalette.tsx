@@ -1,4 +1,5 @@
 // Палитра команд: команды, файлы и быстрый выбор.
+import { planOf } from '@/features/editor/model/helpers'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
@@ -41,24 +42,13 @@ type FileRow = {
   text: string
 }
 
-function toView(track: TrackVm) {
-  return {
-    path: track.path,
-    error: track.error,
-    original: track.original,
-    draft: track.draft,
-    originalCover: track.originalCover,
-    draftCover: track.draftCover
-  }
-}
-
 function isDirty(track: TrackVm, plan: ReturnType<ReturnType<typeof trackPlans>>): boolean {
-  return trackDirty(toView(track), plan)
+  return trackDirty(planOf(track), plan)
 }
 
 function labelOf(track: TrackVm, plan: ReturnType<ReturnType<typeof trackPlans>> | null) {
   if (!plan) return { title: track.draft.title, artist: track.draft.artist, number: undefined }
-  const view = toView(track)
+  const view = planOf(track)
   return {
     title: shownTrackTitle(view, plan),
     artist: shownTrackArtist(view, plan),

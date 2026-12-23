@@ -105,7 +105,9 @@ export function useFolderMorph({ view, listRef, windowRef, orderRef, sync }: {
       if (from !== to) play(el, [{ translate: `0 ${from}px` }, { translate: `0 ${to}px` }])
     }
     // Часть строки, ушедшая выше нижнего края папки, обрезается.
-    const hidden = (px: number) => `inset(${Math.max(0, px)}px 0 0 0)`
+    // Снизу -2px: направляющая линия строки (.track-item::before) выходит на 2px за её край и закрывает зазор,
+    // с нулевым отступом clip-path срезал бы этот кусок и линия на время анимации рвалась.
+    const hidden = (px: number) => `inset(${Math.max(0, px)}px 0 -2px 0)`
 
     for (const node of win.querySelectorAll<HTMLElement>(':scope > li')) {
       const id = node.querySelector<HTMLElement>('[data-row-id]')?.dataset.rowId

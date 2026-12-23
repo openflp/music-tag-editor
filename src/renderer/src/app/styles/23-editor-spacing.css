@@ -2,14 +2,8 @@
    Сверху: край → toolbar → вкладки → содержимое. */
 .editor { --editor-step: 12px; }
 
-.editor .track-head.with-toolbar { padding-top: var(--editor-step); }
-
-.editor .track-head.with-toolbar .head-actions { height: 24px; min-height: 24px; padding-bottom: 0; border-bottom: 0; }
-
 /* Боковые поля задают сами вкладки, а не сцена: раньше на «Экспорте» они считались иначе. */
 .editor:has(> .with-toolbar) > .stage { padding: 0; }
-
-.editor .sheet > .sheet-tabs { margin: var(--editor-step) var(--fx-pad-x); }
 
 .editor .info-pane .info-scroll .prop-table { padding-top: 0; }
 

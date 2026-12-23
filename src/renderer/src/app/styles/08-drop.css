@@ -66,12 +66,9 @@
   gap: 6px;
   max-width: 360px;
   padding: 16px;
-  transform: scale(0.98);
+  /* Без масштабирования при появлении: значок и подписи стоят на месте, меняется только прозрачность оверлея. */
   pointer-events: none;
-  transition: transform 220ms var(--ease);
 }
-
-.drag-overlay.on .drag-card { transform: none; }
 
 /* Плитка-иконка: оформление совпадает с выбранной строкой command (акцентный фон, тёмный глиф). */
 

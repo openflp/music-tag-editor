@@ -64,3 +64,8 @@ textarea {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Квадратная ячейка 16px под значок: папка в списке, отметка в истории значений и в палитре команд. */
+.folder-lead,
+.hist-mark,
+.command-glass .cmd-mark { display: grid; flex: none; width: 16px; height: 16px; place-items: center; }

@@ -1,4 +1,4 @@
-// Кнопки заголовка окна: сайдбар, вид списка, плеер, правая панель, история файлов, раскладка.
+// Кнопки заголовка окна: сайдбар, вид списка, плеер, история файлов, раскладка.
 import { useEditor } from '@/features/editor/model/store'
 import { Hint } from '@/components/ui/tooltip'
 import { setSideView, useSideView } from '@/features/editor/lib/side-view'

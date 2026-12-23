@@ -315,13 +315,6 @@
   white-space: nowrap;
 }
 
-.command-glass .cmd-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-}
 
 .command-glass .cmd-row[data-selected="true"] .cmd-desc { color: var(--on-accent-2); }
 

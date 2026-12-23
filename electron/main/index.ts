@@ -15,6 +15,7 @@ import { attachTitlebar } from './titlebar'
 import { copyFileList, copyPlainText } from '../services/clipboard'
 import { readTracks } from '../services/library'
 import { readAppSettings, readBounds, readFileLimit, readHistory, pushHistory, writeAppSettings, writeBounds } from '../services/settings'
+import { restoreWindow } from '../services/window-state'
 import { createQueue, runWriteSession, WriterNotStarted } from '../services/write-session'
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
 import { runJobs } from '../services/run-jobs'
@@ -168,10 +169,15 @@ function detectElevated(): Promise<boolean> {
   return elevated
 }
 
+let windowMaximized = false
+
 function rememberBounds(): void {
   if (!win || !readAppSettings().restoreBounds) return
-  const bounds = win.getBounds()
-  writeBounds({ ...bounds, maximized: win.isMaximized() })
+  // getNormalBounds: размер и место до разворачивания (и до сворачивания), а не «на весь экран»
+  const bounds = win.getNormalBounds()
+  // у свёрнутого окна isMaximized() даёт false, поэтому берём состояние, в котором его свернули
+  const maximized = win.isMinimized() ? windowMaximized : win.isMaximized()
+  writeBounds({ ...bounds, maximized })
 }
 
 function applyLiveSettings(settings: AppSettings): void {
@@ -382,9 +388,10 @@ async function createWindow(): Promise<void> {
   allowClose = false
   const appSettings = readAppSettings()
   const saved = appSettings.restoreBounds ? readBounds() : undefined
-  const area = screen.getPrimaryDisplay().workAreaSize
-  const width = Math.min(Math.max(saved?.width ?? 1120, WINDOW_MIN_WIDTH), area.width)
-  const height = Math.min(Math.max(saved?.height ?? 700, WINDOW_MIN_HEIGHT), area.height)
+  const primary = screen.getPrimaryDisplay()
+  const areas = [primary, ...screen.getAllDisplays().filter((display) => display.id !== primary.id)].map((display) => display.workArea)
+  const restored = restoreWindow(saved, areas, { defaultWidth: 1120, defaultHeight: 700, minWidth: WINDOW_MIN_WIDTH, minHeight: WINDOW_MIN_HEIGHT })
+  windowMaximized = restored.maximized
   nativeTheme.themeSource = 'dark'
   const windowIcon = resolveAppIcon(process.platform === 'win32' ? 'icon.ico' : 'icon.png')
   if (process.platform === 'darwin') {
@@ -393,12 +400,12 @@ async function createWindow(): Promise<void> {
   }
   win = new BrowserWindow({
     icon: windowIcon,
-    width,
-    height,
+    width: restored.width,
+    height: restored.height,
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
-    x: saved?.x,
-    y: saved?.y,
+    x: restored.x,
+    y: restored.y,
     show: false,
     backgroundColor: TITLEBAR_BACKGROUND,
     // macOS: frame:false убирает светофор, поэтому там frame:true + скрытый заголовок
@@ -428,13 +435,22 @@ async function createWindow(): Promise<void> {
   })
   win.setAlwaysOnTop(appSettings.alwaysOnTop)
   lockPageZoom(win.webContents)
-  if (saved?.maximized) win.maximize()
+  win.on('maximize', () => {
+    windowMaximized = true
+  })
+  win.on('unmaximize', () => {
+    windowMaximized = false
+  })
   try {
     await attachTitlebar(win)
   } catch (error) {
     console.error('Titlebar failed', error)
   }
-  win.on('ready-to-show', () => win?.show())
+  // Разворачиваем прямо перед показом: maximize() сам показывает окно, и до отрисовки оно было бы пустым.
+  win.once('ready-to-show', () => {
+    if (restored.maximized) win?.maximize()
+    win?.show()
+  })
   const announceFullScreen = (on: boolean) => {
     if (win && !win.isDestroyed()) win.webContents.send(IPC.fullScreenChanged, on)
   }

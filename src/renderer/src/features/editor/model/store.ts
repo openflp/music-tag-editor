@@ -167,6 +167,15 @@ function historyFromJobs(jobs: WriteJob[]): Partial<HistoryMap> {
 export const hasExportPlan = (state: Pick<EditorState, 'fileMask' | 'fileDir' | 'fileClean' | 'fileNumbers'>): boolean =>
   Boolean(state.fileMask || state.fileDir || state.fileClean.length || Object.keys(state.fileNumbers).length)
 
+/** Правка маски, папки или чистки имени относится к файлам, выделенным в этот момент. */
+/** Растёт при каждой записи на диск: чтение, начатое раньше, не должно перетирать её результат. */
+let writeEpoch = 0
+
+const mixedField = (tracks: TrackVm[], field: (typeof APPLY_FIELDS)[number]): boolean =>
+  uniformField(tracks.map((track) => track.draft[field]), sameValue).mixed
+
+const retarget = (state: EditorState) => ({ fileApplied: [], fileAll: false, fileTargets: state.selected })
+
 export const useEditor = create<EditorState>((set, get) => ({
   tracks: [],
   selected: [],
@@ -178,25 +187,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   hideBroken: false,
   nowPlaying: null,
   playCommand: null,
-  applyAll: applyOff(),
-  applyValues: emptyTags(),
-  applyCover: false,
-  sharedCover: null,
+  ...emptyBulk(),
   history: emptyHistory(),
   loading: false,
   loadingDirs: [],
   saving: false,
   progress: null,
   writeErrors: [],
-  undo: [],
-  redo: [],
-  fileMask: '',
-  fileDir: '',
-  fileClean: [],
-  fileAll: false,
-  fileNumbers: {},
-  fileNumberSeed: 1,
-  fileApplied: [],
+  saveSpread: false,
   sourceDir: null,
   folders: [],
   closed: [],
@@ -431,6 +429,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const current = only ?? get().tracks
     if (!current.length || get().loading || get().saving || !window.musicTagEditor) return
     const epoch = readEpoch
+    const written = writeEpoch
     beginLoad(set)
     const loadingKeys = only ? [] : get().folders.map((folder) => rootKey(folder, pathKey))
     dirLoadStart(set, loadingKeys)
@@ -438,6 +437,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       const requested = current.map((track) => track.path)
       const snapshots = await window.musicTagEditor.readTags(requested)
       if (epoch !== readEpoch) return
+      // пока читали, файлы записывали: прочитанное могло устареть
+      if (written !== writeEpoch) return
       const byPath = new Map<string, TrackSnapshot>()
       requested.forEach((path, index) => {
         const snapshot = snapshots[index]
@@ -483,8 +484,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (epoch !== readEpoch) return
       // Папку могли закрыть, пока читались предыдущие.
       if (!get().folders.includes(dir)) continue
+      const written = writeEpoch
       const snapshots = await window.musicTagEditor.readTags([dir])
       if (epoch !== readEpoch) return
+      if (written !== writeEpoch || get().saving) return
       if (!get().folders.includes(dir)) continue
       // Папку не удалось прочитать (удалена, отключён диск или сетевой ресурс): main отвечает одной записью
       // с ошибкой на путь самой папки. Это не «в папке пусто», поэтому список и несохранённые правки не трогаем.
@@ -608,12 +611,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       anchor: null,
       focus: null,
       listOrder: [],
-      applyAll: applyOff(),
-      applyValues: emptyTags(),
-      applyCover: false,
-      sharedCover: null,
-      undo: [],
-      redo: [],
+      ...emptyBulk(),
       sourceDir: null,
       folders: [],
       closed: [],
@@ -624,13 +622,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       progress: null,
       // шаблон имени, ручные номера, команда play и диалоги не должны переживать очистку (аудит B2):
       // иначе новая порция файлов сразу «грязная» от старой маски
-      fileMask: '',
-      fileDir: '',
-      fileClean: [],
-      fileAll: false,
-      fileNumbers: {},
-      fileNumberSeed: 1,
-      fileApplied: [],
+      saveSpread: false,
       playCommand: null,
       nowPlaying: null,
       savePreview: null,
@@ -667,6 +659,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         fileClean: state.fileClean,
         fileAll: state.fileAll,
         fileApplied: state.fileApplied,
+        fileTargets: state.fileTargets,
         ...(on ? { sourceDir: root ?? null } : {})
       }
     })
@@ -778,7 +771,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((state) => {
       const group = groupFor(state, path)
       const order = orderIn(state, group)
-      if (mode === 'toggle' && (!state.selected.length || group === state.active)) {
+      // после Ctrl+A выделение лежит в нескольких папках: Ctrl+щелчок меняет один файл, а не заменяет всё
+      const across = state.selected.includes(path) || state.selected.some((item) => groupFor(state, item) !== state.active)
+      if (mode === 'toggle' && (!state.selected.length || group === state.active || across)) {
         const selected = state.selected.includes(path) ? state.selected.filter((item) => item !== path) : [...state.selected, path]
         return { selected, anchor: path, focus: path }
       }
@@ -792,11 +787,12 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   selectAll: () => {
     const state = get()
-    const order = orderIn(state, state.active)
+    // все файлы всех папок; свёрнутые раскрываются, чтобы форма не правила то, чего не видно
+    const order = state.listOrder.length === state.tracks.length ? [...state.listOrder] : state.tracks.map((track) => track.path)
     if (!order.length) return
     const anchor = state.anchor && order.includes(state.anchor) ? state.anchor : order[0]
     const focus = state.focus && order.includes(state.focus) ? state.focus : order[order.length - 1]
-    set({ selected: order, anchor, focus })
+    set({ selected: order, anchor, focus, closed: [] })
   },
 
   selectEdge: (edge, extend = false) => {
@@ -918,6 +914,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     const targets = selectedTracks(state)
     const values = targets.map((track) => track.draft[field])
     const uniform = uniformField(values, sameValue)
+    // разные значения «для всех» стали бы пустотой во всех файлах
+    if (on && uniform.mixed) return
     const nextValue = uniform.mixed || uniform.value === null ? emptyTags()[field] : uniform.value
     set({
       ...pushUndo(state),
@@ -928,9 +926,9 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   setApplyEvery: (on) => {
     const state = get()
-    const fields = APPLY_FIELDS.filter((field) => state.applyAll[field] !== on)
-    if (!fields.length) return
     const targets = selectedTracks(state)
+    const fields = APPLY_FIELDS.filter((field) => state.applyAll[field] !== on && (!on || !mixedField(targets, field)))
+    if (!fields.length) return
     const applyValues = { ...state.applyValues }
     if (on) fillApply(applyValues, fields, targets)
     const applyAll = { ...state.applyAll }
@@ -944,10 +942,11 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   setApplyScope: (on) => {
     const state = get()
-    const fields = APPLY_FIELDS.filter((field) => state.applyAll[field] !== on)
-    const coverSameState = state.applyCover === on
-    if (!fields.length && coverSameState && state.fileAll === on) return
     const targets = selectedTracks(state)
+    const fields = APPLY_FIELDS.filter((field) => state.applyAll[field] !== on && (!on || !mixedField(targets, field)))
+    const mixedCover = on && uniformField(targets.map((track) => track.draftCover), coverSame).mixed
+    const coverSameState = state.applyCover === on || mixedCover
+    if (!fields.length && coverSameState && state.fileAll === on) return
     const applyValues = { ...state.applyValues }
     if (on) fillApply(applyValues, fields, targets)
     const applyAll = { ...state.applyAll }
@@ -958,8 +957,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       ...pushUndo(state),
       applyAll,
       applyValues,
-      applyCover: on,
-      sharedCover: on && !coverSameState ? (uniform.mixed ? null : uniform.value) : state.sharedCover,
+      applyCover: mixedCover ? state.applyCover : on,
+      sharedCover: on && !coverSameState ? uniform.value : state.sharedCover,
       fileAll: on
     })
   },
@@ -987,10 +986,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     const targets = selectedTracks(state)
     const covers = targets.map((track) => track.draftCover)
     const uniform = uniformField(covers, coverSame)
+    if (on && uniform.mixed) return
     set({
       ...pushUndo(state),
       applyCover: on,
-      sharedCover: on ? (uniform.mixed ? null : uniform.value) : state.sharedCover
+      sharedCover: on ? uniform.value : state.sharedCover
     })
   },
 
@@ -1001,6 +1001,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       fileClean: [],
       fileNumbers: {},
       fileApplied: [],
+      fileAll: false,
+      fileTargets: null,
       tracks: state.tracks.map((track) =>
         groupFor(state, track.path) === state.active ? { ...track, draft: { ...track.original }, draftCover: track.originalCover } : track
       ),
@@ -1060,13 +1062,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   setFileMask: (mask) =>
     set((state) => {
       if (state.fileMask === mask) return state
-      return { ...pushFieldUndo(state, 'fileMask'), fileMask: mask, fileApplied: [] }
+      return { ...pushFieldUndo(state, 'fileMask'), fileMask: mask, ...retarget(state) }
     }),
 
   setFileDir: (directory) =>
     set((state) => {
       if (state.fileDir === directory) return state
-      return { ...pushFieldUndo(state, 'fileDir'), fileDir: directory, fileApplied: [] }
+      return { ...pushFieldUndo(state, 'fileDir'), fileDir: directory, ...retarget(state) }
     }),
 
   setFileAll: (on) =>
@@ -1089,8 +1091,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((state) => ({
       ...pushUndo(state),
       fileNumbers: {},
-      fileApplied: [],
       fileNumberSeed: (Math.imul(state.fileNumberSeed, 1664525) + 1013904223) >>> 0 || 1,
+      ...retarget(state),
       fileMask: hasNumberToken(state.fileMask) ? state.fileMask : state.fileMask.trim() ? `%n% ${state.fileMask.trim()}` : '%n%'
     })),
 
@@ -1098,7 +1100,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!window.musicTagEditor) return
     const directory = await window.musicTagEditor.pickFolder()
     if (!directory) return
-    set((state) => (state.fileDir === directory ? state : { ...pushUndo(state), fileDir: directory, fileApplied: [] }))
+    set((state) => (state.fileDir === directory ? state : { ...pushUndo(state), fileDir: directory, ...retarget(state) }))
   },
 
   requestReset: (scope) => {
@@ -1158,10 +1160,10 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   requestSave: async (scope) => {
     if (get().saving || !window.musicTagEditor) return
-    // «Для всех»: правки выбранных файлов сначала переносятся на остальные (отменяется через Ctrl+Z до записи)
-    if (scope === 'all') set((current) => spreadEdits(current))
-    set({ saveOnly: scope === 'current' ? get().selected : null })
-    const state = scoped(get())
+    // «Для всех»: план считается по копии состояния. Сами правки переносит saveAll, поэтому «Отмена» ничего не меняет.
+    const spread = scope === 'all'
+    set({ saveOnly: scope === 'current' ? get().selected : null, saveSpread: spread })
+    const state = scoped(spread ? { ...get(), ...spreadEdits(get()) } : get())
     const plan = planState(state)
     const only = state.saveOnly ? new Set(state.saveOnly) : null
     const tracks = only ? state.tracks.filter((track) => only.has(track.path)) : state.tracks
@@ -1209,7 +1211,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   dismissSave: () => {
     previewToken += 1
-    set({ savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], saveOnly: null })
+    set({ savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], saveOnly: null, saveSpread: false })
   },
 
   excludeFromSave: (path) => {
@@ -1224,6 +1226,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   saveAll: async () => {
     if (get().saving || !window.musicTagEditor) return
+    if (get().saveSpread) set((current) => ({ ...spreadEdits(current), saveSpread: false }))
     const state = scoped(get())
     const plan = planState(state)
     const skip = new Set(state.saveExcluded)
@@ -1241,6 +1244,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     const ready = [...planned.ready, ...planned.swaps]
+    writeEpoch += 1
     set({ saving: true, writeErrors: [], savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], progress: { current: 0, total: ready.length, path: '' } })
     let stopProgress: (() => void) | undefined
     try {
@@ -1314,6 +1318,11 @@ export const useEditor = create<EditorState>((set, get) => ({
           selected,
           fileNumbers,
           fileApplied,
+          fileTargets: current.fileTargets && current.fileTargets.map(remap),
+          focus: current.focus ? remap(current.focus) : null,
+          listOrder: current.listOrder.map(remap),
+          filePast: current.filePast.map(remap),
+          fileFuture: current.fileFuture.map(remap),
           anchor: anchor && selected.includes(anchor) ? anchor : (selected[0] ?? null),
           undo: current.undo.map((snap) => remapSnap(snap, moved)),
           redo: current.redo.map((snap) => remapSnap(snap, moved))
@@ -1335,7 +1344,9 @@ export const useEditor = create<EditorState>((set, get) => ({
           code: item.code
         }))
       })
-      showToast(failed.length ? { kind: 'err', text: 'Часть файлов не сохранена' } : { kind: 'ok', text: 'Сохранено' })
+      const elsewhere = [...dirtyFolders(get())].some((group) => group !== get().active)
+      const done = elsewhere ? 'Сохранено. В других папках остались изменения' : 'Сохранено'
+      showToast(failed.length ? { kind: 'err', text: 'Часть файлов не сохранена' } : { kind: 'ok', text: done })
     } catch (error) {
       showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось сохранить' })
     } finally {
@@ -1395,11 +1406,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     set((state) => {
       if (state.saving) return {}
       const fileClean = state.fileClean.includes(id) ? state.fileClean.filter((item) => item !== id) : [...state.fileClean, id]
-      return { ...pushUndo(state), fileClean, fileApplied: [] }
+      return { ...pushUndo(state), fileClean, ...retarget(state) }
     })
   },
 
   rhythmSaved: (path, bpm, key) => {
+    writeEpoch += 1
     get().noteRhythm(path, bpm, key)
     // то же округление, что при записи: в тег уходит целое
     const saved = { beatsPerMinute: String(Math.round(Math.round(bpm * 10) / 10)), initialKey: key.trim() }

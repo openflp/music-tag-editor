@@ -44,7 +44,7 @@
 .track-sticky:not(:empty)::before {
   content: "";
   position: absolute;
-  z-index: 7;   /* выше слотов (до STICKY_MAX = 6) */
+  z-index: var(--z-sticky-edge);   /* выше слотов (до STICKY_MAX = 6) */
   top: calc(-1 * var(--list-pad));
   right: calc(-1 * var(--list-pad));
   left: calc(-1 * var(--list-pad));
@@ -152,7 +152,6 @@
 .folder-name { flex: 0 1 auto; min-width: 0; font-weight: 600; }
 /* Начало строки папки: шеврон и (пока папка читается) индикатор лежат друг на друге. Индикатор виден,
    пока курсор не над строкой; при наведении или фокусе он гаснет, а на его месте появляется шеврон. */
-.folder-lead { display: grid; flex: none; width: 16px; height: 16px; place-items: center; }
 .folder-lead > * { grid-area: 1 / 1; }
 .folder-spin { transition: opacity 140ms var(--ease-std); }
 .folder-toggle[data-loading] .folder-chev { opacity: 0; }
