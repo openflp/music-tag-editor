@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // пакет electron при импорте скачивает бинарник, если его нет; тестам он не нужен
+    env: { ELECTRON_OVERRIDE_DIST_PATH: 'not-used-in-tests' },
     include: ['tests/**/*.test.ts'],
     globals: true
   }
