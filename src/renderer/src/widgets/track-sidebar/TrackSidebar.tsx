@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, startTransition, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, startTransition, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { copyAllPaths, copySourceDir } from '@/features/editor/lib/copy'
-import { currentReadEpoch, dirtyFolders, editorPlan, isStartScreen, trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
+import { currentReadEpoch, dirtyTreeDirs, isStartScreen, trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
 import { buildRows, hiddenBy, type TreeRow } from '@/features/editor/lib/folders'
 import { useSideView } from '@/features/editor/lib/side-view'
 import { recentKey } from '@/features/editor/lib/recent-folders'
@@ -15,14 +15,19 @@ import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
 import { ClearListIcon, CopyIcon, EyeOffIcon, FileIcon, FilterIcon, FolderIcon, PlusIcon, RefreshStopIcon, SearchIcon } from '@/shared/ui/icons'
 import { getLocale, useI18n } from '@/shared/i18n'
-import { contentSpan, thumbBox, virtualRange } from '@/shared/ui/scroll-metrics'
-import { BULK_ROWS, ExitRow, FOLDER_CHROME, HEAD_MS, LIST_TAIL, ListMotion, NAME_CAP, NO_PATHS, OVERSCAN, ROW, Row, STICKY_SHARE, SideSort, THUMB_EASE_MS, TRACK_MIN, TRACK_MS, TREE_INDENT, WINDOW_STEP, compareKeys, placeExits, sameFiles, samePaths, sortKey, textWidth, viewportRows } from './list-model'
+import { virtualRange } from '@/shared/ui/scroll-metrics'
+import { BULK_ROWS, LIST_TAIL, OVERSCAN, ROW, Row, STICKY_SHARE, SideSort, WINDOW_STEP, compareKeys, holdOrder, placeExits, readSort, treePositions, writeSort, STICKY_MAX, samePaths, sortKey } from './list-model'
 import { FolderMenuContent, FolderRow, FolderTarget } from './FolderRow'
 import { SORT_ICON, ToolMenu } from './ToolMenu'
 import { smoothWheel } from './smooth-wheel'
 import { StickyFolders, StickyHandle } from './StickyFolders'
 import { TrackMenuContent } from './TrackMenu'
 import { TrackRow } from './TrackRow'
+import { useListMotion, useMotionScroll } from './use-list-motion'
+import { useScrollbars } from './use-scrollbars'
+import { useViewMorph } from './use-view-morph'
+import { useFolderMorph } from './use-folder-morph'
+import { useTyping } from './use-typing'
 
 // The Russian text is a key: notify() translates it through the dictionary in @/shared/i18n (refreshFailed).
 const MSG = {
@@ -32,17 +37,15 @@ const MSG = {
 export function TrackSidebar({ loading, collapsed = false, onPalette }: { loading: boolean; collapsed?: boolean; onPalette: () => void }) {
   const tracks = useEditor((state) => state.tracks)
   const selected = useEditor((state) => state.selected)
-  const plan = useEditor(editorPlan)
   const planFor = useEditor(trackPlans)
-  const dirty = useEditor(dirtyFolders)
+  const dirty = useEditor(dirtyTreeDirs)
   const folders = useEditor((state) => state.folders)
   const closed = useEditor((state) => state.closed)
   const toggleFolder = useEditor((state) => state.toggleFolder)
   const cancelLoad = useEditor((state) => state.cancelLoad)
   const requestClear = useEditor((state) => state.requestClear)
   const loadingDirs = useEditor((state) => state.loadingDirs)
-  const refresh = useEditor((state) => state.refresh)
-  const refreshSource = useEditor((state) => state.refreshSource)
+  const rescan = useEditor((state) => state.rescan)
   const openSource = useEditor((state) => state.openSource)
   const sourceDir = useEditor((state) => state.sourceDir)
   const startScreen = useEditor(isStartScreen)
@@ -65,6 +68,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
   const paletteKey = useShortcut('palette')
   const newKey = useShortcut('new')
   const showFormat = usePrefs().showFormatBadges
+  const showPreview = usePrefs().showPreview
   const sorts: { id: SideSort; label: string; icon: ReactNode }[] = [
     { id: 'open', label: pack.sortOpen, icon: SORT_ICON.open },
     { id: 'name', label: pack.sortName, icon: SORT_ICON.name },
@@ -75,50 +79,23 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     { id: 'duration', label: pack.sortDuration, icon: SORT_ICON.duration }
   ]
   const picked = useMemo(() => new Set(selected), [selected])
-  const [sort, setSort] = useState<SideSort>('open')
+  const [sort, setSort] = useState<SideSort>(readSort)
   // Переключатель дерево/список живёт в titlebar (над сайдбаром), здесь только читаем вид.
   const view = useSideView()
   const [span, setSpan] = useState({ start: 0, end: 32 })
   const spanRef = useRef(span)
   const countRef = useRef(0)
   spanRef.current = span
-  const [edges, setEdges] = useState({ top: false, bottom: false })
-  const [overflow, setOverflow] = useState(false)
-  const [overflowX, setOverflowX] = useState(false)
-  const [barOn, setBarOn] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef<StickyHandle>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const windowRef = useRef<HTMLUListElement>(null)
-  const railRef = useRef<HTMLDivElement>(null)
-  const thumbRef = useRef<HTMLDivElement>(null)
-  const railXRef = useRef<HTMLDivElement>(null)
-  const thumbXRef = useRef<HTMLDivElement>(null)
-  const dragX = useRef<{ x: number; left: number } | null>(null)
-  const hideTimer = useRef(0)
-  const drag = useRef<{ y: number; top: number } | null>(null)
-  const overThumb = useRef(false)
-  const overList = useRef(false)
-  const barOnRef = useRef(false)
   const scrollRef = useRef(0)
-  const knownRows = useRef<readonly Row[]>([])
   const orderRef = useRef<readonly Row[]>([])
   // head — отступ над первой строкой (padding-top .track-list), tail — под последней; строка i начинается на head + i × ROW.
   const metrics = useRef({ view: 0, rail: 0, head: LIST_TAIL, tail: LIST_TAIL })
-  const thumbDraw = useRef(0)
-  const shownContent = useRef(0)
-  const thumbTime = useRef(0)
-  const thumbRaf = useRef(0)
-  const scrollGen = useRef(0)
-  const [motion, setMotion] = useState<ListMotion>({
-    ready: false,
-    generation: 0,
-    paths: [],
-    entered: new Set(),
-    exits: [],
-    above: 0,
-    defer: false
-  })
+  const bars = useScrollbars({ listRef, metrics, countRef, scrollRef })
+  const { edges, overflow, barOn, scheduleThumb, reveal } = bars
 
   const pick = useCallback(
     (path: string, event: ReactMouseEvent) => {
@@ -129,19 +106,29 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     [select]
   )
 
+  const [tabFolder, setTabFolder] = useState<string | null>(null)
+  useEffect(() => setTabFolder(null), [focus])
+
   const menuBroken = useMemo(
     () => (menuPath ? Boolean(tracks.find((track) => track.path === menuPath)?.error) : false),
     [menuPath, tracks]
   )
 
+  // Пока пользователь печатает, строки не переезжают: пересортировка после выхода из поля.
+  const typing = useTyping()
+  const hold = typing && (sort === 'title' || sort === 'artist')
+  const lastOrder = useRef<{ sort: SideSort; paths: string[] }>({ sort, paths: [] })
   const ordered = useMemo(() => {
     if (sort === 'open') return tracks
-    const collator = new Intl.Collator(getLocale(), { sensitivity: 'base' })
-    return tracks
+    const collator = new Intl.Collator(getLocale(), { sensitivity: 'base', numeric: true })
+    const sorted = tracks
       .map((track, index) => ({ track, index, key: sortKey(track, sort) }))
       .sort((left, right) => compareKeys(left.key, right.key, sort, collator.compare) || left.index - right.index)
       .map((item) => item.track)
-  }, [tracks, sort])
+    const result = hold && lastOrder.current.sort === sort ? holdOrder(sorted, lastOrder.current.paths) : sorted
+    lastOrder.current = { sort, paths: result.map((track) => track.path) }
+    return result
+  }, [tracks, sort, pack, hold])
   const shown = useMemo(
     () => (hideBroken ? ordered.filter((track) => !track.error) : ordered),
     [ordered, hideBroken]
@@ -150,7 +137,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     () =>
       view === 'list'
         ? shown.map((track): TreeRow<TrackVm> => ({ kind: 'track', id: track.path, depth: 0, track }))
-        : buildRows(shown, folders, closed, recentKey, pack.workspace),
+        : buildRows(shown, folders, closed, recentKey, pack.workspace, false, getLocale()),
     [shown, folders, closed, pack.workspace, view]
   )
   // Полный порядок (включая скрытые) остаётся в listOrder: копирование и плеер видят все файлы.
@@ -159,11 +146,14 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     const paths =
       view === 'list'
         ? ordered.map((track) => track.path)
-        : buildRows(ordered, folders, closed, recentKey, '', true).flatMap((row) => (row.kind === 'track' ? [row.track.path] : []))
+        : // Без свёрнутых папок и скрытых файлов порядок тот же, что у видимых строк: дерево второй раз не строим.
+          (!closed.length && !hideBroken ? visible : buildRows(ordered, folders, closed, recentKey, '', true, getLocale())).flatMap((row) =>
+            row.kind === 'track' ? [row.track.path] : []
+          )
     if (samePaths(orderPathsRef.current, paths)) return orderPathsRef.current
     orderPathsRef.current = paths
     return paths
-  }, [ordered, folders, view])
+  }, [ordered, visible, folders, closed, hideBroken, view, pack])
   // Массив путей: пока порядок не изменился, возвращается ТА ЖЕ ссылка. Не нужно join/split
   // огромной строки, а сравнения ниже (samePaths, deps эффектов) становятся O(1).
   const pathsRef = useRef<string[]>([])
@@ -174,20 +164,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     return paths
   }, [visible])
   orderRef.current = visible
-
-  // Переключение «дерево / список»: набор строк меняется целиком, поэтому холст коротко проявляется.
-  // Только прозрачность: сдвиг и blur родителя .track-window (will-change: transform) оставляли слой
-  // растеризованным в неверном масштабе, и текст списка после переключения выглядел размытым.
-  const lastView = useRef(view)
-  useLayoutEffect(() => {
-    if (lastView.current === view) return
-    lastView.current = view
-    const canvas = canvasRef.current
-    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const run = canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
-    run.onfinish = () => run.cancel()
-    return () => run.cancel()
-  }, [view])
+  const motion = useListMotion({ view, closed, visible, paths: nextPaths, loading, listRef })
 
   // Окно строк двигается transform'ом, а полная высота задаётся одному контейнеру.
   // Раньше отступы шли через CSS-переменные в adoptedStyleSheets: каждый сдвиг окна инвалидировал стили
@@ -203,67 +180,6 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       const shift = `translate3d(0, ${start * ROW}px, 0)`
       if (win.style.transform !== shift) win.style.transform = shift
     }
-  }
-
-  const drawThumb = () => {
-    const view = metrics.current.view
-    const railH = metrics.current.rail
-    const content = contentSpan(countRef.current, ROW, metrics.current.head + metrics.current.tail)
-    const scroll = scrollRef.current
-    // Горизонтальный ползунок: ширина дерева задаётся --tree-min (см. эффект ниже), scrollWidth её учитывает.
-    const box = listRef.current
-    const viewX = box ? box.clientWidth : 0
-    const contentX = box ? box.scrollWidth : 0
-    const canX = viewX > 0 && contentX - viewX > 1
-    setOverflowX((prev) => (prev === canX ? prev : canX))
-    const thumbX = thumbXRef.current
-    const railW = railXRef.current?.clientWidth ?? 0
-    if (box && canX && thumbX && railW > 0) {
-      const width = Math.max(48, Math.min(railW, (viewX / contentX) * railW))
-      const left = (box.scrollLeft / Math.max(1, contentX - viewX)) * Math.max(0, railW - width)
-      thumbX.style.width = `${width}px`
-      thumbX.style.transform = `translate3d(${left}px, 0, 0)`
-    }
-    const max = content - view
-    const can = max > 1 && view > 0
-    const top = can && scroll > 2
-    const bottom = can && max - scroll > 16
-    setEdges((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
-    setOverflow((prev) => (prev === can ? prev : can))
-    const thumb = thumbRef.current
-    if (!can) shownContent.current = 0
-    if (!can || !thumb || railH <= 0) return
-    // Раньше сглаживалась только высота ползунка, а позиция считалась от нового max сразу —
-    // при догрузке пачки ползунок прыгал. Теперь «показываемая» высота списка догоняет реальную,
-    // а и высота, и позиция ползунка выводятся из неё одновременно.
-    const now = performance.now()
-    const dt = Math.min(64, thumbTime.current ? now - thumbTime.current : 16)
-    thumbTime.current = now
-    let shown = shownContent.current
-    if (drag.current || shown <= 0) shown = content
-    else {
-      const diff = content - shown
-      if (Math.abs(diff) < 1) shown = content
-      else {
-        shown += diff * (1 - Math.exp(-dt / THUMB_EASE_MS))
-        scheduleThumb()
-      }
-    }
-    shown = Math.max(shown, view + 2)
-    shownContent.current = shown
-    const target = thumbBox(view, shown, railH, scroll)
-    thumbDraw.current = target.height
-    const y = Math.min(target.y, Math.max(0, railH - target.height))
-    thumb.style.height = `${target.height}px`
-    thumb.style.transform = `translate3d(0, ${y}px, 0)`
-  }
-
-  const scheduleThumb = () => {
-    if (thumbRaf.current) return
-    thumbRaf.current = requestAnimationFrame(() => {
-      thumbRaf.current = 0
-      drawThumb()
-    })
   }
 
   const syncWindow = (flush = false) => {
@@ -291,24 +207,6 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     else flushSync(() => setSpan(next))
   }
 
-  const reveal = () => {
-    const max = contentSpan(countRef.current, ROW, metrics.current.head + metrics.current.tail) - metrics.current.view
-    const box = listRef.current
-    const maxX = box ? box.scrollWidth - box.clientWidth : 0
-    if (max <= 1 && maxX <= 1) return
-    if (!barOnRef.current) {
-      barOnRef.current = true
-      setBarOn(true)
-    }
-    window.clearTimeout(hideTimer.current)
-    if (overList.current || overThumb.current || drag.current || dragX.current) return
-    hideTimer.current = window.setTimeout(() => {
-      if (overList.current || overThumb.current || drag.current || dragX.current) return
-      barOnRef.current = false
-      setBarOn(false)
-    }, 800)
-  }
-
   const measure = () => {
     const el = listRef.current
     if (el) {
@@ -321,8 +219,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       const head = Number.parseFloat(style.paddingTop)
       metrics.current.head = Number.isFinite(head) ? head : LIST_TAIL
     }
-    const rail = railRef.current
-    if (rail) metrics.current.rail = rail.clientHeight
+    bars.measureRail()
   }
 
   const latest = useRef({ syncWindow, scheduleThumb, reveal, measure })
@@ -362,68 +259,93 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     paintWindow(span.start, countRef.current)
   })
 
-  // Ширина содержимого дерева: самая широкая строка по глубине вложенности и (ограниченной) длине имени папки.
-  // Если она больше видимой ширины, список получает горизонтальную прокрутку; прикреплённые папки лежат в том же
-  // прокручиваемом контейнере и едут вместе с содержимым.
-  useLayoutEffect(() => {
-    const el = listRef.current
-    if (!el) return
-    let width = 0
-    if (view === 'tree') {
-      const style = getComputedStyle(el)
-      const font = `600 ${style.getPropertyValue('--fs-md').trim() || style.fontSize} ${style.fontFamily}`
-      for (const row of visible) {
-        const indent = row.depth * TREE_INDENT
-        const need =
-          row.kind === 'folder'
-            ? indent + FOLDER_CHROME + row.segments.length * 8 + Math.min(NAME_CAP, textWidth(row.name, font))
-            : indent + TRACK_MIN
-        if (need > width) width = need
-      }
-    }
-    if (width > 0) el.style.setProperty('--tree-min', `${Math.ceil(width)}px`)
-    else el.style.removeProperty('--tree-min')
-    latest.current.scheduleThumb()
-  }, [visible, view])
-
   useLayoutEffect(() => {
     measure()
     syncWindow(false)
     scheduleThumb()
-  }, [overflow, overflowX])
+  }, [overflow])
 
   useLayoutEffect(() => {
     syncWindow(false)
     scheduleThumb()
   }, [visible.length, sort, hideBroken, loading])
 
-  useLayoutEffect(() => {
-    if (scrollGen.current === motion.generation) return
-    scrollGen.current = motion.generation
-    const list = listRef.current
-    if (!list || !motion.above) return
-    // Rows removed above the viewport are not drawn; shift scroll so the visible files stay put.
-    list.scrollTop = Math.max(0, list.scrollTop - motion.above * ROW)
+  useMotionScroll(motion, listRef, () => {
     latest.current.syncWindow(false)
     latest.current.scheduleThumb()
-  }, [motion.generation, motion.above])
+  })
+
+  useViewMorph({
+    view,
+    focus,
+    listRef,
+    windowRef,
+    orderRef,
+    head: () => metrics.current.head,
+    sync: () => {
+      scrollRef.current = listRef.current?.scrollTop ?? 0
+      latest.current.syncWindow(false)
+      latest.current.scheduleThumb()
+      stickyRef.current?.update()
+    }
+  })
 
   // К выбранному файлу едем только когда сменился focus (клик, клавиатура, история).
   // Пачки дописываются в конец и focus не трогают, поэтому прокрутка остаётся на месте.
-  useLayoutEffect(() => {
+  const scrollToRow = (index: number): boolean => {
     const list = listRef.current
-    if (!list || !focus) return
-    const index = orderRef.current.findIndex((row) => row.id === focus)
-    if (index < 0) return
+    const target = orderRef.current[index]
+    if (!list || !target) return false
     const top = metrics.current.head + index * ROW
     const bottom = top + ROW
     const view = metrics.current.view || list.clientHeight
+    // Сверху часть списка закрыта прикреплёнными папками: у строки глубины d их не больше d.
+    const limit = Math.max(1, Math.floor(view / ROW / STICKY_SHARE))
+    const pinned = Math.min(target.depth, STICKY_MAX, limit)
+    const highest = pinned ? Math.max(0, index - pinned) * ROW : top
     // Первая строка — до самого верха, вместе с отступом над ней.
-    if (top < list.scrollTop) list.scrollTop = index === 0 ? 0 : top
+    if (highest < list.scrollTop) list.scrollTop = index === 0 ? 0 : highest
     else if (bottom > list.scrollTop + view) list.scrollTop = bottom - view
-    else return
+    else return false
     scrollRef.current = list.scrollTop
+    return true
+  }
+
+  // closed в зависимостях нужен только для случая «выбранный файл только что стал видимым».
+  const revealed = useRef<{ focus: string | null; shown: boolean }>({ focus: null, shown: false })
+  // Путь строки, на которую надо перенести фокус клавиатуры после отрисовки.
+  const pendingFocus = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const index = orderRef.current.findIndex((row) => row.id === focus)
+    const before = revealed.current
+    revealed.current = { focus, shown: index >= 0 }
+    if (!list || !focus || index < 0 || (before.focus === focus && before.shown)) return
+    if (document.activeElement?.closest('.track-row') && list.contains(document.activeElement)) pendingFocus.current = focus
+    if (scrollToRow(index)) latest.current.syncWindow(false)
   }, [focus, closed])
+
+  useFolderMorph({
+    view,
+    listRef,
+    windowRef,
+    orderRef,
+    sync: () => {
+      scrollRef.current = listRef.current?.scrollTop ?? 0
+      latest.current.syncWindow(false)
+      latest.current.scheduleThumb()
+      stickyRef.current?.update()
+    }
+  })
+
+  useLayoutEffect(() => {
+    const path = pendingFocus.current
+    if (!path) return
+    const row = listRef.current?.querySelector<HTMLElement>(`.track-row[data-path="${CSS.escape(path)}"]`)
+    if (!row) return
+    pendingFocus.current = null
+    row.focus({ preventScroll: true })
+  })
 
   // Переход к файлу из свёрнутой папки (поиск, история) раскрывает путь до него.
   useEffect(() => {
@@ -432,161 +354,22 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     for (const dir of state.closed) if (hiddenBy(focus, [dir], state.folders, recentKey)) toggleFolder(dir)
   }, [focus, toggleFolder])
 
-  useLayoutEffect(() => {
-    knownRows.current = visible
-  }, [visible])
-
-  useEffect(() => {
-    return () => {
-      window.clearTimeout(hideTimer.current)
-      if (thumbRaf.current) cancelAnimationFrame(thumbRaf.current)
-      // Иначе scheduleThumb() после ремаунта (StrictMode/HMR) навсегда выходит по раннему return.
-      thumbRaf.current = 0
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!motion.entered.size && !motion.exits.length) return
-    const wait = motion.defer ? HEAD_MS + TRACK_MS : TRACK_MS
-    const id = window.setTimeout(() => {
-      setMotion((current) => {
-        if (!current.entered.size && !current.exits.length) return current
-        return { ...current, entered: new Set(), exits: [], above: 0, defer: false }
-      })
-    }, wait)
-    return () => window.clearTimeout(id)
-  }, [motion.generation, motion.defer])
-
-  const onThumbDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const el = listRef.current
-    if (!el) return
-    drag.current = { y: event.clientY, top: el.scrollTop }
-    event.currentTarget.setPointerCapture(event.pointerId)
-    event.preventDefault()
-    thumbRef.current?.classList.add('dragging')
-    reveal()
-  }
-
-  const onThumbMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const state = drag.current
-    const el = listRef.current
-    const rail = railRef.current
-    const thumb = thumbRef.current
-    if (!state || !el || !rail || !thumb) return
-    const view = metrics.current.view || el.clientHeight
-    const railH = metrics.current.rail || rail.clientHeight
-    const max = contentSpan(countRef.current, ROW, metrics.current.head + metrics.current.tail) - view
-    const travel = Math.max(1, railH - thumbDraw.current)
-    el.scrollTop = state.top + ((event.clientY - state.y) / travel) * max
-  }
-
-  const onThumbXDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const el = listRef.current
-    if (!el) return
-    dragX.current = { x: event.clientX, left: el.scrollLeft }
-    event.currentTarget.setPointerCapture(event.pointerId)
-    event.preventDefault()
-    thumbXRef.current?.classList.add('dragging')
-    reveal()
-  }
-
-  const onThumbXMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const state = dragX.current
-    const el = listRef.current
-    const rail = railXRef.current
-    const thumb = thumbXRef.current
-    if (!state || !el || !rail || !thumb) return
-    const max = el.scrollWidth - el.clientWidth
-    const travel = Math.max(1, rail.clientWidth - thumb.getBoundingClientRect().width)
-    el.scrollLeft = state.left + ((event.clientX - state.x) / travel) * max
-  }
-
-  const onThumbXUp = () => {
-    dragX.current = null
-    thumbXRef.current?.classList.remove('dragging')
-    reveal()
-  }
-
-  const onThumbUp = () => {
-    drag.current = null
-    thumbRef.current?.classList.remove('dragging')
-    reveal()
-  }
-
-  if (!motion.ready) {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const many = nextPaths.length > BULK_ROWS
-    const entered = reduced || many ? NO_PATHS : new Set(nextPaths)
-    setMotion({
-      ready: true,
-      generation: 1,
-      paths: nextPaths,
-      entered,
-      exits: [],
-      above: 0,
-      defer: entered.size > 0
-    })
-  } else if (motion.paths !== nextPaths && (loading || nextPaths.length - motion.paths.length > BULK_ROWS)) {
-    // Догрузка: не строим множества на все пути и не анимируем тысячи строк.
-    // generation не растим — иначе эффект прокрутки срабатывает на каждую пачку.
-    setMotion({
-      ready: true,
-      generation: motion.generation,
-      paths: nextPaths,
-      entered: NO_PATHS,
-      exits: [],
-      above: 0,
-      defer: false
-    })
-  } else if (!samePaths(motion.paths, nextPaths)) {
-    if (sameFiles(motion.paths, nextPaths)) {
-      // тот же состав, другой порядок (сортировка): анимации входа/выхода тут не нужны,
-      // иначе перемещённые узлы заново проигрывают track-in
-      setMotion({ ...motion, paths: nextPaths, entered: new Set(), exits: [], above: 0, defer: false })
-    } else {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      const previous = new Set(motion.paths)
-      const nextSet = new Set(nextPaths)
-      const entered = new Set<string>()
-      const exits: ExitRow[] = []
-      let above = 0
-      if (!reduced) {
-        for (const path of nextPaths) {
-          if (!previous.has(path)) entered.add(path)
-        }
-        const { first, last } = viewportRows(listRef.current)
-        motion.paths.forEach((path, index) => {
-          if (nextSet.has(path)) return
-          const row = knownRows.current[index]
-          if (!row) return
-          if (index < first) {
-            above += 1
-            return
-          }
-          if (index >= last) return
-          exits.push({ row, index })
-        })
-        exits.sort((left, right) => left.index - right.index)
-      }
-      setMotion({
-        ready: true,
-        generation: motion.generation + 1,
-        paths: nextPaths,
-        entered,
-        exits,
-        above,
-        defer: motion.paths.length === 0 && entered.size > 0
-      })
-    }
-  }
-
   const placed = motion.exits.length ? placeExits(visible, motion.exits, motion.above) : null
   countRef.current = placed ? placed.length : visible.length
+  // Прикреплённые папки считаются по тем же строкам, что и список, включая уходящие.
+  const stickyRows = useMemo(
+    () => (motion.exits.length ? placeExits(visible, motion.exits, motion.above).map((item) => item.row) : visible),
+    [visible, motion.exits, motion.above]
+  )
   const rows = placed
     ? placed.slice(span.start, span.end)
     : visible.slice(span.start, span.end).map((row) => ({ row, leaving: false }))
   const anchor = focus ?? selected.at(-1) ?? null
   const anchorShown = anchor !== null && rows.some((item) => item.row.id === anchor)
+  // Точка входа по Tab: выбранный файл, а если он вне окна, то первая строка-файл.
+  // Если фокус клавиатуры оставили на папке, Tab возвращает на неё.
+  const fileTab = anchorShown ? anchor : (rows.find((item) => item.row.kind === 'track' && !item.leaving) ?? rows.find((item) => !item.leaving))?.row.id
+  const tabRow = tabFolder !== null && rows.some((item) => item.row.id === tabFolder && !item.leaving) ? tabFolder : fileTab
 
   // Активная направляющая: вертикальная линия под папкой, в которой лежит выбранный файл. Её рисуют все строки
   // этой папки, включая вложенные: у них номер колонки совпадает с глубиной папки.
@@ -605,21 +388,52 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
   }, [visible, anchor, view])
   const litOf = (id: string): number => (lit?.ids.has(id) ? lit.col : -1)
 
+  const positions = useMemo(() => (view === 'tree' ? treePositions(visible) : null), [visible, view])
+
+  const moveTo = (index: number) => {
+    const row = visible[index]
+    if (!row) return
+    if (scrollToRow(index)) syncWindow(true)
+    listRef.current?.querySelector<HTMLElement>(`[role="treeitem"][data-row-id="${CSS.escape(row.id)}"]`)?.focus({ preventScroll: true })
+    if (row.kind === 'track') select(row.id, 'single')
+  }
+
+  // Клавиатура дерева. Shift+стрелки и остальное уходят общему обработчику (use-bindings).
+  const onTreeKey = (event: ReactKeyboardEvent<HTMLUListElement>) => {
+    if (view !== 'tree' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    const item = event.target instanceof Element ? event.target.closest('[role="treeitem"]') : null
+    if (!(item instanceof HTMLElement)) return
+    const index = visible.findIndex((row) => row.id === item.dataset.rowId)
+    const row = visible[index]
+    if (!row) return
+    if (event.key === 'ArrowUp') moveTo(index - 1)
+    else if (event.key === 'ArrowDown') moveTo(index + 1)
+    else if (event.key === 'ArrowLeft') {
+      if (row.kind === 'folder' && row.open) toggleFolder(row.dir)
+      else {
+        let parent = index - 1
+        while (parent >= 0 && visible[parent]!.depth >= row.depth) parent -= 1
+        moveTo(parent)
+      }
+    } else if (event.key === 'ArrowRight') {
+      if (row.kind === 'folder' && !row.open) toggleFolder(row.dir)
+      else if (row.kind === 'folder' && (visible[index + 1]?.depth ?? 0) > row.depth) moveTo(index + 1)
+    } else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   const reload = () => {
     if (refreshing || saving) return
     setRefreshing(true)
     const token = ++reloadToken.current
     const epoch = currentReadEpoch()
-    // «Стоп» меняет токен и эпоху чтения: цепочка refreshSource -> refresh дальше не идёт
+    // «Стоп» меняет токен и эпоху чтения: цепочка внутри rescan дальше не идёт
     const cancelled = () => token !== reloadToken.current || epoch !== currentReadEpoch()
     const started = performance.now()
-    // Список уже пуст: хватает перечитывания папки. Второй проход вставлял строку и сразу
-    // перерисовывал её, из-за этого удалённый файл мигал в списке.
-    const hadTracks = useEditor.getState().tracks.length > 0
     void (async () => {
       try {
-        if (useEditor.getState().folders.length) await refreshSource()
-        if (!cancelled() && hadTracks && useEditor.getState().tracks.length) await refresh()
+        await rescan()
       } catch (error: unknown) {
         if (!cancelled()) useEditor.getState().notify({ kind: 'err', text: error instanceof Error && error.message ? error.message : MSG.refreshFailed })
       } finally {
@@ -662,7 +476,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
         </button>
       </Hint>
       <ToolMenu label={pack.sort} disabled={!tracks.length && !sourceDir} align="end" pressed={sort !== 'open' || hideBroken} icon={<FilterIcon />}>
-        <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SideSort)}>
+        <DropdownMenuRadioGroup value={sort} onValueChange={(value) => { setSort(value as SideSort); writeSort(value as SideSort) }}>
           {sorts.map((item) => (
             <DropdownMenuRadioItem key={item.id} value={item.id}>
               {item.icon}
@@ -739,14 +553,8 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       <div
         className="list-body"
         data-view={view}
-        onPointerEnter={() => {
-          overList.current = true
-          reveal()
-        }}
-        onPointerLeave={() => {
-          overList.current = false
-          reveal()
-        }}
+        onPointerEnter={() => bars.hoverList(true)}
+        onPointerLeave={() => bars.hoverList(false)}
         onPointerMove={reveal}
       >
       <div className="list-scroll">
@@ -799,7 +607,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       {view === 'tree' ? (
         <StickyFolders
           ref={stickyRef}
-          rows={visible}
+          rows={stickyRows}
           scroll={() => scrollRef.current}
           head={() => metrics.current.head}
           limit={() => Math.max(1, Math.floor(metrics.current.view / ROW / STICKY_SHARE))}
@@ -829,7 +637,10 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
         />
       ) : null}
       <div ref={canvasRef} className="track-canvas">
-      <ul ref={windowRef} className="track-window" role="listbox" aria-multiselectable="true" aria-label={pack.tracks}>
+      <ul ref={windowRef} className="track-window" role={view === 'tree' ? 'tree' : 'listbox'} onKeyDown={onTreeKey} onFocus={(event) => {
+        const item = event.target.closest<HTMLElement>('[role="treeitem"]')
+        if (item) setTabFolder(item.dataset.rowId?.startsWith('dir:') ? item.dataset.rowId : null)
+      }} aria-multiselectable="true" aria-label={pack.tracks}>
         {rows.map(({ row, leaving }, i) =>
           row.kind === 'folder' ? (
             <FolderRow
@@ -842,6 +653,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
               leaving={leaving}
               entering={motion.entered.has(row.id)}
               loading={row.root && loadingDirs.includes(row.dir)}
+              item={{ level: row.depth + 1, pos: positions?.get(row.id)?.pos ?? 1, size: positions?.get(row.id)?.size ?? 1, tabIndex: row.id === tabRow ? 0 : -1 }}
             />
           ) : (
             <TrackRow
@@ -851,9 +663,10 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
               active={picked.has(row.id)}
               leaving={leaving}
               entering={motion.entered.has(row.id)}
-              tabIndex={anchorShown ? (row.id === anchor ? 0 : -1) : i === 0 ? 0 : -1}
-              pos={span.start + i + 1}
-              size={visible.length}
+              tabIndex={row.id === tabRow ? 0 : -1}
+              pos={positions?.get(row.id)?.pos ?? span.start + i + 1}
+              size={positions?.get(row.id)?.size ?? visible.length}
+              level={positions ? row.depth + 1 : undefined}
               showFormat={showFormat}
               depth={row.depth}
               lit={litOf(row.id)}
@@ -875,47 +688,14 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       </ContextMenu>
       <div className={edges.bottom ? 'list-edge bottom on' : 'list-edge bottom'} />
       {overflow ? (
-        <div ref={railRef} className={`${barOn ? 'list-rail live' : 'list-rail'}${overflowX ? ' cross' : ''}`}>
-          <div
-            ref={thumbRef}
-            className="list-thumb"
-            onPointerEnter={() => {
-              overThumb.current = true
-              window.clearTimeout(hideTimer.current)
-            }}
-            onPointerLeave={() => {
-              overThumb.current = false
-              reveal()
-            }}
-            onPointerDown={onThumbDown}
-            onPointerMove={onThumbMove}
-            onPointerUp={onThumbUp}
-          />
-        </div>
-      ) : null}
-      {overflowX ? (
-        <div ref={railXRef} className={`${barOn ? 'list-rail-x live' : 'list-rail-x'}${overflow ? ' cross' : ''}`}>
-          <div
-            ref={thumbXRef}
-            className="list-thumb-x"
-            onPointerEnter={() => {
-              overThumb.current = true
-              window.clearTimeout(hideTimer.current)
-            }}
-            onPointerLeave={() => {
-              overThumb.current = false
-              reveal()
-            }}
-            onPointerDown={onThumbXDown}
-            onPointerMove={onThumbXMove}
-            onPointerUp={onThumbXUp}
-          />
+        <div ref={bars.railRef} className={barOn ? 'list-rail live' : 'list-rail'}>
+          <div ref={bars.thumbRef} className="list-thumb" {...bars.thumbProps} />
         </div>
       ) : null}
       </div>
       </div>
       <SidebarStatus />
-      <TrackPreview listRef={listRef} plan={plan} />
+      {showPreview ? <TrackPreview listRef={listRef} planFor={planFor} /> : null}
       </div>
     </aside>
   )

@@ -1,4 +1,5 @@
 // Окно «Записать теги»: список файлов с изменениями, меню файла и запуск записи.
+import { Input } from '@/components/ui/input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useEditor } from '@/features/editor/model/store'
@@ -7,7 +8,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { fileOffsets, fileRange, readSaveMetrics } from './save-layout'
-import { ArrowRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderOutIcon, MoreIcon, RestoreIcon, SearchIcon, TrashIcon } from '@/shared/ui/icons'
+import { ArrowRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderOutIcon, MoreIcon, RestoreIcon, SearchIcon, TrashIcon, ReloadIcon } from '@/shared/ui/icons'
 import { fileWord, useI18n } from '@/shared/i18n'
 import { Marked, SaveLine } from './SaveDiff'
 import { cancelPendingSave, setPendingSave, usePendingSave } from './save-state'
@@ -169,7 +170,7 @@ function SaveDialog() {
         <DialogBody className="save-body">
           <div className="save-search">
             <SearchIcon aria-hidden="true" />
-            <input
+            <Input variant="bare"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -243,9 +244,13 @@ export function SaveDialogs() {
   const closeAsk = useEditor((state) => state.closeAsk)
   const clearAsk = useEditor((state) => state.clearAsk)
   const confirmReset = useEditor((state) => state.confirmReset)
+  const resetSome = useEditor((state) => state.resetOnly !== null)
   const dismissReset = useEditor((state) => state.dismissReset)
   const confirmClose = useEditor((state) => state.confirmClose)
   const dismissClose = useEditor((state) => state.dismissClose)
+  const reloadAsk = useEditor((state) => state.reloadAsk)
+  const confirmReload = useEditor((state) => state.confirmReload)
+  const dismissReload = useEditor((state) => state.dismissReload)
   const confirmClear = useEditor((state) => state.confirmClear)
   const dismissClear = useEditor((state) => state.dismissClear)
   const [skipClearAsk, setSkipClearAsk] = useState(false)
@@ -274,7 +279,7 @@ export function SaveDialogs() {
       <Dialog open={resetAsk} onOpenChange={(open) => { if (!open) dismissReset() }}>
         <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
           <DialogHeader>
-            <DialogTitle>{pack.askResetTitle}</DialogTitle>
+            <DialogTitle>{resetSome ? pack.askResetSomeTitle : pack.askResetTitle}</DialogTitle>
             <DialogDescription>{pack.askResetBody}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -283,7 +288,7 @@ export function SaveDialogs() {
             </button>
             <button type="button" className="btn danger" onClick={confirmReset} autoFocus>
               <RestoreIcon aria-hidden="true" />
-              <span>{pack.undoAll}</span>
+              <span>{resetSome ? pack.reset : pack.undoAll}</span>
             </button>
           </DialogFooter>
         </DialogContent>
@@ -344,6 +349,23 @@ export function SaveDialogs() {
             <button type="button" className="btn danger" onClick={confirmClose}>
               <CloseIcon aria-hidden="true" />
               <span>{pack.close}</span>
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={reloadAsk} onOpenChange={(open) => { if (!open) dismissReload() }}>
+        <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+          <DialogHeader>
+            <DialogTitle>{pack.askReloadTitle}</DialogTitle>
+            <DialogDescription>{pack.askReloadBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" className="btn" onClick={dismissReload} autoFocus>
+              <span>{pack.stay}</span>
+            </button>
+            <button type="button" className="btn danger" onClick={confirmReload}>
+              <ReloadIcon aria-hidden="true" />
+              <span>{pack.askReloadConfirm}</span>
             </button>
           </DialogFooter>
         </DialogContent>

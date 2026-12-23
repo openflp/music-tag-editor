@@ -23,7 +23,7 @@
   grid-template-columns: minmax(0, 1fr)
     minmax(0, 1fr)
     minmax(
-      calc(var(--mte-panel-buttons-width, 92px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px)),
+      calc(var(--mte-panel-buttons-width, 122px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px)),
       1fr
     );
   align-items: center;
@@ -153,7 +153,7 @@
 #mte-titlebar-right {
   justify-content: flex-end;
   box-sizing: border-box;
-  min-width: calc(var(--mte-panel-buttons-width, 92px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px));
+  min-width: calc(var(--mte-panel-buttons-width, 122px) + var(--mte-overlay-eff) + var(--mte-window-controls-width, 0px));
   padding-right: var(--mte-overlay-eff);
   overflow: hidden;
 }
@@ -221,40 +221,58 @@
 }
 
 /* Вид списка (дерево / список): у правого края сайдбара. fixed, потому что левая группа обрезает содержимое
-   (overflow: hidden), а край сайдбара задаёт --sbw. Окно сайдбара стартует с x = 0. */
+   (overflow: hidden). Хост занимает ширину сайдбара (--sbw), переключатель прижат к её правому краю.
+   При скрытии сайдбара переключатель уезжает и обрезается тем же краем и с той же скоростью, что и список. */
 #mte-titlebar-view-host {
   position: fixed;
-  /* 6px сверху, как у остальных кнопок заголовка (22px по центру 34px); раньше было 4px и кнопка липла к краю окна. */
+  /* 6px сверху, как у остальных кнопок заголовка (22px по центру 34px). */
   top: 6px;
-  left: calc(var(--editor-gap) + var(--sbw) - 10px);   /* sidebar отстоит от края окна на --editor-gap */
+  left: var(--editor-gap);   /* sidebar отстоит от края окна на --editor-gap */
+  width: var(--sbw);
+  display: flex;
   z-index: 3;
-  transform: translateX(-100%);
   height: 24px;
-  -webkit-app-region: drag;
-  /* Двойной клик и клавиши меняют ширину сайдбара с анимацией: переключатель едет вместе с его краем
-     (те же длительность и кривая, что --sb-dur и --sb-ease; здесь эти переменные не видны). */
-  transition: left 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  /* Хост лежит поверх кнопок меню и навигации и не должен им мешать. pointer-events пропускает клики, но не влияет
+     на области окна: app-region наследуется от правого региона (drag), а drag позже в DOM перекрывает no-drag кнопок.
+     Поэтому хост не задаёт область вовсе. */
+  pointer-events: none;
+  -webkit-app-region: initial;
+  /* Те же длительность и кривая, что --sb-dur и --sb-ease (здесь эти переменные не видны). */
+  transition: width 300ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-
-/* Пока разделитель тянут, переключатель следует за курсором без задержки. */
-html.col-resizing #mte-titlebar-view-host { transition: none; }
 
 .titlebar-view {
   display: flex;
-  translate: 0 0;
-  transition: opacity calc(var(--sb-dur, 300ms) * 0.7) var(--sb-ease, var(--ease-std)), translate var(--sb-dur, 300ms) var(--sb-ease, var(--ease-std));
+  flex: 1;
+  justify-content: flex-end;
+  padding-right: 10px;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
 }
 
 .titlebar-view[data-open='false'] {
-  opacity: 0;
-  translate: -12px 0;
-  pointer-events: none;
+  clip-path: inset(0 100% 0 0);
+  visibility: hidden;
+  transition: clip-path 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 300ms;
 }
 
 #mte-titlebar-view-host .view-switch {
   margin: 0;
+  pointer-events: auto;
   -webkit-app-region: no-drag;
+  translate: 0 0;
+  transition: opacity 240ms cubic-bezier(0.32, 0.72, 0, 1), translate 300ms cubic-bezier(0.32, 0.72, 0, 1);
 }
+
+#mte-titlebar-view-host .titlebar-view[data-open='false'] .view-switch {
+  opacity: 0;
+  translate: -16px 0;
+  pointer-events: none;
+}
+
+/* Пока разделитель тянут, переключатель следует за курсором без задержки (как сам сайдбар: класс sb-drag). */
+:root:has(.workspace.sb-drag) #mte-titlebar-view-host,
+:root:has(.workspace.sb-drag) #mte-titlebar-view-host .titlebar-view { transition: none; }
 
 #mte-titlebar-panels-host {
   display: flex;

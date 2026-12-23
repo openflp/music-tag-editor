@@ -8,7 +8,7 @@ import {
   IconPlayerStopFilled,
   IconCut,
   IconDeviceDesktop,
-  IconDisc,
+  IconDeviceFloppy, IconDisc,
   IconFileDownload,
   IconHash,
   IconHeadphones,
@@ -200,6 +200,7 @@ export const OctagonXIcon = codicon('error')
 export const InfoIcon = codicon('info')
 export const HelpIcon = tablerIcon(IconHelp)
 export const CloseIcon = codicon('close')
+export const SaveIcon = tablerIcon(IconDeviceFloppy)
 export const XIcon = CloseIcon
 export const Loader2Icon = codicon('loading')
 
@@ -244,17 +245,11 @@ type ToggleProps = AppIconProps & { off?: boolean }
 
 const SidebarOn = codicon('layout-sidebar-left')
 const SidebarOff = codicon('layout-sidebar-left-off')
-const RightOn = codicon('layout-sidebar-right')
-const RightOff = codicon('layout-sidebar-right-off')
 const PanelOn = codicon('layout-panel')
 const PanelOff = codicon('layout-panel-off')
 
 export function SidebarIcon({ off = false, ...props }: ToggleProps) {
   return off ? <SidebarOff {...props} /> : <SidebarOn {...props} />
-}
-
-export function RightPanelIcon({ off = false, ...props }: ToggleProps) {
-  return off ? <RightOff {...props} /> : <RightOn {...props} />
 }
 
 export function PlayerToggleIcon({ off = false, ...props }: ToggleProps) {

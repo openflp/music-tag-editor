@@ -18,7 +18,7 @@ export type AudioExtension = (typeof AUDIO_EXTENSIONS)[number]
 export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as const
 
 export const MAX_COVER_BYTES = 8 * 1024 * 1024
-export const MAX_LYRICS_CHARS = 8000
+export const MAX_LYRICS_CHARS = 100_000
 export const MAX_FILES = 5000
 export const MAX_FILES_CAP = 100_000
 
@@ -250,11 +250,11 @@ export interface AppSettings {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   hardwareAcceleration: true,
-  lowMemory: false,
-  backgroundThrottling: false, // ИЗМЕНЕНО: было true, из-за этого в свёрнутом окне рвалось затухание плеера
+  lowMemory: true,
+  backgroundThrottling: true, // при true в свёрнутом окне может рваться затухание плеера
   alwaysOnTop: false,
   restoreBounds: true,
-  maxFiles: MAX_FILES
+  maxFiles: MAX_FILES_UNLIMITED
 }
 
 export interface AppSettingsSnapshot {
@@ -284,6 +284,9 @@ export const IPC = {
   openCover: 'cover:open',
   saveCover: 'cover:save',
   saveText: 'text:save',
+  saveList: 'export:list',
+  saveFolderCovers: 'export:folder-covers',
+  convert: 'export:convert',
   saveCopy: 'tags:save-copy',
   historyGet: 'history:get',
   historyPush: 'history:push',

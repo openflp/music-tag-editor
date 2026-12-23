@@ -1,3 +1,4 @@
+import { Input } from '@/components/ui/input'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { NAME_TOKENS } from '@shared/filename'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
@@ -77,8 +78,8 @@ export function OperatorsPage() {
               submitAdd()
             }}
           >
-            <input className="st-input" value={name} placeholder={pack.settingsTokenName} aria-label={pack.settingsTokenName} onChange={(event) => setName(event.target.value)} />
-            <input className="st-input" value={value} placeholder={pack.settingsTokenValue} aria-label={pack.settingsTokenValue} onChange={(event) => setValue(event.target.value)} />
+            <Input variant="bare" className="st-input" value={name} placeholder={pack.settingsTokenName} aria-label={pack.settingsTokenName} onChange={(event) => setName(event.target.value)} />
+            <Input variant="bare" className="st-input" value={value} placeholder={pack.settingsTokenValue} aria-label={pack.settingsTokenValue} onChange={(event) => setValue(event.target.value)} />
             <button type="submit" className="icon-btn accent" aria-label={pack.settingsTokenAdd} disabled={tokenNameError(name)}>
               <PlusIcon />
             </button>
@@ -98,8 +99,8 @@ export function OperatorsPage() {
                   setEditId(null)
                 }}
               >
-                <input className="st-input" autoFocus={editFocus === 'name'} value={editName} placeholder={pack.settingsTokenName} aria-label={pack.settingsTokenName} onChange={(event) => setEditName(event.target.value)} />
-                <input className="st-input" autoFocus={editFocus === 'value'} value={editValue} placeholder={pack.settingsTokenValue} aria-label={pack.settingsTokenValue} onChange={(event) => setEditValue(event.target.value)} />
+                <Input variant="bare" className="st-input" autoFocus={editFocus === 'name'} value={editName} placeholder={pack.settingsTokenName} aria-label={pack.settingsTokenName} onChange={(event) => setEditName(event.target.value)} />
+                <Input variant="bare" className="st-input" autoFocus={editFocus === 'value'} value={editValue} placeholder={pack.settingsTokenValue} aria-label={pack.settingsTokenValue} onChange={(event) => setEditValue(event.target.value)} />
                 <span className="st-edit-actions">
                   <button type="submit" className="icon-btn accent" aria-label={pack.settingsTokenSave} disabled={tokenNameError(editName, item.id)}>
                     <CheckIcon />

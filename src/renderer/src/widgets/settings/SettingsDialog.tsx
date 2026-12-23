@@ -1,9 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type TransitionEvent as ReactTransitionEvent } from 'react'
+import { Input } from '@/components/ui/input'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { MAX_FILES_CAP } from '@shared/types'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
 import { useEditor } from '@/features/editor/model/store'
 import { setAppSetting, useAppSettings } from '@/features/settings/app-settings'
+import { PRESETS, useExportPrefs } from '@/features/settings/export-prefs'
 import {
   SHORTCUTS,
   chordFromEvent,
@@ -16,16 +18,18 @@ import {
   setRememberVolume,
   setShortcut,
   setShowFormatBadges,
+  setShowPreview,
   setSmoothPlayback,
   shortcutConflicts,
   shortcutOf,
   usePrefs,
   type ShortcutId
 } from '@/features/settings/prefs'
-import { languagePacks, useI18n } from '@/shared/i18n'
+import { languagePacks, useI18n, getLocale } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { FadeText } from '@/shared/ui/fade-text'
 import { HeadCloseIcon, ExpandIcon, RestoreIcon, SearchIcon, ShrinkIcon } from './settings-icons'
+import { ExportPage } from './export-page'
 import { LanguagePage } from './language-page'
 import { OperatorsPage } from './operators-page'
 import {
@@ -49,13 +53,14 @@ export type { SettingsSection }
 function keepSelect(event: { preventDefault: () => void; target: EventTarget | null }) {
   const target = event.target
   if (!(target instanceof Element)) return
-  if (target.closest('[data-slot="select-content"], [data-slot="dropdown-menu-content"]')) event.preventDefault()
+  if (target.closest('[data-slot="select-content"], [data-slot="dropdown-menu-content"], .hist-menu')) event.preventDefault()
 }
 
 export function SettingsDialog({ open, onClose, section: requested }: { open: boolean; onClose: () => void; section?: SettingsSection }) {
   const { pack } = useI18n()
   const prefs = usePrefs()
   const app = useAppSettings()
+  const { templates } = useExportPrefs()
   const notify = useEditor((state) => state.notify)
   const shortcutsChanged = SHORTCUTS.some((item) => shortcutOf(item.id) !== item.def)
   const [query, setQuery] = useState('')
@@ -79,30 +84,27 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
     setToggled(true)
     setMaximized((prev) => !prev)
   }
-  // высота панелей меняется вместе с анимацией окна: по её окончании пересчитываем прокрутку и тени
-  const onWindowTransitionEnd = (event: ReactTransitionEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return
-    if (event.propertyName === 'width' || event.propertyName === 'height') bumpSettle()
-  }
 
   const typed = query.trim().toLowerCase()
   const needle = applied
   const shortcutWords = SHORTCUTS.map((item) => `${String(pack[LABEL[item.id]])} ${shortcutOf(item.id)}`).join('\n')
   const tokenWords = prefs.tokens.map((item) => `${item.name} ${item.value}`).join('\n')
+  const templateWords = templates.map((item) => `${item.name}\n${item.mask}\n${item.directory}`).join('\n')
   const sections = useMemo(() => {
     const rows: { id: SettingsSection; title: string; items: string[] }[] = [
+      { id: 'system', title: pack.settingsSystem, items: sectionItems('system', pack, []) },
       { id: 'language', title: pack.language, items: sectionItems('language', pack, packs.map((item) => item.name)) },
       { id: 'shortcuts', title: pack.settingsShortcuts, items: sectionItems('shortcuts', pack, shortcutWords.split('\n')) },
-      { id: 'operators', title: pack.settingsOperators, items: sectionItems('operators', pack, tokenWords ? tokenWords.split('\n') : []) },
       { id: 'writing', title: pack.settingsWriting, items: sectionItems('writing', pack, []) },
+      { id: 'operators', title: pack.settingsOperators, items: sectionItems('operators', pack, tokenWords ? tokenWords.split('\n') : []) },
+      { id: 'export', title: String(getLocale()).startsWith('ru') ? 'Экспорт' : 'Export', items: sectionItems('export', pack, [...PRESETS.flatMap((item) => [item.name, item.mask]), ...(templateWords ? templateWords.split('\n') : [])]) },
       { id: 'playback', title: pack.settingsPlayback, items: sectionItems('playback', pack, []) },
-      { id: 'system', title: pack.settingsSystem, items: sectionItems('system', pack, []) },
       { id: 'updates', title: pack.settingsUpdates, items: sectionItems('updates', pack, []) }
     ]
     const counted = rows.map((row) => ({ id: row.id, title: row.title, count: needle ? row.items.filter((item) => item.toLowerCase().includes(needle)).length : 0 }))
     if (!needle) return counted
     return counted.filter((row) => row.count > 0)
-  }, [needle, pack, packs, shortcutWords, tokenWords])
+  }, [needle, pack, packs, shortcutWords, tokenWords, templateWords])
 
   // Поиск запускается с небольшой задержкой после ввода.
   // Очистка поля применяется сразу.
@@ -251,11 +253,11 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
     <Dialog open={open} onOpenChange={(next) => { if (!next && !conflict && !confirmShortcutReset) onClose() }}>
       <DialogContent
         className={maximized ? 'settings-window is-max' : 'settings-window'}
+        overlayClassName="scrim-settings"
         data-no-track-nav=""
         showCloseButton={false}
         onPointerDownOutside={keepSelect}
         onFocusOutside={keepSelect}
-        onTransitionEnd={onWindowTransitionEnd}
       >
         <DialogDescription className="sr-only">{pack.settingsNote}</DialogDescription>
         <div className="st-shell">
@@ -263,7 +265,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
             <span className="st-side-title">{pack.settings}</span>
             <label className="st-search">
               <SearchIcon />
-              <input ref={searchRef} value={query} placeholder={pack.settingsSearch} aria-label={pack.settingsSearch} onChange={(event) => setQuery(event.target.value)} />
+              <Input variant="bare" ref={searchRef} value={query} placeholder={pack.settingsSearch} aria-label={pack.settingsSearch} onChange={(event) => setQuery(event.target.value)} />
             </label>
             <AxisScroll className="st-nav-scroll" shade watch={sections.map((item) => item.id).join(' ')}>
               {(ref) => (
@@ -362,29 +364,35 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                       <section className="st-page">
                         <SettingsGroup>
                           <SwitchRow title={pack.settingsConfirmWrite} hint={pack.settingsConfirmWriteHint} on={prefs.confirmWrite} onChange={setConfirmWrite} />
-                          <SwitchRow title={pack.settingsConfirmClose} hint={pack.settingsConfirmCloseHint} on={prefs.confirmClose} onChange={setConfirmClose} />
                           <SwitchRow title={pack.settingsConfirmReset} hint={pack.settingsConfirmResetHint} on={prefs.confirmReset} onChange={setConfirmReset} />
                           <SwitchRow title={pack.settingsConfirmClear} hint={pack.settingsConfirmClearHint} on={prefs.confirmClearLoad} onChange={setConfirmClearLoad} />
+                          <SwitchRow title={pack.settingsConfirmClose} hint={pack.settingsConfirmCloseHint} on={prefs.confirmClose} onChange={setConfirmClose} />
                         </SettingsGroup>
                       </section>
                     ) : null}
                     {section === 'playback' ? (
                       <section className="st-page">
                         <SettingsGroup>
-                          <SwitchRow title={pack.settingsRememberVolume} hint={pack.settingsRememberVolumeHint} on={prefs.rememberVolume} onChange={setRememberVolume} />
-                          <SwitchRow title={pack.settingsSmooth} hint={pack.settingsSmoothHint} on={prefs.smoothPlayback} onChange={setSmoothPlayback} />
                           <SwitchRow
                             title={pack.settingsThrottle}
                             hint={pack.settingsThrottleHint}
                             on={app.settings.backgroundThrottling}
                             onChange={(next) => setAppSetting('backgroundThrottling', next)}
                           />
+                          <SwitchRow title={pack.settingsSmooth} hint={pack.settingsSmoothHint} on={prefs.smoothPlayback} onChange={setSmoothPlayback} />
+                          <SwitchRow title={pack.settingsRememberVolume} hint={pack.settingsRememberVolumeHint} on={prefs.rememberVolume} onChange={setRememberVolume} />
                         </SettingsGroup>
                       </section>
                     ) : null}
                     {section === 'system' ? (
                       <section className="st-page">
-                        <SettingsGroup>
+                        <SettingsGroup title={pack.settingsWindow}>
+                          <SwitchRow title={pack.settingsOnTop} hint={pack.settingsOnTopHint} on={app.settings.alwaysOnTop} onChange={(next) => setAppSetting('alwaysOnTop', next)} />
+                          <SwitchRow title={pack.settingsRestore} hint={pack.settingsRestoreHint} on={app.settings.restoreBounds} onChange={(next) => setAppSetting('restoreBounds', next)} />
+                        </SettingsGroup>
+                        <SettingsGroup title={pack.settingsFileList}>
+                          <SwitchRow title={pack.settingsFormatBadges} hint={pack.settingsFormatBadgesHint} on={prefs.showFormatBadges} onChange={setShowFormatBadges} />
+                          <SwitchRow title={pack.settingsPreview} hint={pack.settingsPreviewHint} on={prefs.showPreview} onChange={setShowPreview} />
                           <StepRow
                             label={pack.settingsMaxFiles}
                             hint={pack.settingsMaxFilesHint}
@@ -394,9 +402,8 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                             max={MAX_FILES_CAP}
                             onChange={(next) => setAppSetting('maxFiles', next)}
                           />
-                          <SwitchRow title={pack.settingsFormatBadges} hint={pack.settingsFormatBadgesHint} on={prefs.showFormatBadges} onChange={setShowFormatBadges} />
                         </SettingsGroup>
-                        <SettingsGroup>
+                        <SettingsGroup title={pack.settingsPerformance}>
                           <SwitchRow
                             title={pack.settingsHardware}
                             hint={hardwarePending ? pack.settingsHardwareRestart : pack.settingsHardwareHint}
@@ -409,12 +416,11 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                             on={app.settings.lowMemory}
                             onChange={(next) => setAppSetting('lowMemory', next)}
                           />
-                          <SwitchRow title={pack.settingsOnTop} hint={pack.settingsOnTopHint} on={app.settings.alwaysOnTop} onChange={(next) => setAppSetting('alwaysOnTop', next)} />
-                          <SwitchRow title={pack.settingsRestore} hint={pack.settingsRestoreHint} on={app.settings.restoreBounds} onChange={(next) => setAppSetting('restoreBounds', next)} />
                         </SettingsGroup>
                       </section>
                     ) : null}
                     {section === 'updates' ? <UpdatePage /> : null}
+                    {section === 'export' ? <ExportPage /> : null}
                   </div>
                 )}
               </AxisScroll>

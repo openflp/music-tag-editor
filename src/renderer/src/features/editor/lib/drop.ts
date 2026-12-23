@@ -107,7 +107,7 @@ export async function coverFromFile(file: File): Promise<CoverArt> {
 export async function plainTextFromFile(file: File, field: TextDropField): Promise<string> {
   const text = (await file.text()).replace(/^\uFEFF/, '')
   if (field === 'lyrics') {
-    if (text.length > MAX_LYRICS_CHARS) throw new Error('Текст длиннее 8000 символов')
+    if (text.length > MAX_LYRICS_CHARS) throw new Error(`Текст длиннее ${MAX_LYRICS_CHARS} символов`)
     return text
   }
   if (text.length > COMMENT_LIMIT) throw new Error('Комментарий длиннее 4000 символов')

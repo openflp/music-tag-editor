@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
+import { safeMode } from '@/app/safe-mode'
 import { isStartScreen, useEditor } from '@/features/editor/model/store'
 import { TrackTitle } from '@/widgets/save-bar/SaveBar'
 import { useLayoutPickerSync } from './layout-picker'
 import { isMac } from '@/shared/lib/platform'
 import { useI18n } from '@/shared/i18n'
 import { AboutHost, SettingsHost } from './titlebar-dialogs'
-// RightPanelToggle временно не используется: правая панель скрыта (см. app/App.tsx).
-import { FileHistoryNav, LayoutButton, PlayerToggle, /* RightPanelToggle, */ SidebarToggle, SidebarViewSwitch } from './titlebar-buttons'
+import { FileHistoryNav, LayoutButton, PlayerToggle, SettingsButton, SidebarToggle, SidebarViewSwitch } from './titlebar-buttons'
 import { IconMenu } from './titlebar-menus'
 import { TITLE_HOST_ID, useCalmTitlebar, useStableOverlay, useTitleAnchor } from './titlebar-layout'
 import { TitlebarHost } from './titlebar-host'
@@ -50,28 +50,38 @@ function useElevatedNotice(): void {
   }, [notify, pack])
 }
 
+// О безопасном режиме сообщаем один раз за запуск.
+let safeNoticeShown = false
+
+function useSafeModeNotice(): void {
+  const notify = useEditor((state) => state.notify)
+  const { pack } = useI18n()
+  useEffect(() => {
+    if (!safeMode || safeNoticeShown) return
+    safeNoticeShown = true
+    notify({ kind: 'ok', text: pack.safeModeOn })
+  }, [notify, pack])
+}
+
 export function TitleBar({
   onPalette,
   sidebarOpen,
   onToggleSidebar,
   playerOpen,
-  onTogglePlayer,
-  rightPanelOpen,
-  onToggleRightPanel
+  onTogglePlayer
 }: {
   onPalette: () => void
   sidebarOpen: boolean
   onToggleSidebar: () => void
   playerOpen: boolean
   onTogglePlayer: () => void
-  rightPanelOpen: boolean
-  onToggleRightPanel: () => void
 }) {
   useLayoutPickerSync(sidebarOpen, playerOpen)
   useStableOverlay()
   useCalmTitlebar()
   useTitleAnchor()
   useElevatedNotice()
+  useSafeModeNotice()
   useLaunchPaths()
   // На стартовом экране переключатель «список / дерево» не нужен: списка ещё нет.
   const startScreen = useEditor(isStartScreen)
@@ -84,8 +94,9 @@ export function TitleBar({
           <IconMenu onPalette={onPalette} sidebarOpen={sidebarOpen} onToggleSidebar={onToggleSidebar} playerOpen={playerOpen} onTogglePlayer={onTogglePlayer} />
         </TitlebarHost>
       )}
-      {/* Левая группа над списком файлов: меню и история файлов. Стрелок нет на стартовом экране — файлов ещё нет. */}
+      {/* Левая группа над списком файлов: меню, кнопка sidebar и история файлов. Стрелок нет на стартовом экране — файлов ещё нет. */}
       <TitlebarHost id="mte-titlebar-nav-host" placement="after-menu">
+        <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
         {startScreen ? null : <FileHistoryNav />}
       </TitlebarHost>
       {/* Правый край зоны сайдбара: вид списка. При скрытом сайдбаре гаснет. */}
@@ -98,12 +109,11 @@ export function TitleBar({
       <TitlebarHost id={TITLE_HOST_ID} placement="center">
         <TrackTitle />
       </TitlebarHost>
-      {/* Правая группа: настроить интерфейс, sidebar, плеер (переключатели панелей рядом, как в VS Code). */}
+      {/* Правая группа: настроить интерфейс, плеер (переключатели панелей рядом, как в VS Code). */}
       <TitlebarHost id="mte-titlebar-panels-host" placement="before-controls">
         <LayoutButton />
-        <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
         <PlayerToggle open={playerOpen} onToggle={onTogglePlayer} />
-        {/* Правая панель временно скрыта: <RightPanelToggle open={rightPanelOpen} onToggle={onToggleRightPanel} /> */}
+        <SettingsButton />
       </TitlebarHost>
       <SettingsHost />
       <AboutHost />

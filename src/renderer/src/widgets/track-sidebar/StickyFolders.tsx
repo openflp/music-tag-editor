@@ -81,6 +81,11 @@ export const StickyFolders = forwardRef<
     paintShifts(slotsRef.current)
   }, [slots])
 
+  // Копии строк скрыты от вспомогательных технологий, поэтому и по Tab в них попадать нельзя. Мышь работает.
+  useLayoutEffect(() => {
+    for (const button of boxRef.current?.querySelectorAll('button') ?? []) button.tabIndex = -1
+  })
+
   return (
     <div ref={boxRef} className="track-sticky" aria-hidden="true">
       {slots.map((slot, level) => {

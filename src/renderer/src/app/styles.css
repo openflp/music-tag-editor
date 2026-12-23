@@ -39,3 +39,6 @@
 @import "./styles/19-layout-final.css"; /* Завершающие правила раскладки и устойчивость */
 @import "./styles/20-preview.css"; /* Тень по краю у input и предпросмотр файла */
 @import "./styles/21-tabs-pill.css"; /* Вкладки редактора: сегмент-пилюля */
+@import "./styles/22-toolbar-group.css"; /* Виджет ToolbarGroup: кнопки toolbar в пилюле */
+@import "./styles/23-editor-spacing.css"; /* Отступы редактора и полосы прокрутки */
+@import "./styles/24-split-button.css"; /* Кнопки «действие | шеврон» */

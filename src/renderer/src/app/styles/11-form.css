@@ -247,41 +247,7 @@
   position: relative;
 }
 
-.note-monaco,
-.note-monaco .monaco-editor { height: 100%; }
-
-/* Загрузка Monaco: спиннер по центру рамки. Пока подгружается код, он появляется с небольшой задержкой,
-   чтобы быстрая подгрузка не мигала; поверх уже созданного редактора (первый кадр) показывается сразу. */
-.note-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.note-loading-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg);
-}
-
-.note-spinner {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border: 2px solid var(--spinner-track);
-  border-top-color: var(--text);
-  border-radius: 50%;
-  animation: cmd-spin 0.7s linear infinite;
-}
-
-.note-loading .note-spinner { animation: cmd-spin 0.7s linear infinite, note-loading-in 0.2s ease 0.15s backwards; }
-
-@keyframes note-loading-in { from { opacity: 0; } }
-
-/* Лёгкое поле комментария (режим экономии памяти): по виду близко к Monaco. */
+/* Поле комментария и текста песни. */
 .note-plain {
   display: block;
   box-sizing: border-box;
@@ -297,13 +263,6 @@
 }
 
 .note-plain::placeholder { color: var(--faint); opacity: 1; }
-
-.note-monaco .monaco-editor,
-.note-monaco .monaco-editor .overflow-guard,
-.note-monaco .monaco-editor:focus,
-.note-monaco .monaco-editor.focused {
-  outline: none;
-}
 
 .groups {
   flex: 1 1 auto;
@@ -678,3 +637,30 @@
   width: 16px;
   height: 16px;
 }
+
+.info-section-body .export-actions { grid-column: 1 / -1; margin: 0; padding: 6px var(--st-pad) 10px; }
+
+.fld.export-select {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  container-type: normal;
+}
+
+.fld.export-select:disabled { opacity: 0.5; }
+.fld.export-select > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+.fld.export-select > svg { flex: none; color: var(--muted); }
+
+.export-convert { transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease; }
+.export-convert > .state-swap { position: relative; display: block; flex: none; width: 16px; height: 16px; }
+.state-swap > span { position: absolute; inset: 0; opacity: 0; scale: 0.6; transition: opacity 0.2s ease, scale 0.2s ease; }
+.state-swap > span.on { opacity: 1; scale: 1; }
+
+/* строки экспорта: та же сетка, что у .tag-grid на «Основном» */
+.editor .export-grid .form-row,
+.export-grid .form-row { grid-template-columns: 140px minmax(0, 1fr); gap: 12px; margin: 0; padding: 6px var(--st-pad); font-size: var(--fs-sm); }
+.export-grid .form-row:hover { background: var(--st-card-hover); }

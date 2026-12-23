@@ -18,24 +18,14 @@
   margin: -5px 0 0;
   padding: 0 14px;
   border: 0;
-  border-bottom: 1px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--text-2);
   position: relative;
   z-index: 2;
-  transition: border-bottom-color 0.6s ease;
 }
 
-/* Линия под полем ввода отображается только при активных тенях (список прокручен). */
-
-.hist-menu:has(.cmd-edge.top.on) [data-slot="command-input-wrapper"] {
-  border-bottom-color: color-mix(in srgb, var(--white) 14%, var(--edge-surface));
-  transition-duration: 0.15s;
-}
-
-/* Линия и тень под полем ввода повторяют .cmd-edge.top у command:
-   линия (var(--line)) сверху, тень направлена вниз. */
+/* Тень под полем поиска видна, только пока список прокручен. Линии-разделителя нет. */
 
 .hist-menu [data-slot="command-input-wrapper"]::after {
   content: "";
@@ -47,11 +37,7 @@
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.6s ease;
-
-  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
-  background:
-    linear-gradient(var(--edge-line), var(--edge-line)) top / 100% 1px no-repeat,
-    linear-gradient(var(--edge-shade), transparent);
+  background: linear-gradient(var(--edge-shade), transparent);
 }
 
 .hist-menu:has(.cmd-edge.top.on) [data-slot="command-input-wrapper"]::after {
@@ -89,6 +75,11 @@
 
 .hist-menu .cmd-edge.top {
   background: none;
+}
+
+/* Без поля поиска тень рисует сама кромка списка. */
+.hist-menu:not(:has([data-slot="command-input-wrapper"])) .cmd-edge.top {
+  background: linear-gradient(var(--edge-shade), transparent);
 }
 
 .hist-menu [data-slot="command-list"] {
@@ -645,8 +636,10 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
 }
 /* stylelint-enable declaration-no-important */
 
-[data-slot="dialog-overlay"]:has(+ .command-glass),
-[data-slot="dialog-overlay"]:has(+ .settings-window) {
+/* Классы на самой подложке, а не :has(+ окно): окно удаляется из DOM раньше, чем гаснет подложка,
+   и она на остаток анимации становилась темнее. */
+[data-slot="dialog-overlay"].scrim-command,
+[data-slot="dialog-overlay"].scrim-settings {
   background: var(--scrim-soft);
 }
 
@@ -655,7 +648,12 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
 }
 
 [data-slot="dialog-overlay"][data-state="closed"] {
-  animation: ui-fade-out 140ms ease;
+  /* both: без него после конца анимации подложка на кадр снова непрозрачна, пока окно не удалено. */
+  animation: ui-fade-out 140ms ease both;
+}
+
+[data-slot="dialog-content"][data-state="closed"] {
+  animation-fill-mode: forwards;
 }
 
 @keyframes cmd-in {

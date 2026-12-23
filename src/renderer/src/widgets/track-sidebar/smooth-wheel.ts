@@ -9,6 +9,7 @@ export function smoothWheel(el: HTMLElement, line: number, paint: () => void): (
   let target = 0
   let written = 0
   let time = 0
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   const step = (now: number) => {
     frame = 0
@@ -16,7 +17,7 @@ export function smoothWheel(el: HTMLElement, line: number, paint: () => void): (
     if (el.scrollTop !== written) return
     const dt = Math.min(64, Math.max(1, now - time))
     time = now
-    position += (target - position) * (1 - Math.exp(-dt / EASE_MS))
+    position += (target - position) * (reduced.matches ? 1 : 1 - Math.exp(-dt / EASE_MS))
     if (Math.abs(target - position) < 0.5) position = target
     el.scrollTop = position
     written = el.scrollTop

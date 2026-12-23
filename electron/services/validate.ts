@@ -1,8 +1,9 @@
+import type { ListKind, ListRow } from '@shared/export-lists'
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { EXTRA_TAGS } from '@shared/extra-tags'
 import { releasePageUrl } from '@shared/update'
-import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob } from '@shared/types'
+import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob, type WriteResult } from '@shared/types'
 import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
 
@@ -110,8 +111,11 @@ export function assertDragFiles(value: unknown): string[] {
   return files
 }
 
+// общий объект обложки приходит во многих заданиях: декодируем его один раз
+const checkedCovers = new WeakSet<object>()
+
 export function assertCover(cover: WriteJob['cover']): void {
-  if (cover === undefined || cover === null) return
+  if (cover === undefined || cover === null || checkedCovers.has(cover)) return
   if (typeof cover.mime !== 'string' || !cover.mime.startsWith('image/')) {
     throw new InputError('Обложка должна быть изображением')
   }
@@ -120,6 +124,7 @@ export function assertCover(cover: WriteJob['cover']): void {
   if (!Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_COVER_BYTES) {
     throw new InputError('Обложка больше 8 МБ или пустая')
   }
+  checkedCovers.add(cover)
 }
 
 function assertOptionalNumber(value: unknown, label: string): void {
@@ -177,8 +182,8 @@ export function assertWriteJob(value: unknown): WriteJob {
     targetPath = assertAudioFilePath(job.targetPath)
     const left = resolve(targetPath)
     const right = resolve(path)
-    const same = process.platform === 'linux' ? left === right : left.toLowerCase() === right.toLowerCase()
-    if (same) targetPath = undefined
+    // отличие только в регистре — тоже переименование
+    if (left === right) targetPath = undefined
   }
   const next: WriteJob = { path, patch: { ...patch }, cover: job.cover }
   if (rhythm) next.rhythm = rhythm
@@ -186,10 +191,22 @@ export function assertWriteJob(value: unknown): WriteJob {
   return next
 }
 
-export function assertWriteJobs(value: unknown): WriteJob[] {
+/** Неверное задание не отменяет пакет: оно возвращается как отдельная ошибка, остальные пишутся. */
+export function assertWriteJobs(value: unknown): { jobs: WriteJob[]; rejected: WriteResult[] } {
   if (!Array.isArray(value)) throw new InputError('Ожидался список заданий')
   if (value.length > MAX_FILES_CAP) throw new InputError(`Не больше ${MAX_FILES_CAP} файлов за раз`)
-  return value.map((item) => assertWriteJob(item))
+  const jobs: WriteJob[] = []
+  const rejected: WriteResult[] = []
+  for (const item of value) {
+    try {
+      jobs.push(assertWriteJob(item))
+    } catch (error) {
+      const path = (item as Partial<WriteJob> | null)?.path
+      if (!(error instanceof InputError) || typeof path !== 'string') throw error
+      rejected.push({ path, ok: false, code: 'invalid', error: error.message })
+    }
+  }
+  return { jobs, rejected }
 }
 
 export function assertCoverInput(value: unknown): CoverArt {
@@ -214,6 +231,17 @@ export function assertTextExport(value: unknown): { text: string; name: string }
   const name = (raw || 'info.txt').slice(0, 120)
   if (name.includes('\0') || name.includes('/') || name.includes('\\')) throw new InputError('Некорректное имя файла')
   return { text: item.text, name }
+}
+
+export function assertListExport(value: unknown): { kind: ListKind; rows: ListRow[] } {
+  const item = (value ?? {}) as { kind?: unknown; rows?: unknown }
+  if ((item.kind !== 'm3u8' && item.kind !== 'csv' && item.kind !== 'txt') || !Array.isArray(item.rows) || item.rows.length === 0 || item.rows.length > MAX_FILES_CAP) {
+    throw new InputError('Некорректный список')
+  }
+  const fields = ['path', 'title', 'artist', 'album', 'albumArtist', 'genre', 'year', 'trackNumber']
+  const ok = item.rows.every((row) => row && fields.every((field) => typeof row[field] === 'string' && row[field].length <= 4000))
+  if (!ok) throw new InputError('Некорректный список')
+  return { kind: item.kind, rows: item.rows as ListRow[] }
 }
 
 export function extensionForMime(mime: string): string {

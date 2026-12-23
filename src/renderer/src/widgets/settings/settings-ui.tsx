@@ -1,3 +1,5 @@
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { createContext, useContext, useId, useRef, useState, useEffect, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useI18n } from '@/shared/i18n'
@@ -78,9 +80,7 @@ export function SettingsRow({ title, hint, htmlFor, stack = false, children }: {
 export function SwitchRow({ title, hint, on, onChange }: { title: string; hint: string; on: boolean; onChange: (next: boolean) => void }) {
   return (
     <SettingsRow title={title} hint={hint}>
-      <button type="button" role="switch" aria-checked={on} aria-label={title} className={on ? 'st-switch on' : 'st-switch'} onClick={() => onChange(!on)}>
-        <span />
-      </button>
+      <Switch variant="bare" className="st-switch" checked={on} aria-label={title} onCheckedChange={onChange} />
     </SettingsRow>
   )
 }
@@ -174,7 +174,7 @@ export function StepRow({ label, hint, wide = false, value, min, max, onChange }
         >
           <YearPrevIcon />
         </button>
-        <input
+        <Input variant="bare"
           id={id}
           className="st-input"
           inputMode="numeric"

@@ -4,13 +4,6 @@
    Отступ между вкладками и содержимым убран (gap у корня Tabs).
    ════════════════════════════════════════════════════════════════ */
 
-/* Горизонтальный отступ stage разный на разных вкладках («Информация» — без отступа), поэтому полоса
-   добирает недостающий, чтобы всегда стоять на одной линии с содержимым. */
-.editor .stage { --stage-px: var(--fx-pad-x); }
-.editor:has(> .with-toolbar) > .stage:has(.info-pane) { --stage-px: 0px; }
-
-.editor:has(> .with-toolbar) > .stage { padding-top: 0; }
-
 .editor .sheet { gap: 0; }
 
 .editor .sheet > .sheet-tabs {
@@ -18,7 +11,6 @@
   width: auto;
   height: var(--fx-tabs-h, 34px);
   gap: 2px;
-  margin: 8px calc(var(--fx-pad-x) - var(--stage-px, 0px));
   padding: 3px;
   background: var(--fill-1);
   border-radius: var(--r-pill);
@@ -65,9 +57,8 @@
   grid-template-rows: 0fr;
   margin: -8px 0 0;
   opacity: 0;
+  /* Высота меняется сразу: плавное раскрытие двигало весь список при переключении «список / дерево». */
   transition:
-    grid-template-rows 280ms var(--ease-panel),
-    margin 280ms var(--ease-panel),
     opacity 200ms var(--ease-std),
     translate var(--sb-dur) var(--sb-ease);
 }
@@ -76,7 +67,7 @@
   grid-template-rows: 1fr;
   margin: 4px 0 2px;
   opacity: 1;
-  transition-delay: 0s, 0s, 60ms, 0s;
+  transition-delay: 90ms, 0s;
 }
 
 .view-tools {
@@ -86,27 +77,6 @@
   min-height: 0;
   overflow: hidden;
 }
-
-/* Содержимое панели появляется после раскрытия самой панели, по очереди слева направо (обновить, фильтры,
-   очистить, индикатор чтения), а при скрытии гаснет сразу и без ступеньки. */
-.view-tools > * {
-  opacity: 0;
-  translate: 0 -3px;
-  transition:
-    opacity 120ms var(--ease-std),
-    translate 140ms var(--ease-std);
-}
-.view-bar[data-open="true"] .view-tools > * {
-  opacity: 1;
-  translate: 0 0;
-  transition:
-    opacity 200ms var(--ease-std) var(--enter-delay, 0ms),
-    translate 260ms var(--ease-panel) var(--enter-delay, 0ms);
-}
-.view-tools > :nth-child(1) { --enter-delay: 100ms; }
-.view-tools > :nth-child(2) { --enter-delay: 130ms; }
-.view-tools > :nth-child(3) { --enter-delay: 160ms; }
-.view-tools > :nth-child(4) { --enter-delay: 190ms; }
 
 /* Плоский список: слева кнопки списка (их иконки на одной вертикали с иконками «Новый» и «Поиск»: 4 + 6 = 10px),
    справа индикатор чтения. */

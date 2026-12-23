@@ -217,7 +217,7 @@
   to { opacity: 0; scale: 0.985; }
 }
 
-[data-slot="dialog-overlay"]:has(+ .command-glass)[data-state="closed"] {
+[data-slot="dialog-overlay"].scrim-command[data-state="closed"] {
   animation: ui-fade-out 300ms var(--ease-panel) both;
 }
 

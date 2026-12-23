@@ -47,7 +47,7 @@ export function runMenuCommand(command: MenuCommand): void {
       break
     case 'refresh':
       if (state.loading) state.cancelLoad()
-      else if (!state.saving && state.tracks.length > 0) void state.refresh()
+      else if (!state.saving && (state.tracks.length > 0 || state.folders.length > 0)) void state.rescan()
       break
     case 'remove':
       state.removeSelected()
@@ -75,7 +75,7 @@ export function runMenuCommand(command: MenuCommand): void {
       break
     }
     case 'settings':
-      window.dispatchEvent(new CustomEvent('mte-open-settings', { detail: 'language' }))
+      window.dispatchEvent(new CustomEvent('mte-open-settings'))
       break
     case 'palette':
     case 'toggleSidebar':
@@ -83,7 +83,7 @@ export function runMenuCommand(command: MenuCommand): void {
       window.dispatchEvent(new CustomEvent('mte-command', { detail: command }))
       break
     case 'reload':
-      void window.musicTagEditor?.reloadWindow()
+      state.requestReload()
       break
     case 'quit':
       state.requestClose()
@@ -223,6 +223,8 @@ export function useEditorBindings(): void {
         void copyAllPaths()
         return
       }
+      // Под открытым диалогом список не трогаем.
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return
       if (shortcutMatches('copyFiles', event)) {
         if (!(target instanceof HTMLElement) || !target.closest('.sidebar')) return
         event.preventDefault()

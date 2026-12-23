@@ -2,8 +2,8 @@
 import { useEditor } from '@/features/editor/model/store'
 import { Hint } from '@/components/ui/tooltip'
 import { setSideView, useSideView } from '@/features/editor/lib/side-view'
-import { ViewListIcon, ViewTreeIcon } from '@/shared/ui/icons'
-import { ArrowLeftIcon, ArrowRightIcon, LayoutIcon, PlayerToggleIcon, RightPanelIcon, SidebarIcon } from '@/shared/ui/icons'
+import { ViewListIcon, ViewTreeIcon, SettingsIcon } from '@/shared/ui/icons'
+import { ArrowLeftIcon, ArrowRightIcon, LayoutIcon, PlayerToggleIcon, SidebarIcon } from '@/shared/ui/icons'
 import { openLayoutPicker } from './layout-picker'
 import { ariaChord, formatChord, useShortcut } from '@/features/settings/prefs'
 import { useI18n } from '@/shared/i18n'
@@ -41,6 +41,18 @@ export function SidebarViewSwitch() {
   )
 }
 
+export function SettingsButton() {
+  const { pack } = useI18n()
+  const chord = useShortcut('settings')
+  return (
+    <Hint label={chord ? `${pack.settings} · ${formatChord(chord)}` : pack.settings}>
+      <button type="button" className="icon-btn" aria-label={pack.settings} aria-haspopup="dialog" aria-keyshortcuts={ariaChord(chord) || undefined} onClick={() => window.dispatchEvent(new CustomEvent('mte-open-settings'))}>
+        <SettingsIcon />
+      </button>
+    </Hint>
+  )
+}
+
 export function PlayerToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { pack } = useI18n()
   const chord = useShortcut('player')
@@ -55,18 +67,6 @@ export function PlayerToggle({ open, onToggle }: { open: boolean; onToggle: () =
 }
 
 // Правой панели пока нет: кнопка только хранит состояние (App), содержимое появится позже.
-export function RightPanelToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  const { pack } = useI18n()
-  const label = open ? pack.hideRightPanel : pack.showRightPanel
-  return (
-    <Hint label={label}>
-      <button type="button" className="icon-btn" aria-label={label} aria-pressed={open} onClick={onToggle}>
-        <RightPanelIcon off={!open} />
-      </button>
-    </Hint>
-  )
-}
-
 export function FileHistoryNav() {
   const { pack } = useI18n()
   const back = useShortcut('fileBack')

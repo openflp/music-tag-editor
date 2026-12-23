@@ -50,7 +50,7 @@ export function inDir(filePath: string, dir: string): boolean {
   return key === base || key.startsWith(`${base}/`)
 }
 
-const BULK_KEYS = ['applyAll', 'applyValues', 'applyCover', 'sharedCover', 'fileMask', 'fileDir', 'fileAll', 'fileNumbers', 'fileNumberSeed', 'undo', 'redo'] as const
+const BULK_KEYS = ['applyAll', 'applyValues', 'applyCover', 'sharedCover', 'fileMask', 'fileDir', 'fileClean', 'fileAll', 'fileNumbers', 'fileNumberSeed', 'fileApplied', 'undo', 'redo'] as const
 
 export type Bulk = Pick<EditorState, (typeof BULK_KEYS)[number]>
 
@@ -61,9 +61,11 @@ export const emptyBulk = (): Bulk => ({
   sharedCover: null,
   fileMask: '',
   fileDir: '',
+  fileClean: [],
   fileAll: false,
   fileNumbers: {},
   fileNumberSeed: 1,
+  fileApplied: [],
   undo: [],
   redo: []
 })
@@ -186,7 +188,7 @@ export function planOf(track: TrackVm): PlanTrack {
   }
 }
 
-export function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'>): PlanState {
+export function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied'>): PlanState {
   return preparePlan(state.tracks.map(planOf), {
     applyAll: state.applyAll,
     applyValues: state.applyValues,
@@ -195,8 +197,10 @@ export function planState(state: Pick<EditorState, 'tracks' | 'selected' | 'appl
     fileName: {
       mask: state.fileMask,
       directory: state.fileDir,
+      clean: state.fileClean,
       platform: window.musicTagEditor?.platform ?? 'win32',
       seed: state.fileNumberSeed,
+      done: state.fileApplied,
       fixed: state.fileNumbers,
       all: state.fileAll,
       selected: state.selected,
@@ -244,8 +248,12 @@ export function pushFieldUndo(state: EditorState, field: string): { undo: UndoSn
   return next
 }
 
-export function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'> {
+export function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied'> {
+  const sameName = (snap.fileMask ?? state.fileMask) === state.fileMask && (snap.fileDir ?? state.fileDir) === state.fileDir && String(snap.fileClean ?? state.fileClean) === String(state.fileClean)
+  const fileClean = snap.fileClean ?? state.fileClean
   return {
+    fileClean,
+    fileApplied: sameName ? state.fileApplied : [],
     applyAll: snap.applyAll,
     applyValues: snap.applyValues,
     applyCover: snap.applyCover,
@@ -290,6 +298,24 @@ export function samePaths(left: readonly string[], right: readonly string[]): bo
 function shownTracks(state: EditorState): TrackVm[] {
   const pool = state.hideBroken ? state.tracks.filter((track) => !track.error) : state.tracks
   return state.grouped && state.closed.length ? pool.filter((track) => !hiddenBy(track.path, state.closed, state.folders, pathKey)) : pool
+}
+
+/**
+ * Убирает из выделения файлы свёрнутых папок, чтобы форма не правила то, чего не видно.
+ * Если видимых выделенных не осталось, остаётся один текущий файл (плеер его не теряет), а focus не меняется,
+ * иначе боковая панель снова раскрыла бы только что свёрнутую папку.
+ */
+export function pruneHidden(state: EditorState): Partial<Pick<EditorState, 'selected' | 'anchor' | 'focus'>> {
+  if (!state.grouped || !state.closed.length || !state.selected.length) return {}
+  const visible = state.selected.filter((path) => !hiddenBy(path, state.closed, state.folders, pathKey))
+  if (visible.length === state.selected.length) return {}
+  if (!visible.length) {
+    const keep = state.focus && state.selected.includes(state.focus) ? state.focus : state.selected[0]!
+    return { selected: [keep], anchor: keep }
+  }
+  const anchor = state.anchor && visible.includes(state.anchor) ? state.anchor : visible[0]!
+  const focus = state.focus && visible.includes(state.focus) ? state.focus : anchor
+  return { selected: visible, anchor, focus }
 }
 
 /** Видимый порядок внутри одной папки: выделение не пересекает границы папок. */
@@ -406,6 +432,7 @@ function describeStep(before: UndoSnap, after: UndoSnap): string {
   }
   if ((before.fileMask ?? '') !== (after.fileMask ?? '')) names.add(pack.fileName)
   if ((before.fileDir ?? '') !== (after.fileDir ?? '')) names.add(pack.folder)
+  if (String(before.fileClean ?? []) !== String(after.fileClean ?? [])) names.add(pack.fileName)
   if ((before.fileAll ?? true) !== (after.fileAll ?? true)) names.add(pack.forAllFiles)
   if ((before.fileNumberSeed ?? 1) !== (after.fileNumberSeed ?? 1) || JSON.stringify(before.fileNumbers ?? {}) !== JSON.stringify(after.fileNumbers ?? {})) {
     names.add(pack.stepNumber)
@@ -438,6 +465,7 @@ const HISTORY_KEYS = [
   'sharedCover',
   'fileMask',
   'fileDir',
+  'fileClean',
   'fileAll',
   'fileNumbers',
   'fileNumberSeed'
@@ -487,6 +515,7 @@ export function takeSnap(state: EditorState): UndoSnap {
     sharedCover: state.sharedCover,
     fileMask: state.fileMask,
     fileDir: state.fileDir,
+    fileClean: state.fileClean,
     fileAll: state.fileAll,
     fileNumbers: { ...state.fileNumbers },
     fileNumberSeed: state.fileNumberSeed

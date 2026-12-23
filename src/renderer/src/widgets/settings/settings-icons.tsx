@@ -27,6 +27,7 @@ export { CloseIcon as HeadCloseIcon, ExpandIcon, RestoreIcon, SearchIcon, Shrink
 export const BracesIcon = tablerIcon(IconBraces)
 export const CheckIcon = tablerIcon(IconCheck)
 export const CloseIcon = tablerIcon(IconX)
+export const ExportIcon = tablerIcon(IconFileDownload)
 export const DesktopIcon = tablerIcon(IconDeviceDesktop)
 export const HeadphonesIcon = tablerIcon(IconHeadphones)
 export const ImportIcon = tablerIcon(IconUpload)

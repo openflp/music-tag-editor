@@ -1,7 +1,7 @@
 import { parentPort } from 'node:worker_threads'
 import { clampMaxFiles, type WriteJob, type WriteResult } from '@shared/types'
-import { orderWrites } from '@shared/filename'
-import { writeTrack, readTrack, readCoverOnly } from '../services/tag-io'
+import { readTrack, readCoverOnly } from '../services/tag-io'
+import { runJobs } from '../services/run-jobs'
 import { readTracks } from '../services/library'
 
 interface UtilityPort {
@@ -20,22 +20,8 @@ function emit(message: unknown): void {
 }
 
 async function run(jobs: WriteJob[]): Promise<void> {
-  const planned = orderWrites(jobs, process.platform)
-  const sequence = [
-    ...planned.ready.map((job) => ({ job, blocked: false })),
-    ...planned.blocked.map((job) => ({ job, blocked: true }))
-  ]
-  const results: WriteResult[] = []
-  for (let index = 0; index < sequence.length; index += 1) {
-    const item = sequence[index]
-    emit({ type: 'progress', current: index + 1, total: sequence.length, path: item.job.path })
-    results.push(
-      item.blocked
-        ? { path: item.job.path, ok: false, code: 'invalid', error: 'Имя совпадает с другим файлом' }
-        : await writeTrack(item.job)
-    )
-  }
-  emit({ type: 'done', results })
+  await runJobs(jobs, (event) => emit({ type: 'progress', ...event }), (result) => emit({ type: 'result', result }), (path, temp) => emit({ type: 'parked', path, temp }))
+  emit({ type: 'done' })
 }
 
 // Чтение тегов — в этом же процессе, что и запись: синхронный taglib не блокирует main/окно.
@@ -97,7 +83,7 @@ function accept(payload: unknown): void {
   }
   const jobs = data?.jobs
   if (!Array.isArray(jobs)) {
-    emit({ type: 'done', results: [] })
+    emit({ type: 'done' })
     return
   }
   void run(jobs)

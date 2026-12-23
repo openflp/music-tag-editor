@@ -105,7 +105,8 @@ export function FolderRow({
   leaving,
   entering,
   loading,
-  stuck
+  stuck,
+  item
 }: {
   row: Extract<Row, { kind: 'folder' }>
   dirty: boolean
@@ -117,6 +118,8 @@ export function FolderRow({
   loading: boolean
   /** Строка прикреплена к верху списка: клик прокручивает к папке (по шевронy ещё и сворачивает её). */
   stuck?: (toggleToo: boolean) => void
+  /** Место папки в дереве. У прикреплённой копии не задано: она скрыта от вспомогательных технологий. */
+  item?: { level: number; pos: number; size: number; tabIndex: number }
 }) {
   const toggle = useEditor((state) => state.toggleFolder)
   const close = useEditor((state) => state.requestCloseFolder)
@@ -141,7 +144,12 @@ export function FolderRow({
         <div className="folder-row" style={style} {...folderAttrs(row, row.segments.at(-1)!, row.open, closable)}>
           <button type="button" className="folder-toggle" aria-expanded={row.open}
             data-loading={loading ? '' : undefined}
-            tabIndex={stuck ? -1 : undefined}
+            tabIndex={stuck ? -1 : item?.tabIndex}
+            role={item ? 'treeitem' : undefined}
+            aria-level={item?.level}
+            aria-posinset={item?.pos}
+            aria-setsize={item?.size}
+            data-row-id={item ? row.id : undefined}
             onClick={(event) => (stuck ? stuck(event.target instanceof Element && event.target.closest('.folder-lead') !== null) : toggle(row.dir))}
           >
             <span className="folder-lead">

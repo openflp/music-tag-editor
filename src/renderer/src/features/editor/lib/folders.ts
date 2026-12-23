@@ -13,14 +13,38 @@ function under(pathKey: string, dirKey: string): boolean {
   return pathKey.startsWith(dirKey === '/' ? '/' : `${dirKey}/`)
 }
 
+// groupOf вызывается на каждый файл по нескольку раз за отрисовку. Массив папок не мутируется.
+const rootCache = new WeakMap<readonly string[], { key: Key; dirs: string[] }>()
+
+function rootKeys(folders: readonly string[], key: Key): string[] {
+  const cached = rootCache.get(folders)
+  if (cached && cached.key === key) return cached.dirs
+  const dirs = folders.map((folder) => rootKey(folder, key))
+  rootCache.set(folders, { key, dirs })
+  return dirs
+}
+
 /** Ключ открытой папки, в которой лежит файл, или WORKSPACE. */
 export function groupOf(path: string, folders: readonly string[], key: Key): string {
+  if (!folders.length) return WORKSPACE
   const own = key(path)
-  for (const folder of folders) {
-    const dir = rootKey(folder, key)
-    if (under(own, dir)) return dir
-  }
+  for (const dir of rootKeys(folders, key)) if (under(own, dir)) return dir
   return WORKSPACE
+}
+
+/** Все папки дерева, в которых лежит файл: от корня до ближайшей. Вне открытых папок — рабочая область. */
+export function dirsOf(path: string, folders: readonly string[], key: Key): string[] {
+  const root = groupOf(path, folders, key)
+  if (root === WORKSPACE) return [WORKSPACE]
+  const parts = key(path).slice(root === '/' ? 1 : root.length + 1).split('/').filter(Boolean).slice(0, -1)
+  const dirs = [root]
+  for (const part of parts) dirs.push(`${dirs.at(-1) === '/' ? '' : dirs.at(-1)}/${part}`)
+  return dirs
+}
+
+/** Лежит ли ключ папки `dir` строго внутри `root`. */
+export function insideDir(dir: string, root: string): boolean {
+  return root !== WORKSPACE && dir !== root && under(dir, root)
 }
 
 /** Корни не пересекаются: вложенная в открытую папка не добавляется, а родительская поглощает вложенные. */
@@ -102,7 +126,8 @@ export function buildRows<T extends { path: string }>(
   closed: readonly string[],
   key: Key,
   workspaceName: string,
-  all = false
+  all = false,
+  locale?: string
 ): TreeRow<T>[] {
   const roots = folders.map((folder) => node<T>(rootKey(folder, key), segments(folder).at(-1) ?? folder, folder.trim().replace(/[\\/]+$/, '') || folder.trim()))
   const byDir = new Map(roots.map((item, index) => [item.dir, { item, depth: segments(folders[index]!).length }]))
@@ -155,7 +180,7 @@ export function buildRows<T extends { path: string }>(
       root: depth === 0
     })
     if (!isOpen(tail)) return
-    for (const child of [...tail.dirs.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))) walk(child, depth + 1)
+    for (const child of [...tail.dirs.values()].sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }))) walk(child, depth + 1)
     for (const track of tail.files) rows.push({ kind: 'track', id: track.path, depth: depth + 1, track })
   }
   for (const root of roots) walk(root, 0)

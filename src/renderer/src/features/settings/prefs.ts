@@ -69,6 +69,7 @@ interface Prefs {
   smoothPlayback: boolean
   volume: number
   showFormatBadges: boolean
+  showPreview: boolean
   languageOrder: string[]
 }
 
@@ -92,7 +93,8 @@ function empty(): Prefs {
     rememberVolume: true,
     smoothPlayback: true,
     volume: 80,
-    showFormatBadges: true,
+    showFormatBadges: false,
+    showPreview: true,
     languageOrder: []
   }
 }
@@ -124,7 +126,8 @@ function read(): Prefs {
       rememberVolume: flag(parsed.rememberVolume, true),
       smoothPlayback: flag(parsed.smoothPlayback, true),
       volume: clamp(parsed.volume, 0, 100, 80),
-      showFormatBadges: flag(parsed.showFormatBadges, true),
+      showFormatBadges: flag(parsed.showFormatBadges, false),
+      showPreview: flag(parsed.showPreview, true),
       languageOrder: Array.isArray(parsed.languageOrder)
         ? [...new Set(parsed.languageOrder.filter((item): item is string => typeof item === 'string'))]
         : []
@@ -353,6 +356,10 @@ export function setSmoothPlayback(on: boolean): void {
 
 export function setRememberVolume(on: boolean): void {
   write({ ...current, rememberVolume: on })
+}
+
+export function setShowPreview(on: boolean): void {
+  write({ ...current, showPreview: on })
 }
 
 export function setShowFormatBadges(on: boolean): void {

@@ -28,7 +28,6 @@ Writing copies the file to a temporary file, edits the copy and replaces the ori
 
 ## Startup, memory and animation
 
-- The Monaco editor (comment and lyrics) is a separate chunk loaded on first use of the tab, with a spinner until its first frame. In low memory mode (`lowMemory` setting, applied after a restart) it is never loaded: a plain `textarea` is used, the analysis worker is stopped after each job, the cover caches are smaller and Chromium starts with fewer processes.
 - Typing in a field is one undo step per burst (`pushFieldUndo` in the store). The labels of the undo and redo menus are computed only when the menu is open, so the cost of a keystroke does not depend on the length of the file list.
 - Only the dependencies that the main process loads at run time (`electron-store`, `music-metadata`, `node-taglib-sharp`, `custom-electron-titlebar`) are in `dependencies`. Everything the renderer needs is bundled by Vite, so it stays in `devDependencies` and does not end up in `app.asar` a second time.
 - Menus, selects and the transition from the start window to the editor use CSS animations (`menu-pop-in`, `stage-rise`) and are turned off by `prefers-reduced-motion`.

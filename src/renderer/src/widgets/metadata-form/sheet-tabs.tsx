@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Hint } from '@/components/ui/tooltip'
 import { MoreIcon } from '@/shared/ui/icons'
 
 // 2px — gap у .sheet-tabs, 30px — ширина кнопки «…» (.sheet-tab-more)
@@ -14,6 +15,7 @@ type Props<T extends string> = {
   onSelect: (id: T) => void
   label: string
   moreLabel: string
+  hints?: Record<T, string>
 }
 
 /**
@@ -23,7 +25,7 @@ type Props<T extends string> = {
  * Активная вкладка не попадает в меню никогда: если она не влезает, вытесняет последнюю видимую.
  * Использовать внутри <Tabs>.
  */
-export function SheetTabs<T extends string>({ ids, labels, active, onSelect, label, moreLabel }: Props<T>) {
+export function SheetTabs<T extends string>({ ids, labels, active, onSelect, label, moreLabel, hints }: Props<T>) {
   const listRef = useRef<HTMLDivElement>(null)
   const [hidden, setHidden] = useState<readonly T[]>([])
   // естественная ширина каждой вкладки (px) — от неё анимируется min-width при показе/скрытии
@@ -149,7 +151,9 @@ export function SheetTabs<T extends string>({ ids, labels, active, onSelect, lab
             // содержимое вкладок лежит в другом дереве (MetadataForm), ссылка aria-controls вела бы в пустоту
             aria-controls={undefined}
           >
-            <span className="sheet-tab-label">{labels[id]}</span>
+            <Hint label={hints?.[id]} side="bottom">
+              <span className="sheet-tab-label">{labels[id]}</span>
+            </Hint>
           </TabsTrigger>
         )
       })}

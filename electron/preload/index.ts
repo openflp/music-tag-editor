@@ -1,3 +1,4 @@
+import type { ListKind, ListRow } from '@shared/export-lists'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { initCustomTitlebar, launchLocale, titlebarOverlayColors } from './titlebar'
 import type { StoredRhythm } from '@shared/analysis'
@@ -58,6 +59,9 @@ const api = {
   },
   openCover: (): Promise<CoverArt | null> => ipcRenderer.invoke(IPC.openCover),
   saveCover: (cover: CoverArt): Promise<boolean> => ipcRenderer.invoke(IPC.saveCover, cover),
+  saveList: (kind: ListKind, rows: ListRow[]): Promise<boolean> => ipcRenderer.invoke(IPC.saveList, { kind, rows }),
+  convert: (paths: string[], format: string, bitrate: number): Promise<{ done: number; failed: number; missing: boolean }> => ipcRenderer.invoke(IPC.convert, { paths, format, bitrate }),
+  saveFolderCovers: (paths: string[], name?: string): Promise<{ saved: number; skipped: number }> => ipcRenderer.invoke(IPC.saveFolderCovers, paths, name),
   saveText: (file: { text: string; name: string }): Promise<boolean> => ipcRenderer.invoke(IPC.saveText, file),
   saveCopy: (job: WriteJob): Promise<WriteResult> => ipcRenderer.invoke(IPC.saveCopy, job),
   getHistory: (): Promise<HistoryMap> => ipcRenderer.invoke(IPC.historyGet),

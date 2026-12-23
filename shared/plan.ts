@@ -1,3 +1,4 @@
+import { EXTRA_FIELDS } from './extra-tags'
 import { expandOperators, fileName, fileParts, hasNumberToken, resolveTarget, sameFilePath, shuffleNumbers, type FileNamePlan } from './filename'
 import { EXTRA_TAGS, type ExtraField } from './extra-tags'
 import { APPLY_FIELDS, SOLO_FIELDS, type CoverArt, type TagField, type TrackTags, type WriteJob } from './types'
@@ -43,19 +44,36 @@ export interface WriteChange {
   lines: string[]
 }
 
-const TEXT_FIELDS = ['title', 'artist', 'album', 'albumArtist', 'genre', 'comment', 'lyrics'] as const
+// Операторы раскрываются во всех строковых тегах, включая дополнительные.
+const TEXT_FIELDS = ['title', 'artist', 'album', 'albumArtist', 'genre', 'comment', 'lyrics', ...EXTRA_FIELDS] as const
+
+const usesNumber = (tags: TrackTags): boolean =>
+  TEXT_FIELDS.some((field) => {
+    const value = tags[field]
+    return typeof value === 'string' && value.includes('%') && hasNumberToken(value)
+  })
 
 export function numberingActive(tracks: PlanTrack[], state: PlanState): boolean {
   if (hasFixed(state.fileName?.fixed)) return true
-  if (hasNumberToken(state.fileName?.mask ?? '')) return true
+  if (hasNumberToken(state.fileName?.mask ?? '') || hasNumberToken(state.fileName?.directory ?? '')) return true
   for (const field of APPLY_FIELDS) {
     if (state.applyAll[field] && hasNumberToken(String(state.applyValues[field] ?? ''))) return true
   }
-  return tracks.some((track) => !track.error && TEXT_FIELDS.some((field) => hasNumberToken(String(track.draft[field] ?? ''))))
+  return tracks.some((track) => !track.error && usesNumber(track.draft))
 }
 
 function hasFixed(fixed: Record<string, string> | undefined): boolean {
   return Object.values(fixed ?? {}).some((value) => value.trim())
+}
+
+/** Есть ли %n% в тегах, которые получит файл: в своих или в применённых «для всех». */
+function needsNumber(track: PlanTrack, state: PlanState): boolean {
+  return hasNumberToken(state.fileName?.directory ?? '') || usesNumber(overlayTags(track, state))
+}
+
+/** Поля «для всех», в которых стоит %n%: у каждого файла из них получается своё значение. */
+export function numberedFields(state: PlanState): (typeof APPLY_FIELDS)[number][] {
+  return APPLY_FIELDS.filter((field) => state.applyAll[field] && hasNumberToken(String(state.applyValues[field] ?? '')))
 }
 
 function fileScope(track: PlanTrack, state: PlanState): boolean {
@@ -63,7 +81,7 @@ function fileScope(track: PlanTrack, state: PlanState): boolean {
   if (plan?.fixed?.[track.path]?.trim()) return true
   if (!plan || plan.all !== false) return true
   if ((plan.selected ?? []).includes(track.path)) return true
-  return TEXT_FIELDS.some((field) => hasNumberToken(String(track.draft[field] ?? '')))
+  return needsNumber(track, state)
 }
 
 function withFixed(numbers: Record<string, string>, fixed: Record<string, string> | undefined): Record<string, string> {
@@ -82,10 +100,23 @@ export function preparePlan(tracks: PlanTrack[], state: PlanState): PlanState {
   if (!auto && !fixed) return state
   const paths = tracks.filter((track) => !track.error && (auto ? fileScope(track, state) : Boolean(state.fileName?.fixed?.[track.path]?.trim()))).map((track) => track.path)
   const numbers = auto ? shuffleNumbers(paths, state.fileName.seed ?? 1, { start: state.fileName.start, width: state.fileName.width }) : {}
+  const all = withFixed(numbers, state.fileName.fixed)
+  // done отключает только повторное переименование. Номер остаётся, если без него в тег ушло бы буквальное %n%.
+  const done = new Set(state.fileName.done ?? [])
+  if (done.size) for (const track of tracks) if (done.has(track.path) && !needsNumber(track, state)) delete all[track.path]
   return {
     ...state,
-    fileName: { ...state.fileName, numbers: withFixed(numbers, state.fileName.fixed) }
+    fileName: { ...state.fileName, numbers: all }
   }
+}
+
+/** Поля, которые пользователь успел изменить, пока шла запись, остаются за ним; остальные берут записанное. */
+export function settleDraft(current: TrackTags, sent: TrackTags, patch: WriteJob['patch']): TrackTags {
+  const next = { ...current }
+  for (const field of Object.keys(patch) as TagField[]) {
+    if (sameValue(current[field], sent[field])) Object.assign(next, { [field]: patch[field] })
+  }
+  return next
 }
 
 function assignApply<K extends (typeof APPLY_FIELDS)[number]>(tags: TrackTags, field: K, value: TrackTags[K]): void {
@@ -105,7 +136,7 @@ export function shownText(value: string, tags: TrackTags, sourcePath: string, nu
   return expanded || value.trim()
 }
 
-function stampTags(tags: TrackTags, sourcePath: string, number: string | undefined, tokens?: Record<string, string>, off?: readonly string[]): TrackTags {
+function stampTags(tags: TrackTags, sourcePath: string, number: string | undefined, tokens?: Record<string, string>, off?: readonly string[], keepTrack = false): TrackTags {
   const next = { ...tags }
   for (const field of TEXT_FIELDS) {
     const value = next[field]
@@ -113,7 +144,7 @@ function stampTags(tags: TrackTags, sourcePath: string, number: string | undefin
     const expanded = expandOperators(value, tags, sourcePath, number, tokens, false, off)
     if (expanded !== value) next[field] = expanded
   }
-  if (!number) return next
+  if (!number || keepTrack) return next
   const parsed = Number(number)
   if (Number.isInteger(parsed)) next.trackNumber = parsed
   return next
@@ -121,7 +152,7 @@ function stampTags(tags: TrackTags, sourcePath: string, number: string | undefin
 
 function namePlan(state: PlanState): FileNamePlan | undefined {
   const plan = state.fileName
-  if (!plan?.numbers || hasNumberToken(plan.mask) || plan.off?.includes('n')) return plan
+  if (!plan?.numbers || hasNumberToken(plan.mask) || hasNumberToken(plan.directory) || plan.off?.includes('n')) return plan
   const mask = plan.mask.trim()
   return { ...plan, mask: mask ? `%n% ${mask}` : '%n% %filename%' }
 }
@@ -140,7 +171,8 @@ export function shownTrackArtist(track: PlanTrack, state: PlanState): string {
 
 export function writtenTags(track: PlanTrack, state: PlanState): TrackTags {
   const tags = overlayTags(track, state)
-  return stampTags(tags, track.path, state.fileName?.numbers?.[track.path], state.fileName?.tokens, state.fileName?.off)
+  // у уже переименованного файла номер дорожки записан: правку пользователя не перетираем
+  return stampTags(tags, track.path, state.fileName?.numbers?.[track.path], state.fileName?.tokens, state.fileName?.off, state.fileName?.done?.includes(track.path))
 }
 
 export interface PreviewWords {
@@ -229,7 +261,7 @@ function previewChange(track: PlanTrack, plan: PlanState, words: PreviewWords): 
       const from = fileParts(track.path)
       const to = fileParts(job.targetPath)
       const platform = plan.fileName?.platform
-      if (!sameFilePath(`${from.stem}${from.ext}`, `${to.stem}${to.ext}`, platform)) {
+      if (`${from.stem}${from.ext}` !== `${to.stem}${to.ext}`) {
         lines.push(`${words.name}: ${from.stem}${from.ext} → ${to.stem}${to.ext}`)
       }
       if (!sameFilePath(from.dir, to.dir, platform)) lines.push(`${words.folder}: ${to.dir}`)

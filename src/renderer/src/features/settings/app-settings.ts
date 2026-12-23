@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_APP_SETTINGS, type AppSettings, type AppSettingsSnapshot } from '@shared/types'
 
-let current: AppSettingsSnapshot = { settings: DEFAULT_APP_SETTINGS, hardwareAccelerationLive: true, lowMemoryLive: false }
+let current: AppSettingsSnapshot = { settings: DEFAULT_APP_SETTINGS, hardwareAccelerationLive: true, lowMemoryLive: true }
 let touched = false
 const listeners = new Set<() => void>()
 

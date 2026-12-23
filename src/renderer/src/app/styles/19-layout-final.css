@@ -371,6 +371,9 @@
   position: relative;
 }
 
+/* Оптическое выравнивание: без сдвига стрелка вниз выглядит чуть выше текста в поле. */
+.fld .chevron svg { translate: 0 1px; }
+
 /* ── ЧИСЛОВЫЕ ПОЛЯ «‹ 1 ›» ──
    Между кнопкой и числом расположен разделитель на всю высоту поля, от рамки до рамки, без отступов.
    Ступени ширины по самому полю (@container fld):
@@ -391,6 +394,10 @@
   position: relative;
   width: 24px;
 }
+
+/* Подсветка кнопки повторяет скругление поля по внешним углам, иначе квадратные углы выступают за рамку. */
+.fld.stepped > .year-step:first-child { border-radius: var(--r-ctl) 0 0 var(--r-ctl); }
+.fld.stepped > .year-step:last-child { border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
 
 .fld.stepped .year-step::before,
 .fld.stepped .year-step::after {

@@ -5,9 +5,9 @@ import { formatBadge } from '@/entities/track/lib'
 import { editorPlan, type TrackVm } from '@/features/editor/model/store'
 import { FadeText } from '@/shared/ui/fade-text'
 import { CoverIcon } from '@/shared/ui/icons'
-import { shownTrackArtist, shownTrackTitle, trackDirty } from '@shared/plan'
+import { shownTrackArtist, shownTrackTitle } from '@shared/plan'
 import { tr, useI18n } from '@/shared/i18n'
-import { indentOf, isDirty, toView } from './list-model'
+import { MAX_INDENT, indentOf, isDirty, toView } from './list-model'
 
 type RowProps = {
   track: TrackVm
@@ -18,6 +18,8 @@ type RowProps = {
   tabIndex: number
   pos: number
   size: number
+  /** Уровень в дереве; в плоском списке не задан. */
+  level?: number
   showFormat: boolean
   depth: number
   onPick: (path: string, event: ReactMouseEvent) => void
@@ -27,15 +29,15 @@ type RowProps = {
 
 // Переменные направляющих строки: --depth — сколько линий вложенности она рисует, --lit — номер подсвеченной линии.
 export function guideStyle(depth: number, lit: number): CSSProperties {
-  const style: Record<string, number> = { '--depth': depth }
-  if (lit >= 0) style['--lit'] = lit
+  const style: Record<string, number> = { '--depth': Math.min(depth, MAX_INDENT) }
+  if (lit >= 0) style['--lit'] = Math.min(lit, MAX_INDENT - 1)
   return style as CSSProperties
 }
 
 // Строка списка вынесена в memo: при скролле окно сдвигается на одну строку, и раньше
 // перерисовывались все ~50 видимых строк (с FadeText, shownTrackTitle, trackDirty).
 // Теперь — только вошедшие в окно.
-export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, showFormat, depth, lit, onPick }: RowProps) {
+export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, level, showFormat, depth, lit, onPick }: RowProps) {
   const { pack } = useI18n()
   const view = toView(track)
   const title = shownTrackTitle(view, plan)
@@ -56,7 +58,9 @@ export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, e
       <div className="track-clip" style={{ paddingLeft: indentOf(depth) }}>
         <button
           type="button"
-          role="option"
+          role={level ? 'treeitem' : 'option'}
+          aria-level={level}
+          data-row-id={track.path}
           aria-selected={active}
           aria-setsize={size}
           aria-posinset={pos}

@@ -116,7 +116,7 @@
 .status-edge.right { right: 0; background: linear-gradient(to left, var(--status-bg), transparent); }
 
 /* ── Направляющие ── */
-:is(.list-rail, .list-rail-x, .cmd-rail, .cmd-rail-y, .cmd-rail-x, .status-rail-x) {
+:is(.list-rail, .cmd-rail, .cmd-rail-y, .cmd-rail-x, .status-rail-x) {
   position: absolute;
   z-index: 4;
   pointer-events: none;
@@ -136,19 +136,19 @@
 .list-rail { top: 11px; }
 .list-rail:not(.cross) { bottom: 11px; }
 
-:is(.list-rail-x, .cmd-rail-x, .status-rail-x) {
+:is(.cmd-rail-x, .status-rail-x) {
   left: 0;
   right: 0;
   bottom: 0;
   height: var(--sb-rail);
 }
 
-:is(.list-rail-x, .cmd-rail-x, .status-rail-x).cross { right: var(--sb-rail); }
+:is(.cmd-rail-x, .status-rail-x).cross { right: var(--sb-rail); }
 
 /* ── Ползунки ──
    Стекло без обводки: полупрозрачная заливка, содержимое под ползунком просвечивает.
    Толщина анимируется width/height, т.к. transform занят позицией из JS. */
-:is(.list-thumb, .list-thumb-x, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x) {
+:is(.list-thumb, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x) {
   position: absolute;
   border: 0;
   border-radius: var(--sb-radius);
@@ -167,7 +167,7 @@
 }
 
 /* Зона попадания на всю ширину направляющей, даже когда ползунок тонкий. */
-:is(.list-thumb, .list-thumb-x, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x)::before {
+:is(.list-thumb, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x)::before {
   content: "";
   position: absolute;
 }
@@ -185,13 +185,13 @@
   width: var(--sb-rail);
 }
 
-:is(.list-thumb-x, .status-thumb-x, .cmd-thumb-x) {
+:is(.status-thumb-x, .cmd-thumb-x) {
   left: 0;
   bottom: var(--sb-inset);
   height: var(--sb-size);
 }
 
-:is(.list-thumb-x, .status-thumb-x, .cmd-thumb-x)::before {
+:is(.status-thumb-x, .cmd-thumb-x)::before {
   left: 0;
   right: 0;
   bottom: calc(-1 * var(--sb-inset));
@@ -199,12 +199,9 @@
 }
 
 .list-thumb { will-change: transform, height; }
-.list-thumb-x { will-change: transform, width; }
 
 .list-body:hover .list-thumb,
-.list-body:hover .list-thumb-x,
 .list-rail.live .list-thumb,
-.list-rail-x.live .list-thumb-x,
 .status-scroll:hover .status-thumb,
 .status-scroll:hover .status-thumb-x,
 .list-rail.live .status-thumb,
@@ -222,7 +219,7 @@
     height var(--sb-grow);
 }
 
-:is(.list-thumb, .list-thumb-x, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x):is(:hover, .dragging) {
+:is(.list-thumb, .status-thumb, .status-thumb-x, .cmd-thumb-y, .cmd-thumb-x):is(:hover, .dragging) {
   background: var(--sb-bg-hot);
 }
 

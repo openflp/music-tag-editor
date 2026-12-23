@@ -72,7 +72,7 @@ describe('orderWrites at scale', () => {
     const norm = path.replaceAll('\\', '/')
     return platform === 'linux' ? norm : norm.toLowerCase()
   }
-  function reference(jobs: WriteJob[], platform: string): { ready: WriteJob[]; blocked: WriteJob[] } {
+  function reference(jobs: WriteJob[], platform: string): { ready: WriteJob[]; swaps: WriteJob[]; blocked: WriteJob[] } {
     const destOf = (job: WriteJob) => keyOf(job.targetPath ?? job.path, platform)
     const counts = new Map<string, number>()
     for (const job of jobs) counts.set(destOf(job), (counts.get(destOf(job)) ?? 0) + 1)
@@ -84,6 +84,7 @@ describe('orderWrites at scale', () => {
     }
     const ready: WriteJob[] = []
     const pending = [...unique]
+    const swaps: WriteJob[] = []
     while (pending.length) {
       const sources = new Set(pending.map((job) => keyOf(job.path, platform)))
       const index = pending.findIndex((job) => {
@@ -91,13 +92,13 @@ describe('orderWrites at scale', () => {
         return dest === keyOf(job.path, platform) || !sources.has(dest)
       })
       if (index < 0) {
-        blocked.push(...pending)
+        swaps.push(...pending)
         break
       }
       const [next] = pending.splice(index, 1)
       ready.push(next!)
     }
-    return { ready, blocked }
+    return { ready, swaps, blocked }
   }
 
   function seeded(seed: number): () => number {
@@ -121,6 +122,7 @@ describe('orderWrites at scale', () => {
       const expected = reference(jobs, platform)
       const actual = orderWrites(jobs, platform)
       expect(actual.ready.map((job) => job.path)).toEqual(expected.ready.map((job) => job.path))
+      expect(actual.swaps.map((job) => job.path)).toEqual(expected.swaps.map((job) => job.path))
       expect(actual.blocked.map((job) => job.path)).toEqual(expected.blocked.map((job) => job.path))
     }
   })

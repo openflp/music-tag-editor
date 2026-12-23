@@ -1,34 +1,35 @@
 import { NAME_TOKENS } from '@shared/filename'
 import type { Pack } from '@shared/i18n'
 import type { ShortcutId } from '@/features/settings/prefs'
-import { BracesIcon, DesktopIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
+import { BracesIcon, DesktopIcon, ExportIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
 
 export const SIDE_MIN = 176
 export const SIDE_MAX = 300
 export const SEARCH_DELAY = 200
 
-export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'system' | 'updates'
+export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'export' | 'system' | 'updates'
 
 const SECTION_KEY = 'mte.settings.section'
-export const SECTION_IDS: readonly SettingsSection[] = ['language', 'shortcuts', 'operators', 'writing', 'playback', 'system', 'updates']
+export const SECTION_IDS: readonly SettingsSection[] = ['system', 'language', 'shortcuts', 'writing', 'operators', 'export', 'playback', 'updates']
 
 /** Иконка и группа каждой вкладки: между соседними вкладками разных групп рисуется разделитель. */
 export const NAV_META: Record<SettingsSection, { icon: typeof KeyboardIcon; group: number }> = {
+  system: { icon: DesktopIcon, group: 0 },
   language: { icon: LanguageIcon, group: 0 },
   shortcuts: { icon: KeyboardIcon, group: 0 },
-  operators: { icon: BracesIcon, group: 1 },
   writing: { icon: PencilIcon, group: 1 },
+  operators: { icon: BracesIcon, group: 1 },
+  export: { icon: ExportIcon, group: 1 },
   playback: { icon: HeadphonesIcon, group: 1 },
-  system: { icon: DesktopIcon, group: 2 },
   updates: { icon: RefreshIcon, group: 2 }
 }
 
 export function readStoredSection(): SettingsSection {
   try {
     const raw = window.localStorage.getItem(SECTION_KEY)
-    return SECTION_IDS.find((id) => id === raw) ?? 'language'
+    return SECTION_IDS.find((id) => id === raw) ?? 'system'
   } catch {
-    return 'language'
+    return 'system'
   }
 }
 
@@ -101,17 +102,22 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
   if (id === 'operators') {
     return [pack.settingsOperators, pack.settingsCustom, pack.settingsBuiltin, pack.settingsNumbering, pack.settingsNumberStart, pack.settingsNumberWidth, ...NAME_TOKENS.map((item) => item.token), ...extra]
   }
-  if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmClose, pack.settingsConfirmReset, pack.settingsConfirmClear]
-  if (id === 'playback') return [pack.settingsPlayback, pack.settingsRememberVolume, pack.settingsSmooth, pack.settingsThrottle]
+  if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmReset, pack.settingsConfirmClear, pack.settingsConfirmClose]
+  if (id === 'playback') return [pack.settingsPlayback, pack.settingsThrottle, pack.settingsSmooth, pack.settingsRememberVolume]
+  if (id === 'export') return ['Экспорт', 'Export', 'Конвертер', 'Converter', 'Шаблоны', 'Templates', 'FFmpeg', 'M3U8', 'CSV', ...extra]
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,
-    pack.settingsFormatBadges,
-    pack.settingsHardware,
-    pack.settingsLowMemory,
+    pack.settingsWindow,
     pack.settingsOnTop,
     pack.settingsRestore,
-    pack.settingsMaxFiles
+    pack.settingsFileList,
+    pack.settingsFormatBadges,
+    pack.settingsPreview,
+    pack.settingsMaxFiles,
+    pack.settingsPerformance,
+    pack.settingsHardware,
+    pack.settingsLowMemory
   ]
 }
 

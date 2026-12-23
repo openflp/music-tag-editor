@@ -36,7 +36,7 @@
   flex: none;
   height: 0;
   min-width: 0;
-  /* Слоты ниже по уровню лежат под родителем (z-index в StickyFolders): выталкиваемый уходит под него. */   /* без горизонтальной прокрутки: ширина дерева (--tree-min) не растягивает список */
+  /* Слоты ниже по уровню лежат под родителем (z-index в StickyFolders): выталкиваемый уходит под него. */
   pointer-events: none;
 }
 
@@ -77,7 +77,7 @@
   position: relative;
   flex: none;
   width: 100%;
-  /* Горизонтальной прокрутки нет: ширина дерева (--tree-min из TrackSidebar) больше не растягивает список. */
+  /* Горизонтальной прокрутки нет: ширина дерева глубина отступа ограничена MAX_INDENT в list-model. */
   min-width: 0;
 }
 
@@ -145,7 +145,8 @@
    Поворот идёт свойством rotate, поэтому не мешает scale и translate эффекта нажатия. */
 .folder-toggle .folder-chev {
   rotate: 0deg;
-  transition: rotate 160ms var(--ease-std), color 160ms var(--ease-std);
+  /* Поворот в одном темпе с выездом содержимого (use-folder-morph). */
+  transition: rotate 260ms cubic-bezier(0.32, 0.72, 0, 1), color 160ms var(--ease-std);
 }
 .folder-toggle[aria-expanded="true"] .folder-chev { rotate: 90deg; }
 .folder-name { flex: 0 1 auto; min-width: 0; font-weight: 600; }
@@ -155,7 +156,7 @@
 .folder-lead > * { grid-area: 1 / 1; }
 .folder-spin { transition: opacity 140ms var(--ease-std); }
 .folder-toggle[data-loading] .folder-chev { opacity: 0; }
-.folder-toggle[data-loading] .folder-chev { transition: rotate 160ms var(--ease-std), color 160ms var(--ease-std), opacity 140ms var(--ease-std); }
+.folder-toggle[data-loading] .folder-chev { transition: rotate 260ms cubic-bezier(0.32, 0.72, 0, 1), color 160ms var(--ease-std), opacity 140ms var(--ease-std); }
 .folder-toggle[data-loading]:is(:hover, :focus-visible) .folder-chev { opacity: 1; }
 .folder-toggle[data-loading]:is(:hover, :focus-visible) .folder-spin { opacity: 0; }
 
@@ -175,6 +176,10 @@
   border-radius: var(--r-sm);
 }
 .folder-sep { color: var(--faint); font-weight: 400; }
+/* В цепочке при наведении светлеет только имя под курсором, а не вся строка. */
+.folder-name.compact { color: var(--text-2); }
+.folder-seg { transition: color 140ms var(--ease-std); }
+.folder-seg:hover { color: var(--text); }
 /* Действия строки папки: поверх правого края, видны при наведении, фокусе внутри строки и пока открыто меню.
    Появление и уход собраны в одну согласованную последовательность:
      вход:  счётчик гаснет сразу (90 мс), имя уступает место (180 мс), кнопки выезжают по одной справа налево
@@ -291,21 +296,6 @@
 .folder-item.track-in .track-clip,
 .folder-item.track-out .track-clip { overflow: hidden; }
 
-/* Дерево: при разворачивании и сворачивании папки строки размываются, как секции таблицы (.settings-collapse).
-   Отдельные кадры, чтобы обычный список остался без блюра. */
-.list-body[data-view="tree"] :is(.track-item, .folder-item).track-in { animation-name: track-in, tree-blur-in; }
-.list-body[data-view="tree"] :is(.track-item, .folder-item).track-out { animation-name: track-out, tree-blur-out; }
-
-@keyframes tree-blur-in {
-  from { filter: blur(6px); }
-  to { filter: blur(0); }
-}
-
-@keyframes tree-blur-out {
-  from { filter: blur(0); }
-  to { filter: blur(6px); }
-}
-
 .track-list.defer-in { --defer-delay: 220ms; }
 
 .track-list.bulk :is(.track-item, .folder-item):not(.track-in):not(.track-out) {
@@ -345,35 +335,27 @@
 
 .track-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
-.groups::-webkit-scrollbar,
-.hist-menu::-webkit-scrollbar,
-.dialog::-webkit-scrollbar { width: var(--sb-rail); height: var(--sb-rail); background: transparent; }
+/* Все нативные полосы прокрутки (многострочные поля, диалоги, меню) выглядят как ползунок AxisScroll.
+   Селекторы без классов: правила, которые прячут полосу у своих блоков, остаются сильнее. */
+::-webkit-scrollbar { width: var(--sb-rail); height: var(--sb-rail); background: transparent; }
 
-.groups::-webkit-scrollbar-track,
-.hist-menu::-webkit-scrollbar-track,
-.dialog::-webkit-scrollbar-track,
-.groups::-webkit-scrollbar-corner,
-.hist-menu::-webkit-scrollbar-corner,
-.dialog::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
 
 /* Нативный ползунок не анимируется, поэтому толщину задаёт прозрачный отступ (не видимая обводка):
-   (12 − 4) / 2 = 4px в покое, (12 − 8) / 2 = 2px при наведении. */
-.groups::-webkit-scrollbar-thumb,
-.hist-menu::-webkit-scrollbar-thumb,
-.dialog::-webkit-scrollbar-thumb {
-  background: var(--sb-bg);
+   (12 − 4) / 2 = 4px в покое, (12 − 8) / 2 = 2px при наведении. Виден только под курсором, как в контенте. */
+::-webkit-scrollbar-thumb {
+  background-color: transparent;
   background-clip: padding-box;
   border: calc((var(--sb-rail) - var(--sb-size)) / 2) solid transparent;
   border-radius: var(--sb-radius);
   min-height: 48px;
 }
 
-.groups::-webkit-scrollbar-thumb:hover,
-.hist-menu::-webkit-scrollbar-thumb:hover,
-.dialog::-webkit-scrollbar-thumb:hover,
-.groups::-webkit-scrollbar-thumb:active,
-.hist-menu::-webkit-scrollbar-thumb:active,
-.dialog::-webkit-scrollbar-thumb:active {
+:hover::-webkit-scrollbar-thumb { background-color: var(--sb-bg); }
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
   background-color: var(--sb-bg-hot);
   border-width: calc((var(--sb-rail) - var(--sb-size-hot)) / 2);
 }

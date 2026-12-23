@@ -101,7 +101,6 @@ The interface is available in English and Russian. You can also load your own la
 
 Turn it on in **Settings → Application → Low memory mode** and restart the app. It trades a few conveniences for a smaller memory footprint:
 
-- the comment and lyrics fields are plain text boxes instead of the Monaco code editor (Monaco is not loaded at all);
 - the tempo and key analysis worker is stopped as soon as it finishes, so its memory is returned to the system (the next analysis starts it again, which takes a moment);
 - the cover thumbnail and full cover caches are much smaller (80 and 2 entries instead of 600 and 6);
 - Chromium runs without a separate audio process and with a smaller young generation in V8.

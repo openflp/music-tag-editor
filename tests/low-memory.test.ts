@@ -3,8 +3,8 @@ import { DEFAULT_APP_SETTINGS } from '../shared/types'
 import { assertAppSettings } from '../electron/services/validate'
 
 describe('режим экономии памяти', () => {
-  it('по умолчанию выключен', () => {
-    expect(DEFAULT_APP_SETTINGS.lowMemory).toBe(false)
+  it('по умолчанию включён', () => {
+    expect(DEFAULT_APP_SETTINGS.lowMemory).toBe(true)
   })
 
   it('принимает булево значение настройки', () => {

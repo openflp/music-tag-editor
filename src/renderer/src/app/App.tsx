@@ -7,9 +7,6 @@ import { MetadataForm } from '@/widgets/metadata-form/MetadataForm'
 import { Player } from '@/widgets/player/Player'
 import { TrackHeader, SaveDialogs } from '@/widgets/save-bar/SaveBar'
 import { Toaster } from '@/components/ui/toast'
-// Правая панель временно скрыта (код сохранён): вернуть — раскомментировать импорт и <RightPanel> ниже,
-// а также кнопку RightPanelToggle в widgets/chrome/titlebar.tsx.
-// import { RightPanel } from '@/widgets/right-panel/RightPanel'
 import { TrackSidebar } from '@/widgets/track-sidebar/TrackSidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useQuickPick } from '@/widgets/chrome/quick-pick'
@@ -17,11 +14,9 @@ import { CommandPalette, DragOverlay, EmptyStage, SidebarResizer, TitleBar } fro
 import { EditMenu } from '@/widgets/chrome/edit-menu'
 import {
   readPlayerOpen,
-  readRightPanelOpen,
   readSidebarOpen,
   readSidebarWidth,
   writePlayerOpen,
-  writeRightPanelOpen,
   writeSidebarOpen,
   writeSidebarWidth
 } from '@/widgets/chrome/sidebar-layout'
@@ -80,7 +75,6 @@ export function App() {
   const [dropMode, setDropMode] = useState<DropMode | null>(null)
   const [dropCount, setDropCount] = useState(0)
   const [palette, setPalette] = useState(false)
-  const [rightPanelOpen, setRightPanelOpen] = useState(readRightPanelOpen)
   // openQuickPick() можно вызвать откуда угодно: палитра откроется сама.
   const quickPick = useQuickPick()
   useEffect(() => {
@@ -146,9 +140,6 @@ export function App() {
     writePlayerOpen(playerOpen)
   }, [playerOpen])
 
-  useEffect(() => {
-    writeRightPanelOpen(rightPanelOpen)
-  }, [rightPanelOpen])
 
   useEffect(() => {
     writeSidebarWidth(sidebar)
@@ -219,7 +210,7 @@ export function App() {
     const onDragOver = (event: DragEvent) => {
       if (selfDrag) return
       const info = dropInfo(event.dataTransfer)
-      // Перетаскивание не является файловым (текст в поле ввода, выделение в Monaco и т. п.):
+      // Перетаскивание не является файловым (текст в поле ввода, выделение в нём и т. п.):
       // обработка остаётся за браузером.
       if (!info.files) return
       event.preventDefault()
@@ -324,8 +315,6 @@ export function App() {
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
           playerOpen={playerOpen}
           onTogglePlayer={() => setPlayerOpen((open) => !open)}
-          rightPanelOpen={rightPanelOpen}
-          onToggleRightPanel={() => setRightPanelOpen((open) => !open)}
         />
         <div className={sidebarOpen ? 'workspace' : 'workspace sidebar-closed'}>
           <TrackSidebar loading={loading} collapsed={!sidebarOpen} onPalette={() => setPalette(true)} />
@@ -346,7 +335,6 @@ export function App() {
             <SaveDialogs />
             <Toaster />
           </div>
-          {/* Правая панель временно скрыта: <RightPanel open={rightPanelOpen} onOpenChange={setRightPanelOpen} /> */}
         </div>
         <DragOverlay mode={dropMode} count={dropCount} />
         <EditMenu />

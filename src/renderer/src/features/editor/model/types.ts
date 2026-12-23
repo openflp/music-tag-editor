@@ -1,3 +1,4 @@
+import type { NameClean } from '@shared/filename'
 // Типы состояния редактора: строка списка (TrackVm), снимок отмены, уведомление и интерфейс стора.
 import type { CoverArt, HistoryMap, TagField, TrackTags, TrackTech } from '@shared/types'
 import type { APPLY_FIELDS } from '@shared/types'
@@ -27,6 +28,7 @@ export interface UndoSnap {
   sharedCover: CoverArt | null
   fileMask: string
   fileDir: string
+  fileClean: readonly NameClean[]
   fileAll: boolean
   fileNumbers: Record<string, string>
   fileNumberSeed: number
@@ -39,6 +41,9 @@ export interface Toast {
   /** Тег релиза: у тоста обновления открывает страницу этой версии. */
   tag?: string
 }
+
+/** «current» — выбранные файлы, «all» — все файлы группы */
+export type SaveScope = 'current' | 'all'
 
 export interface EditorState {
   tracks: TrackVm[]
@@ -66,9 +71,11 @@ export interface EditorState {
   redo: UndoSnap[]
   fileMask: string
   fileDir: string
+  fileClean: readonly NameClean[]
   fileAll: boolean
   fileNumbers: Record<string, string>
   fileNumberSeed: number
+  fileApplied: readonly string[]
   sourceDir: string | null
   // Открытые папки (не пересекаются). Файлы вне них лежат в рабочей области.
   folders: readonly string[]
@@ -95,13 +102,19 @@ export interface EditorState {
   // Файлы, убранные из списка записи в окне подтверждения: изменения остаются в редакторе, но не записываются.
   saveExcluded: string[]
   resetAsk: boolean
+  /** пути, которые сбрасывает подтверждение; null — все файлы */
+  resetOnly: string[] | null
+  /** пути, которые пишет текущая запись; null — все изменённые */
+  saveOnly: string[] | null
   closeAsk: boolean
+  reloadAsk: boolean
   clearAsk: boolean
   addPaths: (paths: string[]) => Promise<void>
   openDialog: () => Promise<void>
   openFolder: () => Promise<void>
   openRecentFolder: (path: string) => Promise<void>
-  refresh: () => Promise<void>
+  refresh: (only?: readonly TrackVm[]) => Promise<void>
+  rescan: () => Promise<void>
   loadDetails: (paths: string[]) => Promise<void>
   refreshSource: () => Promise<void>
   revealSource: () => Promise<void>
@@ -136,14 +149,17 @@ export interface EditorState {
   redoOnce: () => void
   undoTo: (index: number) => void
   redoTo: (index: number) => void
-  requestSave: () => Promise<void>
+  requestSave: (scope?: SaveScope) => Promise<void>
   excludeFromSave: (path: string) => void
   confirmSave: () => void
   dismissSave: () => void
-  requestReset: () => void
+  requestReset: (scope?: SaveScope) => void
   confirmReset: () => void
   dismissReset: () => void
   requestClose: () => void
+  requestReload: () => void
+  confirmReload: () => void
+  dismissReload: () => void
   confirmClose: () => void
   dismissClose: () => void
   setFileMask: (mask: string) => void
@@ -155,6 +171,9 @@ export interface EditorState {
   saveAll: () => Promise<void>
   saveCopy: (path: string) => Promise<void>
   notify: (toast: Toast) => void
+  toggleClean: (id: NameClean) => void
   noteRhythm: (path: string, bpm: number, key: string) => void
+  /** Темп и тональность записаны в файл: обновить и значения тегов в редакторе. */
+  rhythmSaved: (path: string, bpm: number, key: string) => void
   requestPlay: (path: string) => void
 }

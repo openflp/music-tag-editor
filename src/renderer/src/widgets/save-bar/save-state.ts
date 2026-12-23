@@ -43,12 +43,15 @@ export function usePendingSave() {
 export function useStartSave() {
   const requestSave = useEditor((state) => state.requestSave)
   const dismissSave = useEditor((state) => state.dismissSave)
-  return useCallback(() => {
+  return useCallback((scope?: unknown) => {
+    // обработчик клика передаёт событие: областью считается только строка
+    const only = scope === 'current' || scope === 'all' ? scope : undefined
     if (pendingSave) return
     // Превью показывается только когда изменено больше одного файла и включено подтверждение записи
     // (то же условие в requestSave). Иначе окно со спиннером открывалось бы и сразу закрывалось.
-    if (dirtyCount(useEditor.getState()) <= 1 || !getPrefs().confirmWrite) {
-      requestSave()
+    const single = only === 'current' ? useEditor.getState().selected.length <= 1 : only !== 'all' && dirtyCount(useEditor.getState()) <= 1
+    if (single || !getPrefs().confirmWrite) {
+      requestSave(only)
       return
     }
     cancelledSave = false
@@ -57,7 +60,7 @@ export function useStartSave() {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         void Promise.resolve()
-          .then(() => requestSave())
+          .then(() => requestSave(only))
           .catch(() => undefined)
           .finally(() => {
             setPendingSave(false)

@@ -6,6 +6,7 @@ import { editorPlan, useEditor, type TrackVm } from '@/features/editor/model/sto
 import { tr, useI18n } from '@/shared/i18n'
 import { CoverIcon } from '@/shared/ui/icons'
 import { shownTrackArtist, shownTrackTitle } from '@shared/plan'
+import { toView } from './list-model'
 
 // Предпросмотр файла при наведении на строку списка. Не появляется сразу, чтобы не мешать: сначала пауза
 // SHOW_MS. Если карточка только что была открыта, соседняя строка показывается быстрее (SWITCH_MS).
@@ -19,17 +20,6 @@ interface Anchor {
   path: string
   row: DOMRect
   side: DOMRect
-}
-
-function toView(track: TrackVm) {
-  return {
-    path: track.path,
-    error: track.error,
-    original: track.original,
-    draft: track.draft,
-    originalCover: track.originalCover,
-    draftCover: track.draftCover
-  }
 }
 
 /** Путь целиком: переносить строку разрешено после каждого разделителя, а не посреди имени папки. */
@@ -127,7 +117,7 @@ function Card({ track, plan, anchor }: { track: TrackVm; plan: ReturnType<typeof
   )
 }
 
-export function TrackPreview({ listRef, plan }: { listRef: RefObject<HTMLElement | null>; plan: ReturnType<typeof editorPlan> }) {
+export function TrackPreview({ listRef, planFor }: { listRef: RefObject<HTMLElement | null>; planFor: (path: string) => ReturnType<typeof editorPlan> }) {
   const [anchor, setAnchor] = useState<Anchor | null>(null)
   const shown = useRef(false)
   shown.current = anchor !== null
@@ -195,5 +185,5 @@ export function TrackPreview({ listRef, plan }: { listRef: RefObject<HTMLElement
 
   const track = useEditor((state) => (anchor ? state.tracks.find((item) => item.path === anchor.path) : undefined))
   if (!anchor || !track) return null
-  return createPortal(<Card track={track} plan={plan} anchor={anchor} />, document.body)
+  return createPortal(<Card track={track} plan={planFor(track.path)} anchor={anchor} />, document.body)
 }

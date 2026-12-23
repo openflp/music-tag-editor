@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { coverSrc, formatDuration } from '@/entities/track/lib'
 import { trackAt, useEditor } from '@/features/editor/model/store'
 import { CoverIcon, PlayerPauseIcon as PauseIcon, PlayerPlayIcon as PlayIcon, RepeatIcon, RepeatOneIcon, ShuffleIcon, SkipNextIcon, SkipPrevIcon, VolumeIcon, VolumeOffIcon } from '@/shared/ui/icons'
-import { useCoverActions } from '@/widgets/metadata-form/cover-actions'
+import { useTrackCover } from '@/widgets/metadata-form/cover-actions'
 import { getPrefs, setPlayerVolume } from '@/features/settings/prefs'
 import { getPack, useI18n } from '@/shared/i18n'
-import { mediaTrackUrl } from '@shared/media'
-import { Envelope, RepeatMode, SEEK_KEYS, audioSlot, blurUnlessKeyboard, makeEnvelope, nextPath, paintBar } from './player-audio'
+import { Envelope, RepeatMode, SEEK_KEYS, blurUnlessKeyboard, makeEnvelope, nextPath, paintBar } from './player-audio'
+import { PlayerSound, setOutput } from './player-sound'
 
 // Компактный режим: при узком редакторе (боковые панели растянуты) перемотка уходит на вторую строку.
 // Порог с запасом (вход < 460, выход ≥ 480), чтобы раскладка не дёргалась на границе при перетаскивании панели.
@@ -165,7 +165,6 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   const saving = useEditor((state) => state.saving)
   const select = useEditor((state) => state.select)
   const selectDelta = useEditor((state) => state.selectDelta)
-  const coverActions = useCoverActions()
   const { pack } = useI18n()
   const [playing, setPlaying] = useState(false)
   const [shuffle, setShuffle] = useState(false)
@@ -179,16 +178,13 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   const [seeking, setSeeking] = useState(false)
   const [heardMs, setHeardMs] = useState(0)
   const positionRef = useRef(0)
-  const audioRef = useRef<HTMLAudioElement>(null)
-  const failedRef = useRef('')
+  const [sound] = useState(() => new PlayerSound())
   const advanceRef = useRef(false)
   const seekingRef = useRef(false)
   const draggingRef = useRef(false)
-  const pendingSeekRef = useRef<number | null>(null)
   const lastVolumeRef = useRef(volume > 0 ? volume : 80)
   const volumeTimer = useRef<number | null>(null)
   const volumePending = useRef<number | null>(null)
-  const holdMs = useRef<number | null>(null)
   const barRef = useRef<HTMLSpanElement>(null)
   const secondRef = useRef(-1)
   const fillRef = useRef<HTMLSpanElement>(null)
@@ -198,22 +194,17 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   const paintRef = useRef<(ms: number, total: number) => void>(() => {})
   const volumeFillRef = useRef<HTMLSpanElement>(null)
   const volumeThumbRef = useRef<HTMLSpanElement>(null)
-  const levelRef = useRef(0)
+  const playingRef = useRef(false)
   const envelopeRef = useRef<Envelope | null>(null)
   const swapLock = useRef(false)
   const keepRef = useRef(false)
   const [clip, setClip] = useState(0)
 
-  const cover = coverActions.cover
+  const cover = useTrackCover(currentPath)
   const totalMs = heardMs || durationMs
   const totalRef = useRef(0)
-  if (!envelopeRef.current) {
-    envelopeRef.current = makeEnvelope(() => ({
-      audio: audioRef.current,
-      level: levelRef.current,
-    }))
-  }
-  levelRef.current = (muted ? 0 : volume) / 100
+  if (!envelopeRef.current) envelopeRef.current = makeEnvelope(sound)
+  playingRef.current = playing
   const duration = totalMs ? formatDuration(totalMs) : '0:00'
   const repeatLabel = repeat === 'one' ? pack.loopOne : repeat === 'all' ? pack.loopAll : pack.loopOff
 
@@ -246,7 +237,6 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   }, [muted, volume, compact])
 
   useEffect(() => {
-    const audio = audioRef.current
     let cancelled = false
     let queued = false
 
@@ -255,29 +245,21 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       swapLock.current = false
       positionRef.current = 0
       secondRef.current = -1
-      failedRef.current = ''
-      holdMs.current = null
-      pendingSeekRef.current = null
       setHeardMs(0)
       paintRef.current(0, 0)
-      if (!audio) return
       if (!currentPath) {
-        audio.pause()
-        audio.removeAttribute('src')
-        delete audio.dataset.path
+        sound.unload()
         envelopeRef.current?.cut(0)
         return
       }
-      if (audio.dataset.path !== currentPath) {
+      if (sound.path !== currentPath) {
         envelopeRef.current?.cut(0)
-        audio.dataset.path = currentPath
-        audio.src = mediaTrackUrl(currentPath)
+        sound.load(currentPath)
       }
     }
 
-    const previous = audio?.dataset.path || ''
-    const live = Boolean(audio && previous && previous !== currentPath && !audio.paused && !audio.ended)
-    if (live && audio) {
+    const live = Boolean(sound.path && sound.path !== currentPath && !sound.paused)
+    if (live) {
       queued = true
       swapLock.current = true
       envelopeRef.current?.move(0, () => {
@@ -302,31 +284,24 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       if (!queued) return
       swapLock.current = false
     }
-    // ИЗМЕНЕНО: audioSlot убран из зависимостей (это константа модуля)
   }, [currentPath])
 
   useEffect(() => {
-    levelRef.current = (muted ? 0 : volume) / 100
-    envelopeRef.current?.paint()
+    setOutput(volume / 100, muted)
   }, [muted, volume])
 
   useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
     if (swapLock.current) return () => {}
     let cancelled = false
 
     const release = () => {
       if (cancelled) return
-      audio.pause()
-      if (!currentPath) {
-        audio.removeAttribute('src')
-        delete audio.dataset.path
-      }
+      sound.pause()
+      if (!currentPath) sound.unload()
     }
 
     if (!playing || !keepRef.current || !currentPath) {
-      if (audio.paused || audio.ended) {
+      if (sound.paused) {
         release()
         return
       }
@@ -336,99 +311,60 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       }
     }
 
-    const start = () => {
+    const cancelReady = sound.whenReady(() => {
       if (cancelled) return
-      const quiet = audio.paused || audio.ended
-      envelopeRef.current?.move(1, undefined, quiet ? 0 : undefined)
-      void audio.play().catch(() => {
-        if (!cancelled) {
-          keepRef.current = false
-          setPlaying(false)
-        }
-      })
-    }
-    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) start()
-    else audio.addEventListener('canplay', start, { once: true })
+      envelopeRef.current?.move(1, undefined, sound.paused ? 0 : undefined)
+      sound.play()
+    })
     return () => {
       cancelled = true
-      audio.removeEventListener('canplay', start)
+      cancelReady()
     }
-  }, [playing, currentPath, clip])
+  }, [playing, currentPath, clip, sound])
 
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
+  useLayoutEffect(() => {
     const restart = () => {
-      audio.currentTime = 0
+      sound.seek(0)
       positionRef.current = 0
       secondRef.current = -1
       paintRef.current(0, totalRef.current)
       envelopeRef.current?.move(1, undefined, 0)
-      void audio.play().catch(() => {
-        keepRef.current = false
-        setPlaying(false)
-      })
+      sound.play()
     }
-    const onMeta = () => {
-      const ms = Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) : 0
-      setHeardMs(ms)
-      const pending = pendingSeekRef.current
-      if (pending != null) {
-        pendingSeekRef.current = null
-        if (Number.isFinite(audio.duration) && audio.duration > 0) {
-          const seconds = Math.min(Math.max(0, audio.duration - 0.05), Math.max(0, pending / 1000))
-          holdMs.current = seconds * 1000
-          try {
-            audio.currentTime = seconds
-          } catch {
-            holdMs.current = null
-          }
+    const stopped = () => {
+      keepRef.current = false
+      setPlaying(false)
+    }
+    sound.handlers = {
+      load: setHeardMs,
+      end: () => {
+        // Пока пользователь держит ползунок, конец трека не переключает файл: решит applySeek.
+        if (seekingRef.current) return
+        if (repeat === 'one') {
+          restart()
+          return
         }
-      }
+        const next = repeat === 'all' || shuffle ? nextPath(currentPath, shuffle) : null
+        if (next && next !== currentPath) {
+          advanceRef.current = true
+          select(next, 'single')
+          return
+        }
+        if (next && repeat !== 'off') {
+          restart()
+          return
+        }
+        positionRef.current = totalRef.current
+        paintRef.current(totalRef.current, totalRef.current)
+        stopped()
+      },
+      loadError: () => {
+        stopped()
+        useEditor.getState().notify({ kind: 'err', text: getPack().playFail })
+      },
+      playError: stopped
     }
-    const onSeeked = () => {
-      if (!audio.seeking) holdMs.current = null
-    }
-    const onEnd = () => {
-      if (seekingRef.current || holdMs.current != null) return
-      if (repeat === 'one') {
-        restart()
-        return
-      }
-      const next = repeat === 'all' || shuffle ? nextPath(currentPath, shuffle) : null
-      if (next && next !== currentPath) {
-        advanceRef.current = true
-        select(next, 'single')
-        return
-      }
-      if (next && repeat !== 'off') {
-        restart()
-        return
-      }
-      positionRef.current = totalRef.current
-      paintRef.current(totalRef.current, totalRef.current)
-      keepRef.current = false
-      setPlaying(false)
-    }
-    const onError = () => {
-      if (!currentPath || audio.dataset.path !== currentPath || failedRef.current === currentPath) return
-      if (audio.error?.code === MediaError.MEDIA_ERR_ABORTED) return
-      failedRef.current = currentPath
-      keepRef.current = false
-      setPlaying(false)
-      useEditor.getState().notify({ kind: 'err', text: getPack().playFail })
-    }
-    audio.addEventListener('loadedmetadata', onMeta)
-    audio.addEventListener('seeked', onSeeked)
-    audio.addEventListener('ended', onEnd)
-    audio.addEventListener('error', onError)
-    return () => {
-      audio.removeEventListener('loadedmetadata', onMeta)
-      audio.removeEventListener('seeked', onSeeked)
-      audio.removeEventListener('ended', onEnd)
-      audio.removeEventListener('error', onError)
-    }
-  }, [currentPath, repeat, shuffle, select])
+  }, [currentPath, repeat, shuffle, select, sound])
 
   const playCommand = useEditor((state) => state.playCommand)
   const playSeen = useRef(useEditor.getState().playCommand?.id ?? 0)
@@ -451,17 +387,16 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       return
     }
     if (currentPath !== playCommand.path) return
-    const audio = audioRef.current
     const end = totalRef.current
-    if (audio && (audio.ended || (end > 0 && positionRef.current >= end - 50))) {
-      audio.currentTime = 0
+    if (end > 0 && positionRef.current >= end - 50) {
+      sound.seek(0)
       positionRef.current = 0
       secondRef.current = -1
       paintRef.current(0, end)
     }
     keepRef.current = true
     setPlaying(true)
-  }, [playCommand, currentPath])
+  }, [playCommand, currentPath, sound])
 
   useEffect(() => {
     const path = playing && currentPath ? currentPath : null
@@ -470,11 +405,11 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
 
   useEffect(() => {
     return () => {
-      audioRef.current?.pause()
       envelopeRef.current?.stop()
+      sound.unload()
       if (useEditor.getState().nowPlaying !== null) useEditor.setState({ nowPlaying: null })
     }
-  }, [])
+  }, [sound])
 
   useEffect(() => {
     return () => {
@@ -489,18 +424,14 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   }, [])
 
   useEffect(() => {
-    // ИЗМЕНЕНО: цикл обновления полоски работает, пока звук реально играет,
+    // Цикл обновления полоски работает, пока звук реально играет,
     // в том числе во время затухания после нажатия паузы
-    if (!playing && (audioRef.current?.paused ?? true)) return
+    if (!playing && sound.paused) return
     let frame = 0
     const tick = () => {
-      const audio = audioRef.current
-      if (!playing && (!audio || audio.paused)) return
-      if (audio && !seekingRef.current && !audio.paused) {
-        const held = holdMs.current
-        const actual = audio.currentTime * 1000
-        const ms = held != null && Math.abs(actual - held) > 400 ? held : actual
-        if (held != null && ms === actual) holdMs.current = null
+      if (!playing && sound.paused) return
+      if (!seekingRef.current && !sound.paused) {
+        const ms = sound.position * 1000
         positionRef.current = ms
         paintRef.current(ms, totalRef.current)
       }
@@ -508,7 +439,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing])
+  }, [playing, sound])
 
   const saveVolume = (value: number) => {
     volumePending.current = value
@@ -540,23 +471,10 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   }
 
   const applySeek = (ms: number) => {
-    const audio = audioRef.current
-    if (!audio) return
-    if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
-      pendingSeekRef.current = Math.max(0, ms)
-      return
-    }
-    const seconds = Math.min(Math.max(0, audio.duration - 0.05), Math.max(0, ms / 1000))
-    holdMs.current = seconds * 1000
-    if (Math.abs(audio.currentTime - seconds) < 0.03) {
-      holdMs.current = null
-      return
-    }
-    try {
-      audio.currentTime = seconds
-    } catch {
-      holdMs.current = null
-    }
+    const seconds = Math.max(0, ms / 1000)
+    if (Math.abs(sound.position - seconds) >= 0.03) sound.seek(seconds)
+    // Трек мог закончиться, пока держали ползунок: кнопка всё ещё «пауза», продолжаем с новой позиции.
+    if (playingRef.current && sound.paused) sound.play()
   }
 
   const step = (direction: 1 | -1) => {
@@ -590,7 +508,6 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
 
   return (
     <footer ref={frameRef} className={['player', compact ? 'is-compact' : '', hidden ? 'player-off' : ''].filter(Boolean).join(' ')} aria-label={pack.player} aria-hidden={hidden || undefined} inert={hidden ? true : undefined}>
-      <audio key={audioSlot} ref={audioRef} preload="auto" />
       <div className="player-art">
         {cover ? <img alt="" src={coverSrc(cover.mime, cover.dataBase64)} /> : (
           <span className="player-art-empty">
@@ -607,8 +524,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
         </button>
         <button type="button" className={playing ? 'icon-btn player-play on' : 'icon-btn player-play'} aria-label={playing ? pack.pause : pack.play} aria-pressed={playing} disabled={!trackCount || saving || !currentPath} onClick={() => {
           if (!playing && totalMs > 0 && positionRef.current >= totalMs) {
-            const audio = audioRef.current
-            if (audio) audio.currentTime = 0
+            sound.seek(0)
             positionRef.current = 0
             secondRef.current = -1
             paintRef.current(0, totalMs)

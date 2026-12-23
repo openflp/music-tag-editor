@@ -1,3 +1,5 @@
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
@@ -5,6 +7,7 @@ import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { keepOpenForMenus } from '@/shared/lib/keep-open'
 import { FadeText } from '@/shared/ui/fade-text'
 import { HelpTip } from '@/shared/ui/help-tip'
+import { Hint } from '@/components/ui/tooltip'
 import { CheckIcon, ChevronDownIcon, YearNextIcon, YearPrevIcon } from '@/shared/ui/icons'
 import { historyChoices } from '@shared/history'
 import { useI18n } from '@/shared/i18n'
@@ -47,6 +50,11 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
   const historyOptions = useMemo(() => historyChoices(history, fileValues, ''), [history, fileValues])
   const current = mixed ? '' : value
   const { pack } = useI18n()
+  const caption = (
+    <label className="form-label" htmlFor={id}>
+      <FadeText>{label}</FadeText>
+    </label>
+  )
 
   const toggle = (next: boolean) => {
     if (next && getOptions) setOptions(getOptions())
@@ -74,14 +82,12 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
   }
 
   return (
-    <div className={multiline ? 'form-row top' : 'form-row'} title={note}>
-      <label className="form-label" htmlFor={id}>
-        <FadeText>{label}</FadeText>
-      </label>
+    <div className={multiline ? 'form-row top' : 'form-row'}>
+      {note ? <Hint label={note} side="top" align="start" pass>{caption}</Hint> : caption}
       <Popover.Root open={open} onOpenChange={toggle}>
         <Popover.Anchor asChild>
           <div className={multiline ? 'fld area' : 'fld'}>
-            {multiline ? <textarea {...controlProps} /> : <input {...controlProps} />}
+            {multiline ? <Textarea variant="bare" {...controlProps} /> : <Input variant="bare" {...controlProps} />}
             {combo ? (
               <Popover.Trigger asChild>
                 <button type="button" className="chevron" data-no-track-nav="" aria-label={pack.historyOf(label)} disabled={disabled}>
@@ -236,7 +242,7 @@ function NumberInput({ id, value, mixed, disabled, onChange }: { id?: string; va
   const { pack } = useI18n()
   const shown = mixed || value === null ? '' : String(value)
   return (
-    <input
+    <Input variant="bare"
       id={id}
       inputMode="numeric"
       disabled={disabled}

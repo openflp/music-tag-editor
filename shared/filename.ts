@@ -1,8 +1,11 @@
 import type { TrackTags, WriteJob } from './types'
 
 export interface FileNamePlan {
+  /** Файлы, уже переименованные по этому плану: повторная запись их не трогает. */
+  done?: readonly string[]
   mask: string
   directory: string
+  clean?: readonly NameClean[]
   platform?: string
   seed?: number
   numbers?: Record<string, string>
@@ -80,6 +83,8 @@ export function sanitizeFileStem(value: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^[\s.-]+|[\s.-]+$/g, '')
+    // имена устройств Windows зарезервированы и с расширением; отсеиваем везде, чтобы файлы переносились
+    .replace(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?= *(\.|$))/i, '$1_')
 }
 
 export function hasNumberToken(value: string): boolean {
@@ -151,18 +156,52 @@ export function insertMask(mask: string, token: string): string {
   return `${mask} ${token}`
 }
 
+const isAbsolute = (path: string): boolean => /^([a-z]:)?[\\/]|^[a-z]:$/i.test(path)
+
+// Операторы в пути раскрываются по частям: «/» из тега (AC/DC) не должен создавать лишнюю папку.
+function expandDirectory(directory: string, tags: TrackTags, sourcePath: string, plan: FileNamePlan): string {
+  if (!directory.includes('%')) return directory
+  const number = plan.numbers?.[sourcePath]
+  return directory
+    .split(/([\\/])/)
+    .map((part) => (part.includes('%') ? sanitizeFileStem(expandOperators(part, tags, sourcePath, number, plan.tokens, true, plan.off)) || '_' : part))
+    .join('')
+}
+
+export type NameClean = 'spaces' | 'lower' | 'translit'
+
+const CYRILLIC = 'а:a б:b в:v г:g д:d е:e ё:e ж:zh з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:kh ц:ts ч:ch ш:sh щ:shch ъ: ы:y ь: э:e ю:yu я:ya'
+const LATIN = new Map(CYRILLIC.split(' ').map((pair) => pair.split(':') as [string, string]))
+
+export function cleanName(stem: string, clean: readonly NameClean[] = []): string {
+  let next = stem
+  if (clean.includes('translit')) {
+    next = next.replace(/[а-яё]/gi, (char) => {
+      const latin = LATIN.get(char.toLowerCase()) ?? char
+      return char === char.toLowerCase() ? latin : latin.charAt(0).toUpperCase() + latin.slice(1)
+    })
+  }
+  if (clean.includes('lower')) next = next.toLowerCase()
+  if (clean.includes('spaces')) next = next.replace(/\s+/g, '_')
+  return next || stem
+}
+
 export function resolveTarget(sourcePath: string, tags: TrackTags, plan?: FileNamePlan): string | null {
-  if (!plan) return null
+  if (!plan || plan.done?.includes(sourcePath)) return null
   if (plan.all === false && !(plan.selected ?? []).includes(sourcePath)) return null
   const mask = plan.mask.trim()
   const directory = plan.directory.trim()
-  if (!mask && !directory) return null
+  const clean = plan.clean ?? []
+  if (!mask && !directory && !clean.length) return null
   const file = fileParts(sourcePath)
   const number = plan.numbers?.[sourcePath]
-  const stem = mask ? applyMask(mask, tags, sourcePath, number, plan.tokens, plan.off) : file.stem
-  const dir = directory || file.dir
+  const stem = cleanName(mask ? applyMask(mask, tags, sourcePath, number, plan.tokens, plan.off) : file.stem, clean)
+  // относительный путь («%artist%/%album%») считается от папки самого файла
+  const expanded = expandDirectory(directory, tags, sourcePath, plan)
+  const dir = !expanded ? file.dir : isAbsolute(expanded) ? expanded : joinPath(file.dir, expanded)
   const target = joinPath(dir, `${stem}${file.ext}`)
-  if (sameFilePath(target, sourcePath, plan.platform)) return null
+  // смена только регистра имени — тоже переименование
+  if (sameFilePath(target, sourcePath, plan.platform) && `${stem}${file.ext}` === `${file.stem}${file.ext}`) return null
   return target
 }
 
@@ -171,7 +210,7 @@ function pathKey(filePath: string, platform: string): string {
   return platform === 'linux' ? slash : slash.toLowerCase()
 }
 
-export function orderWrites(jobs: WriteJob[], platform = 'win32'): { ready: WriteJob[]; blocked: WriteJob[] } {
+export function orderWrites(jobs: WriteJob[], platform = 'win32'): { ready: WriteJob[]; swaps: WriteJob[]; blocked: WriteJob[] } {
   const destOf = (job: WriteJob) => pathKey(job.targetPath ?? job.path, platform)
   const dests = jobs.map(destOf)
   const counts = new Map<string, number>()
@@ -247,8 +286,7 @@ export function orderWrites(jobs: WriteJob[], platform = 'win32'): { ready: Writ
       waiting.delete(source)
     }
   }
-  unique.forEach((job, at) => {
-    if (!done[at]) blocked.push(job)
-  })
-  return { ready, blocked }
+  // Имена уникальны, поэтому неразобранными остаются только замкнутые обмены.
+  const swaps = unique.filter((_, at) => !done[at])
+  return { ready, swaps, blocked }
 }

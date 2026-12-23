@@ -1,4 +1,4 @@
-import { copyFile, access, rename, unlink, constants, stat } from 'node:fs/promises'
+import { copyFile, access, link, lstat, mkdir, open, realpath, rename, symlink, unlink, constants, stat } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, basename, join, extname, resolve } from 'node:path'
@@ -116,13 +116,31 @@ function readExtra(tag: TagFile['tag']): Record<ExtraField, string> {
   })) as Record<ExtraField, string>
 }
 
+// Несколько значений показываются через «; » и так же разбираются обратно, чтобы правка не теряла остальные.
+function joinList(values: string[] | undefined): string {
+  return (values ?? []).join('; ')
+}
+
+function splitList(value: string): string[] {
+  return value.split(';').map((item) => item.trim()).filter(Boolean)
+}
+
+// Меняется только обложка, показанная в интерфейсе; задняя сторона и прочие картинки остаются.
+function replaceCover(tag: TagFile['tag'], next: IPicture | null): void {
+  const old = tag.pictures ?? []
+  const shown = Math.max(0, old.findIndex((item) => item.type === PictureType.FrontCover))
+  const others = old.filter((item, index) => index !== shown && item.type !== PictureType.FrontCover)
+  tag.pictures = next ? [next, ...others] : others
+}
+
 function writeExtra(tag: TagFile['tag'], patch: WriteJob['patch']): void {
   const target = tag as unknown as Record<string, unknown>
   for (const [key, kind] of EXTRA_TAGS) {
     const value = patch[key]
     if (value === undefined) continue
     if (kind === 'a') target[key] = value.split(';').map((item) => item.trim()).filter(Boolean)
-    else if (kind === 'n') target[key] = value.trim() ? Number(value.replace(',', '.')) : key === 'beatsPerMinute' ? 0 : NaN
+    else if (key === 'beatsPerMinute') target[key] = value.trim() ? Math.round(Number(value.replace(',', '.'))) : 0
+    else if (kind === 'n') target[key] = value.trim() ? Number(value.replace(',', '.')) : NaN
     else target[key] = value
   }
 }
@@ -131,10 +149,10 @@ function readTags(tag: TagFile['tag']): TrackTags {
   return {
     ...readExtra(tag),
     title: text(tag.title),
-    artist: text(tag.performers?.[0]),
+    artist: joinList(tag.performers),
     album: text(tag.album),
-    albumArtist: text(tag.albumArtists?.[0]),
-    genre: text(tag.genres?.[0]),
+    albumArtist: joinList(tag.albumArtists),
+    genre: joinList(tag.genres),
     year: numOrNull(tag.year),
     trackNumber: numOrNull(tag.track),
     trackTotal: numOrNull(tag.trackCount),
@@ -218,10 +236,10 @@ function applyPatch(file: TagFile, job: WriteJob): void {
   const tag = file.tag
   const patch = job.patch
   if (patch.title !== undefined) tag.title = patch.title
-  if (patch.artist !== undefined) tag.performers = patch.artist ? [patch.artist] : []
+  if (patch.artist !== undefined) tag.performers = splitList(patch.artist)
   if (patch.album !== undefined) tag.album = patch.album
-  if (patch.albumArtist !== undefined) tag.albumArtists = patch.albumArtist ? [patch.albumArtist] : []
-  if (patch.genre !== undefined) tag.genres = patch.genre ? [patch.genre] : []
+  if (patch.albumArtist !== undefined) tag.albumArtists = splitList(patch.albumArtist)
+  if (patch.genre !== undefined) tag.genres = splitList(patch.genre)
   if (patch.year !== undefined) tag.year = patch.year ?? 0
   if (patch.trackNumber !== undefined) tag.track = patch.trackNumber ?? 0
   if (patch.trackTotal !== undefined) tag.trackCount = patch.trackTotal ?? 0
@@ -231,34 +249,89 @@ function applyPatch(file: TagFile, job: WriteJob): void {
   if (patch.lyrics !== undefined) tag.lyrics = patch.lyrics
   writeExtra(tag, patch)
   if (job.rhythm) {
-    tag.beatsPerMinute = job.rhythm.bpm
+    tag.beatsPerMinute = Math.round(job.rhythm.bpm)
     tag.initialKey = job.rhythm.initialKey
   }
-  if (job.cover === null) tag.pictures = []
+  if (job.cover === null) replaceCover(tag, null)
   if (job.cover) {
     if (job.cover.lazy || !job.cover.dataBase64) throw new InputError('Обложка не загружена')
     const data: ByteVector = Bytes.fromByteArray(Buffer.from(job.cover.dataBase64, 'base64'))
-    tag.pictures = [Picture.fromFullData(data, PictureType.FrontCover, job.cover.mime, 'Front Cover')]
+    replaceCover(tag, Picture.fromFullData(data, PictureType.FrontCover, job.cover.mime, 'Front Cover'))
   }
 }
 
-async function replaceOriginal(tempPath: string, targetPath: string): Promise<void> {
-  const backup = join(dirname(targetPath), `.${basename(targetPath)}.${randomBytes(4).toString('hex')}.bak`)
+// Данные должны дойти до диска раньше, чем временный файл заменит оригинал.
+async function flushToDisk(filePath: string): Promise<void> {
+  const handle = await open(filePath, 'r+')
   try {
-    await rename(tempPath, targetPath)
-    return
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EBUSY') throw error
+    await handle.sync()
+  } finally {
+    await handle.close()
   }
-  await rename(targetPath, backup)
+}
+
+// Windows ненадолго держит файл открытым (антивирус, индексатор), поэтому rename повторяется.
+// Оригинал никуда не переносится: при любой неудаче или обрыве он остаётся под своим именем.
+export async function replaceOriginal(tempPath: string, targetPath: string, move = rename, delays = [50, 150, 400, 1000]): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await move(tempPath, targetPath)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if ((code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || attempt >= delays.length) throw error
+      await new Promise((done) => setTimeout(done, delays[attempt]))
+    }
+  }
+}
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/**
+ * Ставит файл под новое имя, ничего не перезаписывая, даже если оно появилось только что.
+ * link атомарен; там, где жёстких ссылок нет (FAT, exFAT, часть сетевых дисков), — копия с запретом перезаписи.
+ */
+export async function placeNew(tempPath: string, targetPath: string, hardLink = link): Promise<void> {
   try {
-    await rename(tempPath, targetPath)
-    await unlink(backup).catch(() => undefined)
+    await hardLink(tempPath, targetPath)
   } catch (error) {
-    await rename(backup, targetPath).catch(() => undefined)
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new InputError('Файл с таким именем уже есть')
+    await copyFile(tempPath, targetPath, constants.COPYFILE_EXCL).catch((copyError: NodeJS.ErrnoException) => {
+      throw copyError.code === 'EEXIST' ? new InputError('Файл с таким именем уже есть') : copyError
+    })
+  }
+  await unlink(tempPath).catch(() => undefined)
+}
+
+// У файла несколько жёстких ссылок: пишем в него же, чтобы они остались связаны. Копия прежнего
+// содержимого лежит рядом до конца записи и остаётся на диске, если вернуть его не получилось.
+async function overwriteKeepingLinks(tempPath: string, targetPath: string): Promise<void> {
+  const backup = join(dirname(targetPath), `backup-${randomBytes(4).toString('hex')}${extname(targetPath)}`)
+  await copyFile(targetPath, backup, constants.COPYFILE_EXCL)
+  await flushToDisk(backup)
+  try {
+    await copyFile(tempPath, targetPath)
+    await flushToDisk(targetPath)
+  } catch (error) {
+    await copyFile(backup, targetPath)
+    await unlink(backup)
     throw error
   }
+  await unlink(backup).catch(() => undefined)
+  await unlink(tempPath).catch(() => undefined)
+}
+
+async function removeWithRetry(filePath: string): Promise<boolean> {
+  for (const delay of [0, 100, 400]) {
+    await pause(delay)
+    try {
+      await unlink(filePath)
+      return true
+    } catch {
+      /* повторяем */
+    }
+  }
+  return false
 }
 
 function resultFromError(filePath: string, error: unknown): WriteResult {
@@ -284,7 +357,7 @@ function samePath(a: string, b: string): boolean {
   return process.platform === 'linux' ? left === right : left.toLowerCase() === right.toLowerCase()
 }
 
-async function pathExists(filePath: string): Promise<boolean> {
+export async function pathExists(filePath: string): Promise<boolean> {
   try {
     await stat(filePath)
     return true
@@ -293,32 +366,86 @@ async function pathExists(filePath: string): Promise<boolean> {
   }
 }
 
-export async function writeTrack(job: WriteJob): Promise<WriteResult> {
-  const dest = job.targetPath && !samePath(job.targetPath, job.path) ? job.targetPath : job.path
-  const moved = !samePath(dest, job.path)
-  const tempPath = join(dirname(dest), `.${basename(dest)}.${randomBytes(4).toString('hex')}.tmp`)
+// Символическая ссылка: теги пишутся в файл, на который она указывает, а переименовывается сама ссылка.
+async function writeThroughLink(job: WriteJob): Promise<WriteResult> {
   try {
-    await access(job.path, constants.R_OK | constants.W_OK)
-    if (moved && (await pathExists(dest))) {
+    const real = await realpath(job.path)
+    const dest = job.targetPath && resolve(job.targetPath) !== resolve(job.path) ? job.targetPath : null
+    const recase = dest !== null && samePath(dest, job.path)
+    if (dest && !recase && (await lstat(dest).then(() => true, () => false))) {
       return { path: job.path, ok: false, code: 'invalid', error: 'Файл с таким именем уже есть' }
     }
+    const written = await writeTrack({ ...job, path: real, targetPath: undefined }, { type: mimeFor(job.path) })
+    if (!written.ok || !dest) return { ...written, path: job.path }
+    try {
+      // В той же папке переименовываем саму ссылку: в Windows для этого не нужны права на создание ссылок.
+      if (recase || resolve(dirname(dest)) === resolve(dirname(job.path))) {
+        if (!recase && (await pathExists(dest))) throw new InputError('Файл с таким именем уже есть')
+        await rename(job.path, dest)
+      } else {
+        // относительная ссылка после переноса в другую папку указывала бы не туда
+        await mkdir(dirname(dest), { recursive: true })
+        await symlink(real, dest)
+        await unlink(job.path).catch(async (error) => {
+          await unlink(dest).catch(() => undefined)
+          throw error
+        })
+      }
+    } catch {
+      return { path: job.path, ok: false, code: 'locked', error: 'Теги записаны, имя не изменено' }
+    }
+    return { path: job.path, savedPath: dest, ok: true }
+  } catch (error) {
+    return resultFromError(job.path, error)
+  }
+}
+
+/** copy: записать в новый файл по выбору пользователя, исходный не трогать. */
+export async function writeTrack(job: WriteJob, { copy = false, type = '' } = {}): Promise<WriteResult> {
+  if (!copy && (await lstat(job.path).then((info) => info.isSymbolicLink(), () => false))) return writeThroughLink(job)
+  const dest = job.targetPath && resolve(job.targetPath) !== resolve(job.path) ? job.targetPath : job.path
+  // другое имя того же файла: только регистр на Windows и macOS
+  const recase = dest !== job.path && samePath(dest, job.path)
+  const moved = dest !== job.path && !recase
+  const written = recase ? job.path : dest
+  // имя временного файла не зависит от имени трека: длинное имя не упирается в предел файловой системы
+  const tempPath = join(dirname(dest), `.mte-${randomBytes(8).toString('hex')}.tmp`)
+  try {
+    await access(job.path, copy ? constants.R_OK : constants.R_OK | constants.W_OK)
+    if (moved && !copy && (await pathExists(dest))) {
+      return { path: job.path, ok: false, code: 'invalid', error: 'Файл с таким именем уже есть' }
+    }
+    // на чувствительном к регистру томе это может быть другой файл
+    if (recase && (await pathExists(dest)) && (await stat(dest)).ino !== (await stat(job.path)).ino) {
+      return { path: job.path, ok: false, code: 'invalid', error: 'Файл с таким именем уже есть' }
+    }
+    // папка из операторов может ещё не существовать
+    if (moved) await mkdir(dirname(dest), { recursive: true })
     await copyFile(job.path, tempPath)
-    const file = File.createFromPath(tempPath, mimeFor(job.path))
+    const file = File.createFromPath(tempPath, type || mimeFor(job.path))
     try {
       applyPatch(file, job)
       file.save()
     } finally {
       file.dispose()
     }
-    await replaceOriginal(tempPath, dest)
-    if (moved) {
+    await flushToDisk(tempPath)
+    if (moved && !copy) await placeNew(tempPath, dest)
+    else if (!moved && (await stat(job.path)).nlink > 1) await overwriteKeepingLinks(tempPath, written)
+    else await replaceOriginal(tempPath, written)
+    if (recase) {
       try {
-        await unlink(job.path)
+        await rename(job.path, dest)
       } catch {
-        return { path: job.path, savedPath: dest, ok: false, code: 'locked', error: 'Новый файл записан, исходный не удалён' }
+        return { path: job.path, ok: false, code: 'locked', error: 'Теги записаны, имя не изменено' }
       }
     }
-    return moved ? { path: job.path, savedPath: dest, ok: true } : { path: job.path, ok: true }
+    if (moved && !copy && !(await removeWithRetry(job.path))) {
+      // старый файл не удаляется — убираем новый, чтобы не остался дубликат
+      if (await removeWithRetry(dest)) return { path: job.path, ok: false, code: 'locked', error: 'Файл занят другой программой' }
+      return { path: job.path, savedPath: dest, ok: false, code: 'locked', error: 'Новый файл записан, исходный не удалён' }
+    }
+    return dest !== job.path ? { path: job.path, savedPath: dest, ok: true } : { path: job.path, ok: true }
   } catch (error) {
     await unlink(tempPath).catch(() => undefined)
     return resultFromError(job.path, error)

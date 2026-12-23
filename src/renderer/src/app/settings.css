@@ -55,10 +55,6 @@
   overflow: hidden;
   translate: none;
   background: var(--surface);
-  transition:
-    width 300ms var(--ease-panel),
-    max-width 300ms var(--ease-panel),
-    height 300ms var(--ease-panel);
 }
 
 [data-slot="dialog-content"].settings-window.is-max {
@@ -68,12 +64,16 @@
 }
 
 [data-slot="dialog-content"].settings-window[data-state="open"] {
-  animation: cmd-in 180ms var(--ease) both;
-  animation-fill-mode: backwards;
+  /* Только прозрачность: при масштабировании и смене размера подписи кнопок дёргались по вертикали. */
+  animation: st-fade-in 180ms var(--ease) backwards;
 }
 
 [data-slot="dialog-content"].settings-window[data-state="closed"] {
-  animation: cmd-out 140ms ease both;
+  animation: st-fade-in 140ms ease reverse both;
+}
+
+@keyframes st-fade-in {
+  from { opacity: 0; }
 }
 
 .st-shell {
@@ -303,6 +303,19 @@
 
 .st-scroll { flex: 1; min-height: 0; z-index: 1; }
 
+/* Ползунок стоит ровно посередине правого поля, а по высоте совпадает с краями карточек.
+   Центрируется внутри направляющей, поэтому при наведении расширяется в обе стороны. */
+.settings-window .st-scroll .cmd-rail-y {
+  top: var(--st-pad);
+  right: calc((var(--st-pad) - var(--sb-rail)) / 2);
+  bottom: var(--st-pad);
+}
+
+/* У списка вкладок поле 18px, а первая вкладка начинается от самого верха. */
+.settings-window .st-nav-scroll .cmd-rail-y { top: 0; right: 3px; bottom: 18px; }
+
+.settings-window .cmd-thumb-y { right: 0; left: 0; margin-inline: auto; }
+
 /* Содержимое под шапкой — тёмная карточка, как основной блок главного окна: скругление и отступ от краёв окна.
    Скругление концентрично окну: радиус окна минус отступ. */
 /* При прокрутке сверху у содержимого и списка вкладок только тень, без линии-разделителя 1px (как в основном окне). */
@@ -432,6 +445,7 @@
 .st-title .hint-host { display: inline-flex; }
 
 .st-hint {
+  white-space: pre-line;
   color: var(--muted);
   font-size: var(--fs-sm);
   line-height: 16px;
@@ -574,9 +588,9 @@
   transition: transform 180ms var(--ease-panel);
 }
 
-.st-switch.on { background: var(--accent); }
+.st-switch[data-state="checked"] { background: var(--accent); }
 
-.st-switch.on span { transform: translateX(14px); }
+.st-switch[data-state="checked"] span { transform: translateX(14px); }
 
 .st-switch:focus-visible,
 .st-key:focus-visible,
@@ -733,3 +747,12 @@
 }
 
 .st-help:hover { color: var(--text); }
+
+.st-choice { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--muted); }
+
+/* Select в строке настроек: тот же, что на вкладке «Экспорт», фиксированной ширины. */
+.st-select { display: flex; flex: none; width: 140px; }
+
+/* Шаблоны переименования: название, маска, папка. */
+.st-op.st-tpl { grid-template-columns: 140px minmax(0, 1fr) minmax(0, 0.7fr) 28px; }
+.st-op.st-tpl.st-edit { grid-template-columns: 140px minmax(0, 1fr) minmax(0, 0.7fr) auto; }

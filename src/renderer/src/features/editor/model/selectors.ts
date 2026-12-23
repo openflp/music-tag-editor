@@ -1,4 +1,6 @@
 // Кэшируемые выборки из состояния редактора: планы записи, число изменённых файлов, выбранные треки.
+import { dirsOf } from '@/features/editor/lib/folders'
+import { recentKey } from '@/features/editor/lib/recent-folders'
 import type { CoverArt, TrackTags, WriteJob } from '@shared/types'
 import { candidatesFor, loadFullCover, plainCover } from '@/entities/track/cover-cache'
 import { numberingActive, preparePlan, trackDirty, type PlanState } from '@shared/plan'
@@ -11,6 +13,8 @@ import { bulkOf, foldersFor, groupFor, groupTracks, planOf, planState, scoped } 
 export async function withFullCovers(jobs: WriteJob[], tracks: TrackVm[]): Promise<{ send: WriteJob[]; full: Map<string, CoverArt | null> }> {
   const full = new Map<string, CoverArt | null>()
   const send: WriteJob[] = []
+  // Одинаковые обложки — один объект на весь пакет: structured clone передаёт его через IPC один раз.
+  const shared = new Map<string, CoverArt>()
   for (const job of jobs) {
     const cover = job.cover
     if (!cover) {
@@ -19,7 +23,10 @@ export async function withFullCovers(jobs: WriteJob[], tracks: TrackVm[]): Promi
     }
     const resolved = cover.lazy ? await loadFullCover(cover, candidatesFor(tracks, cover)) : cover
     full.set(job.path, resolved)
-    send.push({ ...job, cover: plainCover(resolved) })
+    const key = `${resolved.mime}\n${resolved.dataBase64}`
+    let plain = shared.get(key)
+    if (!plain) shared.set(key, (plain = plainCover(resolved)))
+    send.push({ ...job, cover: plain })
   }
   return { send, full }
 }
@@ -39,9 +46,11 @@ const PLAN_INPUT_KEYS = [
   'sharedCover',
   'fileMask',
   'fileDir',
+  'fileClean',
   'fileAll',
   'fileNumbers',
-  'fileNumberSeed'
+  'fileNumberSeed',
+  'fileApplied'
 ] as const
 
 // planState читает ещё и настройки (нумерация, токены) — их смена должна сбрасывать кэш.
@@ -131,9 +140,11 @@ function cachedPlan(state: PlanInputs): PlanState {
       sharedCover: state.sharedCover,
       fileMask: state.fileMask,
       fileDir: state.fileDir,
+      fileClean: state.fileClean,
       fileAll: state.fileAll,
       fileNumbers: state.fileNumbers,
-      fileNumberSeed: state.fileNumberSeed
+      fileNumberSeed: state.fileNumberSeed,
+      fileApplied: state.fileApplied
     },
     version: prefsVersion,
     plan
@@ -143,6 +154,46 @@ function cachedPlan(state: PlanInputs): PlanState {
 
 export function editorPlan(state: EditorState): PlanState {
   return cachedPlan(scoped(state))
+}
+
+// buildJob на каждый файл — самое дорогое в боковой панели. Трек и план неизменяемы, поэтому ответ
+// для той же пары объектов не меняется: при догрузке и перерисовках считаются только новые файлы.
+const dirtyMemo = new WeakMap<PlanState, WeakMap<TrackVm, boolean>>()
+
+export function isTrackDirty(track: TrackVm, plan: PlanState): boolean {
+  let known = dirtyMemo.get(plan)
+  if (!known) dirtyMemo.set(plan, (known = new WeakMap()))
+  let value = known.get(track)
+  if (value === undefined) known.set(track, (value = trackDirty(planOf(track), plan)))
+  return value
+}
+
+// Планы неактивных папок живут между пачками: дописанные в конец файлы не меняют план, пока нет нумерации.
+type GroupPlan = { bulk: unknown; selected: readonly string[]; version: number; tracks: TrackVm[]; plan: PlanState }
+
+const groupPlans = new Map<string, GroupPlan>()
+
+function groupPlan(state: EditorState, group: string): PlanState {
+  const tracks = groupTracks(state, group)
+  const bulk = state.parked[group]
+  const cache = groupPlans.get(group)
+  if (
+    cache &&
+    cache.bulk === bulk &&
+    cache.selected === state.selected &&
+    cache.version === prefsVersion &&
+    !cache.plan.fileName?.numbers &&
+    sameTrackPrefix(cache.tracks, tracks)
+  ) {
+    const added = tracks.slice(cache.tracks.length)
+    if (!added.length || !numberingActive(added.map(planOf), cache.plan)) {
+      cache.tracks = tracks
+      return cache.plan
+    }
+  }
+  const plan = planState({ ...state, ...bulkOf(state, group), tracks })
+  groupPlans.set(group, { bulk, selected: state.selected, version: prefsVersion, tracks, plan })
+  return plan
 }
 
 let plansCache: { inputs: unknown[]; lookup: (path: string) => PlanState } | null = null
@@ -158,7 +209,7 @@ export function trackPlans(state: EditorState): (path: string) => PlanState {
     if (group === state.active) return current
     let plan = others.get(group)
     if (!plan) {
-      plan = planState({ ...state, ...bulkOf(state, group), tracks: groupTracks(state, group) })
+      plan = groupPlan(state, group)
       others.set(group, plan)
     }
     return plan
@@ -176,9 +227,25 @@ export function dirtyFolders(state: EditorState): ReadonlySet<string> {
   const value = new Set<string>()
   for (const track of state.tracks) {
     const group = groupFor(state, track.path)
-    if (!value.has(group) && trackDirty(planOf(track), lookup(track.path))) value.add(group)
+    if (!value.has(group) && isTrackDirty(track, lookup(track.path))) value.add(group)
   }
   foldersDirtyCache = { lookup, tracks: state.tracks, value }
+  return value
+}
+
+let treeDirtyCache: { lookup: (path: string) => PlanState; tracks: TrackVm[]; folders: readonly string[]; value: ReadonlySet<string> } | null = null
+
+/** Для отметок в дереве: все папки (корни и подпапки), внутри которых есть несохранённые изменения. */
+export function dirtyTreeDirs(state: EditorState): ReadonlySet<string> {
+  const lookup = trackPlans(state)
+  const cache = treeDirtyCache
+  if (cache && cache.lookup === lookup && cache.tracks === state.tracks && cache.folders === state.folders) return cache.value
+  const value = new Set<string>()
+  for (const track of state.tracks) {
+    if (!isTrackDirty(track, lookup(track.path))) continue
+    for (const dir of dirsOf(track.path, state.folders, recentKey)) value.add(dir)
+  }
+  treeDirtyCache = { lookup, tracks: state.tracks, folders: state.folders, value }
   return value
 }
 
@@ -239,7 +306,7 @@ export function draftCount(input: Pick<EditorState, 'tracks' | 'folders' | 'grou
 
 let dirtyCache: { plan: PlanState; tracks: TrackVm[]; value: number } | null = null
 
-export function dirtyCount(input: Pick<EditorState, 'tracks' | 'folders' | 'grouped' | 'active' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed'>): number {
+export function dirtyCount(input: Pick<EditorState, 'tracks' | 'folders' | 'grouped' | 'active' | 'selected' | 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied'>): number {
   const state = scoped(input)
   const plan = cachedPlan(state)
   if (dirtyCache && dirtyCache.plan === plan && dirtyCache.tracks === state.tracks) return dirtyCache.value

@@ -7,23 +7,23 @@ import { useI18n } from '@/shared/i18n'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 function isSettingsSection(value: unknown): value is SettingsSection {
-  return value === 'language' || value === 'shortcuts' || value === 'operators' || value === 'writing' || value === 'playback' || value === 'system' || value === 'updates'
+  return value === 'language' || value === 'shortcuts' || value === 'operators' || value === 'writing' || value === 'playback' || value === 'export' || value === 'system' || value === 'updates'
 }
 
-/** Диалог настроек: открывается из меню, палитры и по сочетанию клавиш (кнопки в заголовке больше нет). */
+/** Диалог настроек: открывается кнопкой в заголовке, из меню, палитры и по сочетанию клавиш. */
 export function SettingsHost() {
   const [open, setOpen] = useState(false)
-  const [section, setSection] = useState<SettingsSection>('language')
+  const [section, setSection] = useState<SettingsSection | undefined>(undefined)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!shortcutMatches('settings', event)) return
       event.preventDefault()
-      setSection('language')
+      setSection(undefined)
       setOpen((value) => !value)
     }
     const onOpen = (event: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : undefined
-      setSection(isSettingsSection(detail) ? detail : 'language')
+      setSection(isSettingsSection(detail) ? detail : undefined)
       setOpen(true)
     }
     window.addEventListener('keydown', onKey)

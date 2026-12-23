@@ -1,52 +1,28 @@
+import { ExportPane } from './ExportPane'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { shortcutMatches, type ShortcutId } from '@/features/settings/prefs'
+import { formatChord, shortcutOf, shortcutMatches, type ShortcutId } from '@/features/settings/prefs'
 import { coverSrc } from '@/entities/track/lib'
 import { selectionTracks, useEditor, type TrackVm } from '@/features/editor/model/store'
 import { APPLY_FIELDS, HISTORY_FIELDS, type HistoryField, type TagField } from '@shared/types'
-import { NAME_TOKENS } from '@shared/filename'
 import { sameValue, uniformField } from '@shared/plan'
-import { HoverCard } from 'radix-ui'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { SheetTabs } from './sheet-tabs'
 import { SHEET_TABS, useSheetTab } from '@/features/editor/lib/sheet-tab'
 import type { SheetTab } from '@shared/types'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
-import { CoverIcon, DownloadIcon, EyeIcon, FolderOpenIcon, ImageIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
-import { HelpButton, HelpTip } from '@/shared/ui/help-tip'
-import { FadeText } from '@/shared/ui/fade-text'
+import { CoverIcon, DownloadIcon, EyeIcon, ImageIcon, TrashIcon } from '@/shared/ui/icons'
 import { useCoverActions } from './cover-actions'
 import { hidePill, movePill } from '@/shared/ui/pill-group'
 import { TagTable, extraRows, type TagRow } from './TagTable'
 import { InfoPane } from './info-pane'
-import { ToolbarActions } from './toolbar-actions'
 import { getLocale, tr, useI18n } from '@/shared/i18n'
-import type { Pack } from '@shared/i18n'
 
 
 const TAB_SHORTCUT: Record<SheetTab, ShortcutId> = {
   main: 'tabMain',
   detail: 'tabInfo',
   file: 'tabFile'
-}
-
-const TOKEN_KEY: Record<string, keyof Pack> = {
-  '%artist%': 'fieldArtist',
-  '%title%': 'fieldTitle',
-  '%album%': 'fieldAlbum',
-  '%albumartist%': 'fieldAlbumArtist',
-  '%year%': 'fieldYear',
-  '%track%': 'fieldNumber',
-  '%disc%': 'fieldDiscShort',
-  '%genre%': 'fieldGenre',
-  '%filename%': 'tokenFile',
-  '%n%': 'fieldNumber'
-}
-
-function tokenLabel(pack: Pack, token: string): string {
-  const key = TOKEN_KEY[token]
-  const value = key ? pack[key] : token
-  return typeof value === 'string' ? value : token
 }
 
 function TrackCover() {
@@ -114,17 +90,7 @@ export function MetadataForm() {
   const history = useEditor((state) => state.history)
   const saving = useEditor((state) => state.saving)
   const setField = useEditor((state) => state.setField)
-  const applyCover = useEditor((state) => state.applyCover)
-  const fileMask = useEditor((state) => state.fileMask)
-  const fileDir = useEditor((state) => state.fileDir)
-  const fileAll = useEditor((state) => state.fileAll)
-  const setFileMask = useEditor((state) => state.setFileMask)
-  const setFileDir = useEditor((state) => state.setFileDir)
-  const setApplyScope = useEditor((state) => state.setApplyScope)
-  const pickFileDir = useEditor((state) => state.pickFileDir)
-  const maskRef = useRef<HTMLInputElement>(null)
   const [tab, setTab] = useSheetTab()
-  const everywhere = fileAll && applyCover && APPLY_FIELDS.every((field) => applyAll[field])
 
   useEffect(() => {
     const onSheet = (event: Event) => {
@@ -244,20 +210,12 @@ export function MetadataForm() {
     text('lyrics', pack.infoLyrics, 'long'),
     ...extraRows(textField)
   ]
-  const formats = [...new Set(editable.map((track) => track.format))]
-
-  const putToken = (token: string) => {
-    const field = maskRef.current
-    const start = field?.selectionStart ?? fileMask.length
-    const end = field?.selectionEnd ?? start
-    const next = `${fileMask.slice(0, start)}${token}${fileMask.slice(end)}`
-    setFileMask(next)
-    const caret = start + token.length
-    requestAnimationFrame(() => {
-      field?.focus()
-      field?.setSelectionRange(caret, caret)
-    })
+  const tabHint = (id: SheetTab, [ru, en]: [string, string]) => {
+    const text = String(getLocale()).startsWith('ru') ? ru : en
+    const chord = shortcutOf(TAB_SHORTCUT[id])
+    return chord ? `${text} · ${formatChord(chord)}` : text
   }
+  const formats = [...new Set(editable.map((track) => track.format))]
 
   return (
     <section className="stage">
@@ -271,6 +229,7 @@ export function MetadataForm() {
         onSelect={setTab}
         label={pack.tabs}
         moreLabel={pack.more}
+        hints={{ main: tabHint('main', ['Название, исполнитель, альбом, обложка', 'Title, artist, album, cover']), detail: tabHint('detail', ['Сведения о файле и звуке', 'File and audio details']), file: tabHint('file', ['Переименование, списки и конвертер', 'Renaming, lists and converter']) }}
       />
       <TabsContent value="main" className="groups main-pane">
         <TagTable cover={<TrackCover />} rows={rows} formats={formats} disabled={disabled} onChange={setField} />
@@ -278,101 +237,8 @@ export function MetadataForm() {
       <TabsContent value="detail" className="groups info-scroll">
         <InfoPane tracks={editable} />
       </TabsContent>
-      <TabsContent value="file" className="groups file-pane">
-        <ToolbarActions actions={[]} />
-        <section>
-          <div className="group-head">
-            <span className="group-title">
-              <span>{pack.forAllFiles}</span>
-              <HelpTip hint={pack.forAllFilesHint} />
-            </span>
-          </div>
-          <div className="export-scope">
-            <span id="apply-everywhere">{pack.applyEverywhere}</span>
-            <button
-              type="button"
-              role="switch"
-              className={everywhere ? 'st-switch on' : 'st-switch'}
-              aria-checked={everywhere}
-              aria-labelledby="apply-everywhere"
-              disabled={disabled}
-              onClick={() => setApplyScope(!everywhere)}
-            >
-              <span />
-            </button>
-          </div>
-        </section>
-        <section>
-          <div className="group-head">
-            <span className="group-title">
-              <span>{pack.fileName}</span>
-              <HoverCard.Root openDelay={200} closeDelay={160}>
-                <HoverCard.Trigger asChild>
-                  <HelpButton aria-label={pack.fileNameHelp} />
-                </HoverCard.Trigger>
-                <HoverCard.Portal>
-                  <HoverCard.Content className="file-help" side="bottom" align="start" sideOffset={6} data-no-track-nav="">
-                    <p>{pack.fileNameBody}</p>
-                    <div className="file-tokens">
-                      {NAME_TOKENS.map((item) => (
-                        <button key={item.token} type="button" className="mask-token" disabled={disabled} onClick={() => putToken(item.token)}>
-                          <span>{tokenLabel(pack, item.token)}</span>
-                          <b>{item.token}</b>
-                        </button>
-                      ))}
-                    </div>
-                  </HoverCard.Content>
-                </HoverCard.Portal>
-              </HoverCard.Root>
-            </span>
-          </div>
-          <div className="group-card">
-            <div className="form-row">
-              <label className="form-label" htmlFor="file-mask">{pack.mask}</label>
-              <div className="fld">
-                <input
-                  ref={maskRef}
-                  id="file-mask"
-                  value={fileMask}
-                  disabled={disabled}
-                  placeholder={pack.keepName}
-                  spellCheck={false}
-                  onChange={(event) => setFileMask(event.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-        <section>
-          <div className="group-head">
-            <span className="group-title">
-              <span>{pack.folder}</span>
-              <HelpTip hint={pack.folderHint} />
-            </span>
-          </div>
-          <div className="group-card">
-            <div className="form-row file-folder-row">
-              <span className="form-label">{pack.where}</span>
-              <Hint className="file-path-tip" label={fileDir || pack.beside}>
-                <span className="file-path">
-                  <FadeText>{fileDir || pack.beside}</FadeText>
-                </span>
-              </Hint>
-              <div className="file-actions">
-                <Hint label={pack.pickFolder} align="end">
-                  <button type="button" className="icon-btn" aria-label={pack.pickFolder} disabled={saving} onClick={() => void pickFileDir()}>
-                    <FolderOpenIcon />
-                  </button>
-                </Hint>
-                <Hint label={pack.resetFolder} align="end">
-                  <button type="button" className="icon-btn" aria-label={pack.resetFolder} disabled={saving || !fileDir} onClick={() => setFileDir('')}>
-                    <RestoreIcon />
-                  </button>
-                </Hint>
-              </div>
-            </div>
-          </div>
-        </section>
+      <TabsContent value="file" className="groups info-scroll">
+        <ExportPane disabled={disabled} />
       </TabsContent>
       </Tabs>
     </section>

@@ -30,7 +30,7 @@
 !include LogicLib.nsh
 !include nsDialogs.nsh
 
-; --- язык по умолчанию: прежний выбор при обновлении, иначе язык интерфейса Windows ---
+; --- язык по умолчанию: прежний выбор при обновлении, иначе английский ---
 
 !macro customInit
   StrCpy $MteLocale "en"
@@ -39,10 +39,6 @@
   StrCpy $MteOptDesktop 1
   StrCpy $MteOptStart 1
   StrCpy $MteUsePage 0
-  System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
-  ${If} $0 = 1049
-    StrCpy $MteLocale "ru"
-  ${EndIf}
   ClearErrors
   FileOpen $0 "$INSTDIR\install-locale.txt" r
   ${IfNot} ${Errors}

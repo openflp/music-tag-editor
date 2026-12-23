@@ -52,6 +52,7 @@ function CommandDialog({
           className
         )}
         showCloseButton={showCloseButton}
+        overlayClassName="scrim-command"
       >
         {children}
       </DialogContent>

@@ -1,5 +1,7 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, type ErrorInfo, type ReactNode, type RefObject } from 'react'
 import { useI18n } from '@/shared/i18n'
+import { AxisScroll } from '@/shared/ui/axis-scroll'
+import { restartInSafeMode } from './safe-mode'
 
 /** Описание сбоя, отображаемое на экране ошибки: краткое сообщение и стек вызовов. */
 export interface CrashInfo {
@@ -37,7 +39,11 @@ export function CrashScreen({ info }: { info: CrashInfo }) {
         <h1>{pack.crashTitle}</h1>
         <p>{pack.crashLead}</p>
         <h2>{pack.crashDetails}</h2>
-        <pre className="crash-details">{details}</pre>
+        <AxisScroll className="crash-scroll" watch={details} shade>
+          {(ref) => (
+            <pre ref={ref as RefObject<HTMLPreElement | null>} className="crash-details" tabIndex={0}>{details}</pre>
+          )}
+        </AxisScroll>
         <div className="crash-actions">
           <button
             type="button"
@@ -48,6 +54,9 @@ export function CrashScreen({ info }: { info: CrashInfo }) {
             }}
           >
             {pack.crashReload}
+          </button>
+          <button type="button" className="btn" onClick={restartInSafeMode}>
+            {pack.crashSafeMode}
           </button>
           <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openIssues(reportText({ message, stack: info.stack }))}>
             {pack.crashReport}

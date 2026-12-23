@@ -132,7 +132,7 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
         { path: filePath, patch: {}, rhythm: { bpm: result.bpm, initialKey: result.initialKey } }
       ])
       if (!written?.ok) throw new Error(written?.error || 'write')
-      noteRhythm(filePath, result.bpm, result.initialKey)
+      useEditor.getState().rhythmSaved(filePath, result.bpm, result.initialKey)
       useEditor.getState().notify({ kind: 'ok', text: getPack().rhythmSaved })
     } catch (reason) {
       console.error(reason)
@@ -141,7 +141,7 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
     } finally {
       setSaving(false)
     }
-  }, [filePath, noteRhythm, result, saving])
+  }, [filePath, result, saving])
 
   const scaleBpm = useCallback(
     (factor: number) => {

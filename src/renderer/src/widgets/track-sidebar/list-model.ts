@@ -1,14 +1,37 @@
 // Модель списка треков: константы вёрстки, типы строк, сортировка и вспомогательные функции окна виртуализации.
-import { editorPlan, type TrackVm } from '@/features/editor/model/store'
+import { editorPlan, isTrackDirty, type TrackVm } from '@/features/editor/model/store'
 import { type TreeRow } from '@/features/editor/lib/folders'
-import { trackDirty } from '@shared/plan'
 
 export type SideSort = 'open' | 'name' | 'title' | 'artist' | 'created' | 'modified' | 'duration'
+
+const SORT_KEY = 'sidebar.sort'
+
+const SORTS: readonly SideSort[] = ['open', 'name', 'title', 'artist', 'created', 'modified', 'duration']
+
+export function readSort(): SideSort {
+  try {
+    const raw = localStorage.getItem(SORT_KEY) as SideSort | null
+    return raw && SORTS.includes(raw) ? raw : 'open'
+  } catch {
+    return 'open'
+  }
+}
+
+export function writeSort(sort: SideSort): void {
+  try {
+    localStorage.setItem(SORT_KEY, sort)
+  } catch {
+    // хранилище недоступно: сортировка живёт до перезапуска
+  }
+}
 
 export const ROW = 32
 
 // Отступ одного уровня вложенности задаёт CSS (--tree-indent): от него зависят и шаг направляющих линий.
-export const indentOf = (depth: number): string => `calc(${depth} * var(--tree-indent))`
+// Горизонтальной прокрутки нет, поэтому глубже MAX_INDENT отступ не растёт: иначе названиям не остаётся места.
+export const MAX_INDENT = 8
+
+export const indentOf = (depth: number): string => `calc(${Math.min(depth, MAX_INDENT)} * var(--tree-indent))`
 
 export const OVERSCAN = 24
 
@@ -17,18 +40,6 @@ export const STICKY_MAX = 6
 
 // прикреплённые папки не занимают больше трети высоты списка (в низком окне их меньше, чем STICKY_MAX)
 export const STICKY_SHARE = 3
-
-// Горизонтальная прокрутка дерева: минимальная ширина содержимого считается по глубине вложенности.
-// TREE_INDENT совпадает с --tree-indent в стилях, FOLDER_CHROME — шеврон, отступы, точка и счётчик строки папки,
-// NAME_CAP ограничивает вклад длинного имени (иначе одна длинная папка растягивала бы весь список),
-// TRACK_MIN — минимум для строки файла (обложка и текст).
-export const TREE_INDENT = 20
-
-export const FOLDER_CHROME = 100
-
-export const NAME_CAP = 180
-
-export const TRACK_MIN = 160
 
 // окно строк двигается шагами по WINDOW_STEP, а не на каждую строку
 export const WINDOW_STEP = 4
@@ -63,6 +74,33 @@ export type ListMotion = {
   defer: boolean
 }
 
+export type TreePosition = { pos: number; size: number }
+
+// Позиция строки среди соседей одного родителя (aria-posinset и aria-setsize).
+export function treePositions(rows: readonly { id: string; depth: number }[]): Map<string, TreePosition> {
+  const result = new Map<string, TreePosition>()
+  const open: string[][] = []
+  const close = (depth: number): void => {
+    while (open.length > depth) {
+      const group = open.pop()
+      group?.forEach((id, index) => result.set(id, { pos: index + 1, size: group.length }))
+    }
+  }
+  for (const row of rows) {
+    close(row.depth + 1)
+    while (open.length <= row.depth) open.push([])
+    open[row.depth]!.push(row.id)
+  }
+  close(0)
+  return result
+}
+
+// Прежний порядок для уже показанных файлов; новые идут в конец в своём порядке.
+export function holdOrder<T extends { path: string }>(sorted: readonly T[], previous: readonly string[]): T[] {
+  const place = new Map(previous.map((path, index) => [path, index]))
+  return [...sorted].sort((left, right) => (place.get(left.path) ?? previous.length) - (place.get(right.path) ?? previous.length))
+}
+
 export function samePaths(left: readonly string[], right: readonly string[]): boolean {
   if (left === right) return true
   if (left.length !== right.length) return false
@@ -74,6 +112,13 @@ export function sameFiles(left: readonly string[], right: readonly string[]): bo
   if (left.length !== right.length) return false
   const known = new Set(left)
   return right.every((path) => known.has(path))
+}
+
+// Свернули или раскрыли ровно одну папку (такие изменения анимирует useFolderMorph).
+export function toggledOne(previous: readonly string[], next: readonly string[]): boolean {
+  if (Math.abs(previous.length - next.length) !== 1) return false
+  const [short, long] = previous.length < next.length ? [previous, next] : [next, previous]
+  return short.every((dir) => long.includes(dir))
 }
 
 export function viewportRows(list: HTMLElement | null): { first: number; last: number } {
@@ -91,26 +136,6 @@ export function placeExits(visible: Row[], exits: readonly ExitRow[], above: num
     rows.splice(at, 0, { row: exit.row, leaving: true })
   }
   return rows
-}
-
-let textCtx: CanvasRenderingContext2D | null | undefined
-
-const textCache = new Map<string, number>()
-
-// Ширина текста без вставки в DOM: нужна, чтобы оценить ширину дерева, не рисуя строки за пределами окна виртуализации.
-export function textWidth(text: string, font: string): number {
-  const key = `${font}|${text}`
-  const hit = textCache.get(key)
-  if (hit !== undefined) return hit
-  if (textCtx === undefined) textCtx = document.createElement('canvas').getContext('2d')
-  let width = text.length * 8
-  if (textCtx) {
-    textCtx.font = font
-    width = textCtx.measureText(text).width
-  }
-  if (textCache.size > 5000) textCache.clear()
-  textCache.set(key, width)
-  return width
 }
 
 function fileLabel(path: string): string {
@@ -148,7 +173,7 @@ export function toView(track: TrackVm) {
 }
 
 export function isDirty(track: TrackVm, plan: ReturnType<typeof editorPlan>): boolean {
-  return trackDirty(toView(track), plan)
+  return isTrackDirty(track, plan)
 }
 
 // Tracks without an artist go last instead of first.

@@ -1,6 +1,5 @@
 const SIDEBAR_OPEN_KEY = 'mte.layout.sidebarOpen'
 const PLAYER_OPEN_KEY = 'mte.layout.playerOpen'
-const RIGHT_PANEL_OPEN_KEY = 'mte.layout.rightPanelOpen'
 const SIDEBAR_WIDTH_KEY = 'mte.layout.sidebarWidth'
 
 export const SIDEBAR_WIDTH_DEFAULT = 300
@@ -42,15 +41,6 @@ export function readPlayerOpen(): boolean {
 export const writePlayerOpen = (open: boolean): void => writeFlag(PLAYER_OPEN_KEY, open)
 
 // Правая панель без записи закрыта.
-export function readRightPanelOpen(): boolean {
-  try {
-    return localStorage.getItem(RIGHT_PANEL_OPEN_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export const writeRightPanelOpen = (open: boolean): void => writeFlag(RIGHT_PANEL_OPEN_KEY, open)
 
 // Raw value: SidebarResizer clamps it to its own min/max on mount.
 export function readSidebarWidth(): number {

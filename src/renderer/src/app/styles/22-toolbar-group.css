@@ -1,0 +1,11 @@
+/* Виджет ToolbarGroup: кнопки toolbar в той же пилюле, что и кнопки обложки (.pill-group).
+   Кнопки обёрнуты подсказкой (.hint-host), поэтому селекторы потомков, а не прямых детей. */
+.toolbar-group { flex: none; align-items: center; }
+.toolbar-group .hint-host { display: flex; flex: none; }
+.track-head.with-toolbar .head-actions .toolbar-group .icon-btn { position: relative; z-index: 1; width: 28px; height: 20px; border-radius: var(--r-pill); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
+.track-head.with-toolbar .head-actions .toolbar-group .icon-btn:not(:disabled):is(:hover, :focus-visible) { color: var(--on-accent); box-shadow: none; outline: none; }
+.track-head.with-toolbar .head-actions .toolbar-group .icon-btn:not(:disabled):active { scale: 0.92; }
+/* Открытое меню («…» или история) остаётся заметным, когда курсор ушёл в само меню. */
+.track-head.with-toolbar .head-actions .toolbar-group .icon-btn:is([data-state="open"], [aria-expanded="true"]):not(:hover, :focus-visible) { background: var(--fill-3); color: var(--text); }
+.track-head.with-toolbar .head-actions .toolbar-group .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
+.toolbar-group .copy-swap:is(:hover, :focus-visible) .copy-swap-icon { color: var(--on-accent); }

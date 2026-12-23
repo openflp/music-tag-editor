@@ -30,7 +30,7 @@ type MenuChrome = {
   onTogglePlayer: () => void
 }
 
-function openSettings(section: SettingsSection): void {
+function openSettings(section?: SettingsSection): void {
   window.dispatchEvent(new CustomEvent('mte-open-settings', { detail: section }))
 }
 
@@ -51,7 +51,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
   const saveAll = useEditor((state) => state.requestSave)
   const requestClear = useEditor((state) => state.requestClear)
   const loading = useEditor((state) => state.loading)
-  const refresh = useEditor((state) => state.refresh)
+  const rescan = useEditor((state) => state.rescan)
   const cancelLoad = useEditor((state) => state.cancelLoad)
   const revealCurrent = useEditor((state) => state.revealCurrent)
   const openCurrent = useEditor((state) => state.openCurrent)
@@ -63,6 +63,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
   const removeSelected = useEditor((state) => state.removeSelected)
   const requestPlay = useEditor((state) => state.requestPlay)
   const requestClose = useEditor((state) => state.requestClose)
+  const requestReload = useEditor((state) => state.requestReload)
   const goFileHistory = useEditor((state) => state.goFileHistory)
   const trackCount = useEditor((state) => state.tracks.length)
   const selectedCount = useEditor((state) => state.selected.length)
@@ -126,7 +127,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
         </MenubarItem>
         <MenubarItem
           disabled={loading ? false : noTracks || busy}
-          onSelect={() => (loading ? cancelLoad() : void refresh())}
+          onSelect={() => (loading ? cancelLoad() : void rescan())}
         >
           <RefreshStopIcon stop={loading} />
           <span className={loading ? 'swap-label is-stop' : 'swap-label'}>
@@ -179,7 +180,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           {pack.redo}
           <MenuKey id="redo" />
         </MenubarItem>
-        <MenubarItem disabled={!canUndo} onSelect={requestReset}>
+        <MenubarItem disabled={!canUndo} onSelect={() => requestReset()}>
           <RestoreIcon />
           {pack.undoAll}
           <MenuKey id="undoAll" />
@@ -211,7 +212,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           {pack.searchCommands}
           <MenuKey id="palette" />
         </MenubarItem>
-        <MenubarItem onSelect={() => openSettings('language')}>
+        <MenubarItem onSelect={() => openSettings()}>
           <SettingsIcon />
           {pack.settings}
           <MenuKey id="settings" />
@@ -296,7 +297,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           <MenuKey id="onTop" />
         </MenubarCheckboxItem>
         <MenubarSeparator />
-        <MenubarItem onSelect={() => void window.musicTagEditor?.reloadWindow()}>
+        <MenubarItem onSelect={requestReload}>
           <ReloadIcon />
           {pack.nativeReload}
           <MenuKey id="reload" />

@@ -17,15 +17,7 @@ export type EditActions = {
   canSelectAll: boolean
 }
 
-const hosts = new WeakMap<HTMLElement, () => EditActions>()
 const TEXT = new Set(['text', 'search', 'url', 'tel', 'password', 'email', 'number'])
-
-export function registerEditHost(el: HTMLElement, get: () => EditActions): () => void {
-  hosts.set(el, get)
-  return () => {
-    hosts.delete(el)
-  }
-}
 
 function command(name: string, value?: string): void {
   document.execCommand(name, false, value)
@@ -191,8 +183,6 @@ export function editHitFrom(target: EventTarget | null): EditHit | null {
   let node: Node | null = target instanceof Node ? target : null
   while (node) {
     if (node instanceof HTMLElement) {
-      const host = hosts.get(node)
-      if (host) return { actions: host(), field: node }
       if (!field && (node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement)) {
         const type = node instanceof HTMLInputElement ? (node.type || 'text').toLowerCase() : 'text'
         if (node instanceof HTMLTextAreaElement || TEXT.has(type)) field = node

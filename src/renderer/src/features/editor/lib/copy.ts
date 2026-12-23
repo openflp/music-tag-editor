@@ -9,7 +9,8 @@ export function pathsToCopy(anchor?: string): string[] {
   const wantedSet = new Set(wanted)
   const order = state.listOrder.length ? state.listOrder : state.tracks.map((track) => track.path)
   const ranked = order.filter((path) => wantedSet.has(path))
-  const rest = wanted.filter((path) => !ranked.includes(path))
+  const placed = new Set(ranked)
+  const rest = wanted.filter((path) => !placed.has(path))
   return [...ranked, ...rest]
 }
 

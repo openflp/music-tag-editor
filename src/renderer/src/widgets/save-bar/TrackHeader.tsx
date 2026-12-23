@@ -1,15 +1,19 @@
-// Шапка редактора (undo/redo, действия вкладки, «Сбросить» и «Применить») и название файла для titlebar.
-import { draftCount, dirtyCount, editorPlan, historyEntries, selectionTracks, useEditor } from '@/features/editor/model/store'
-import { shownTrackTitle, trackDirty } from '@shared/plan'
+// Шапка редактора (undo/redo, действия вкладки, «Сбросить | ⌄» и «Применить | ⌄») и название файла для titlebar.
+import { hasExportPlan, draftCount, dirtyCount, editorPlan, historyEntries, selectionTracks, useEditor } from '@/features/editor/model/store'
+import { fileName } from '@shared/filename'
+import { safeMode } from '@/app/safe-mode'
+import { trackDirty } from '@shared/plan'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
 import { TOOLBAR_SLOT_ID } from '@/widgets/metadata-form/toolbar-actions'
 import { CheckIcon, RedoIcon, RestoreIcon, UndoIcon } from '@/shared/ui/icons'
 import { ariaChord, formatChord, useShortcut } from '@/features/settings/prefs'
 import { useI18n } from '@/shared/i18n'
-import { hidePill, movePill } from '@/shared/ui/pill-group'
+import { ToolbarGroup } from '@/shared/ui/toolbar-group'
 import { HistoryButton } from './HistoryButton'
 import { useStartSave } from './save-state'
+import { planOf } from '@/features/editor/model/helpers'
+import { SplitButton } from '@/shared/ui/split-button'
 
 const APP_NAME = 'Music Tag Editor'
 
@@ -35,23 +39,11 @@ export function TrackTitle() {
   if (!first)
     return (
       <div className="head-title-row">
-        <span className="head-app-name">{APP_NAME}</span>
+        <span className="head-app-name">{safeMode ? `${APP_NAME} — ${pack.crashSafeMode}` : APP_NAME}</span>
       </div>
     )
-  const title =
-    picked.length === 1
-      ? shownTrackTitle(
-          {
-            path: first.path,
-            error: first.error,
-            original: first.original,
-            draft: first.draft,
-            originalCover: first.originalCover,
-            draftCover: first.draftCover
-          },
-          plan
-        )
-      : pack.selectedN(picked.length)
+  // в заголовке окна — имя файла на диске как есть, а не тег и не будущее имя после переименования
+  const title = picked.length === 1 ? fileName(first.path) : pack.selectedN(picked.length)
   return (
     <div className="head-title-row">
       <span className={fileDirty ? 'head-dirty on' : 'head-dirty'}>
@@ -81,16 +73,18 @@ export function TrackHeader() {
   const startSave = useStartSave()
   const liveDirty = useEditor((state) => dirtyCount(state))
   const drafts = useEditor((state) => draftCount(state))
+  const exportPlan = useEditor(hasExportPlan)
+  const picked = useEditor((state) => state.selected.length)
+  const currentEdited = useEditor((state) => {
+    const only = new Set(state.selected)
+    const plan = editorPlan(state)
+    return state.tracks.some((track) => only.has(track.path) && trackDirty(planOf(track), plan))
+  })
+  const currentLabel = picked > 1 ? pack.forSelected(picked) : pack.forCurrentFile
   return (
     <header className="track-head with-toolbar">
       <div className="head-actions" role="toolbar" aria-label={pack.fileOps}>
-        <div
-          className="pill-group toolbar-group"
-          onPointerOver={(event) => movePill(event.currentTarget, event.target)}
-          onPointerLeave={(event) => hidePill(event.currentTarget)}
-          onFocus={(event) => { if (event.target.matches(':focus-visible')) movePill(event.currentTarget, event.target) }}
-          onBlur={(event) => hidePill(event.currentTarget)}
-        >
+        <ToolbarGroup>
           <HistoryButton
             label={pack.undoKey}
             disabled={saving || !canUndo}
@@ -109,21 +103,37 @@ export function TrackHeader() {
             onOnce={redoOnce}
             onStep={(index) => redoTo(redoCount - 1 - index)}
           />
-        </div>
+        </ToolbarGroup>
         <span className="tool-sep" />
         <div id={TOOLBAR_SLOT_ID} className="toolbar-slot" />
-        <Hint label={undoAllTip} align="end">
-          <button type="button" className="tool-btn" aria-label={pack.undoAll} aria-keyshortcuts={ariaChord(undoAllKey) || undefined} onClick={reset} disabled={saving || drafts === 0}>
-            <RestoreIcon />
-            <span>{locale.startsWith('ru') ? 'Сбросить' : 'Reset'}</span>
-          </button>
-        </Hint>
-        <Hint label={saving ? pack.saving : pack.writeTagsKey} align="end">
-          <button type="button" className="tool-btn accent" aria-label={pack.writeTags} onClick={startSave} disabled={saving || liveDirty === 0}>
-            <CheckIcon />
-            <span>{locale.startsWith('ru') ? 'Применить' : 'Apply'}</span>
-          </button>
-        </Hint>
+        <SplitButton
+          label={pack.reset}
+          icon={<RestoreIcon />}
+          hint={undoAllTip}
+          title={pack.undoAll}
+          shortcut={ariaChord(undoAllKey) || undefined}
+          moreLabel={pack.resetScope}
+          disabled={saving || (drafts === 0 && !exportPlan)}
+          onClick={() => reset()}
+          items={[
+            { label: currentLabel, disabled: !currentEdited, onSelect: () => reset('current') },
+            { label: pack.forAllFiles, onSelect: () => reset('all') }
+          ]}
+        />
+        <SplitButton
+          accent
+          label={pack.apply}
+          icon={<CheckIcon />}
+          hint={saving ? pack.saving : pack.writeTagsKey}
+          title={pack.writeTags}
+          moreLabel={pack.applyScope}
+          disabled={saving || liveDirty === 0}
+          onClick={() => startSave()}
+          items={[
+            { label: currentLabel, disabled: !currentEdited, onSelect: () => startSave('current') },
+            { label: pack.forAllFiles, onSelect: () => startSave('all') }
+          ]}
+        />
       </div>
     </header>
   )

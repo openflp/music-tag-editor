@@ -1,4 +1,4 @@
-import { dirname, join, parse, resolve } from 'node:path'
+import { dirname, join, parse, relative, resolve } from 'node:path'
 import { execFile } from 'node:child_process'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
@@ -15,10 +15,14 @@ import { attachTitlebar } from './titlebar'
 import { copyFileList, copyPlainText } from '../services/clipboard'
 import { readTracks } from '../services/library'
 import { readAppSettings, readBounds, readFileLimit, readHistory, pushHistory, writeAppSettings, writeBounds } from '../services/settings'
+import { createQueue, runWriteSession, WriterNotStarted } from '../services/write-session'
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
-import { orderWrites } from '@shared/filename'
+import { runJobs } from '../services/run-jobs'
+import { saveFolderCovers } from '../services/export-files'
+import { CONVERT_FORMATS, convertFiles } from '../services/convert'
+import { buildCsv, buildM3u, buildTxt } from '@shared/export-lists'
 import { fetchVersions } from '../services/updates'
-import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
+import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -359,11 +363,11 @@ function buildMenu(): void {
 
 function installCsp(): void {
   const dev = Boolean(process.env.ELECTRON_RENDERER_URL)
-  // В dev Vite вставляет inline-преамбулу React Refresh. В сборке Monaco
-  // поднимает воркер через blob и дописывает стили темы в <style>.
+  // В dev Vite вставляет inline-преамбулу React Refresh. В сборке воркеры
+  // могут подниматься через blob, а стили дописываются в <style>.
   const policy = dev
-    ? "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media:; connect-src 'self' media: ws: http://localhost:*"
-    : "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media:; connect-src 'self' media:; object-src 'none'; base-uri 'self'; frame-src 'none'"
+    ? "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media: ws: http://localhost:*"
+    : "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media:; object-src 'none'; base-uri 'self'; frame-src 'none'"
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -487,61 +491,26 @@ async function createWindow(): Promise<void> {
   else void win.loadFile(join(here, '../renderer/index.html'))
 }
 
+const writes = createQueue()
+
 function writeWithUtility(jobs: WriteJob[]): Promise<WriteResult[]> {
-  const writerPath = join(here, 'writer.js')
-  return new Promise((resolve, reject) => {
-    let child: UtilityProcess
-    try {
-      child = utilityProcess.fork(writerPath, [], { serviceName: 'tag-writer', stdio: 'pipe' })
-    } catch (error) {
-      reject(error)
-      return
-    }
-    let settled = false
-    const finish = (error?: Error, results?: WriteResult[]) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      if (error) reject(error)
-      else resolve(results ?? [])
-    }
-    const timer = setTimeout(() => {
-      child.kill()
-      finish(new Error('Запись заняла слишком много времени'))
-    }, 10 * 60 * 1000)
-    child.on('message', (message: { type?: string; results?: WriteResult[]; current?: number; total?: number; path?: string }) => {
-      if (message?.type === 'progress' && message.path && message.current && message.total) {
-        win?.webContents.send(IPC.progress, { current: message.current, total: message.total, path: message.path })
-      }
-      if (message?.type === 'done') finish(undefined, message.results ?? [])
-    })
-    child.once('exit', (code) => {
-      if (!settled && code !== 0) finish(new Error('Процесс записи остановился'))
-    })
-    child.postMessage({ jobs })
-  })
+  let child: UtilityProcess
+  try {
+    child = utilityProcess.fork(join(here, 'writer.js'), [], { serviceName: 'tag-writer', stdio: 'pipe' })
+  } catch (error) {
+    return Promise.reject(new WriterNotStarted(error instanceof Error ? error.message : 'fork failed'))
+  }
+  return runWriteSession(child, jobs, ({ current, total, path }) => win?.webContents.send(IPC.progress, { current, total, path }))
 }
 
 async function writeAll(jobs: WriteJob[]): Promise<WriteResult[]> {
   try {
     return await writeWithUtility(jobs)
   } catch (error) {
+    if (!(error instanceof WriterNotStarted)) throw error
     console.error('Utility writer unavailable, writing in main', error)
-    const planned = orderWrites(jobs, process.platform)
-    const sequence = [
-      ...planned.ready.map((job) => ({ job, blocked: false })),
-      ...planned.blocked.map((job) => ({ job, blocked: true }))
-    ]
     const results: WriteResult[] = []
-    for (let index = 0; index < sequence.length; index += 1) {
-      const item = sequence[index]
-      win?.webContents.send(IPC.progress, { current: index + 1, total: sequence.length, path: item.job.path })
-      results.push(
-        item.blocked
-          ? { path: item.job.path, ok: false, code: 'invalid', error: 'Имя совпадает с другим файлом' }
-          : await writeTrack(item.job)
-      )
-    }
+    await runJobs(jobs, (event) => win?.webContents.send(IPC.progress, event), (result) => results.push(result))
     return results
   }
 }
@@ -638,6 +607,16 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
 // до стольких файлов быстрее и проще прочитать прямо в main, чем поднимать процесс
 const DETAILS_INLINE = 6
 const COVERS_INLINE = 3
+
+async function isSameFile(source: string, target: string): Promise<boolean> {
+  if (resolve(source) === resolve(target)) return true
+  try {
+    const [left, right] = await Promise.all([stat(source), stat(target)])
+    return left.dev === right.dev && left.ino === right.ino
+  } catch {
+    return false
+  }
+}
 
 async function existingDirectory(payload: unknown): Promise<string> {
   const dir = assertDirectoryPath(payload)
@@ -755,7 +734,10 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.readRhythm, async (_event, payload: unknown) => readStoredRhythm(assertAudioFilePath(payload)))
 
-  ipcMain.handle(IPC.writeTags, async (_event, payload: unknown) => writeAll(assertWriteJobs(payload)))
+  ipcMain.handle(IPC.writeTags, async (_event, payload: unknown) => {
+    const { jobs, rejected } = assertWriteJobs(payload)
+    return writes.run(async () => [...(jobs.length ? await writeAll(jobs) : []), ...rejected])
+  })
 
   ipcMain.handle(IPC.openCover, async () => {
     const result = await dialog.showOpenDialog(win!, {
@@ -784,6 +766,35 @@ function registerIpc(): void {
     return true
   })
 
+  ipcMain.handle(IPC.saveList, async (_event, payload: unknown) => {
+    const { kind, rows } = assertListExport(payload)
+    const result = await dialog.showSaveDialog(win!, {
+      title: L().dialogExport,
+      defaultPath: kind === 'm3u8' ? 'playlist.m3u8' : `tracks.${kind}`,
+      filters: [{ name: kind.toUpperCase(), extensions: [kind] }]
+    })
+    if (result.canceled || !result.filePath) return false
+    const base = dirname(result.filePath)
+    await writeFile(result.filePath, kind === 'csv' ? buildCsv(rows) : kind === 'txt' ? buildTxt(rows) : buildM3u(rows, (path) => relative(base, path)), 'utf8')
+    return true
+  })
+
+  ipcMain.handle(IPC.saveFolderCovers, async (_event, payload: unknown, name: unknown) => {
+    // в очереди записи: не читать файл, который сейчас переименовывается
+    const paths = assertPathList(payload).map(assertAudioFilePath)
+    return writes.run(() => saveFolderCovers(paths, readCoverOnly, ['cover', 'folder', 'front'].find((value) => value === name)))
+  })
+
+  ipcMain.handle(IPC.convert, async (_event, payload: unknown) => {
+    const item = (payload ?? {}) as { paths?: unknown; format?: unknown; bitrate?: unknown }
+    const paths = assertPathList(item.paths).map(assertAudioFilePath)
+    const format = CONVERT_FORMATS.find((value) => value === item.format)
+    const bitrate = [128, 192, 256, 320].find((value) => value === item.bitrate)
+    if (!format || !bitrate) throw new Error('Bad convert request')
+    // в очереди записи: не читать файл, который сейчас переименовывается
+    return writes.run(() => convertFiles(paths, format, bitrate))
+  })
+
   ipcMain.handle(IPC.saveText, async (_event, payload: unknown) => {
     const file = assertTextExport(payload)
     const result = await dialog.showSaveDialog(win!, {
@@ -805,8 +816,10 @@ function registerIpc(): void {
       filters: [{ name: parsed.ext.slice(1).toUpperCase() || 'Аудио', extensions: [parsed.ext.replace('.', '') || '*'] }]
     })
     if (result.canceled || !result.filePath) return { path: job.path, ok: false, code: 'cancelled', error: 'Сохранение отменено' }
-    await copyFile(job.path, result.filePath)
-    return writeTrack({ path: result.filePath, patch: job.patch, cover: job.cover })
+    const target = result.filePath
+    if (await isSameFile(job.path, target)) return { path: job.path, ok: false, code: 'invalid', error: 'Выберите другое имя: это исходный файл' }
+    const written = await writes.run(() => writeTrack({ path: job.path, targetPath: target, patch: job.patch, cover: job.cover, rhythm: job.rhythm }, { copy: true }))
+    return { ...written, path: job.path }
   })
 
   // Асинхронный send из preload: рендерер не ждёт ответа и не зависает на время перетаскивания.
@@ -890,8 +903,10 @@ function registerIpc(): void {
   })
   ipcMain.handle(IPC.isFullScreen, () => win?.isFullScreen() ?? false)
 
-  ipcMain.handle(IPC.closeConfirm, (_event, payload: unknown) => {
+  ipcMain.handle(IPC.closeConfirm, async (_event, payload: unknown) => {
     assertCloseConfirm(payload)
+    // начатая запись заканчивается до выхода
+    await writes.idle()
     allowClose = true
     if (pendingQuit) {
       pendingQuit = false

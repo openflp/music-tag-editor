@@ -1,6 +1,7 @@
 // Звук плеера: огибающая затухания, порядок воспроизведения и вспомогательные функции полосы прогресса.
 import { useEditor } from '@/features/editor/model/store'
 import { getPrefs } from '@/features/settings/prefs'
+import type { PlayerSound } from './player-sound'
 
 export type RepeatMode = 'off' | 'all' | 'one'
 
@@ -14,8 +15,6 @@ const QUICK_FADE_MS = 30
 function fadeMs(): number {
   return getPrefs().smoothPlayback ? FADE_MS : QUICK_FADE_MS
 }
-
-export const audioSlot = String(Date.now())
 
 function smoothstep(t: number) {
   const x = Math.min(1, Math.max(0, t))
@@ -33,7 +32,7 @@ export type Envelope = {
   paint: () => void
 }
 
-export function makeEnvelope(read: () => { audio: HTMLAudioElement | null; level: number }): Envelope {
+export function makeEnvelope(sound: PlayerSound): Envelope {
   let token = 0
   let frame = 0
   let timer = 0
@@ -48,11 +47,9 @@ export function makeEnvelope(read: () => { audio: HTMLAudioElement | null; level
   }
 
   const paint = () => {
-    const { audio, level } = read()
-    if (!audio) return
-    // ИЗМЕНЕНО: появление и затухание идут по квадратичной кривой (было level * heard()); ползунок громкости остаётся линейным
+    // Появление и затухание идут по квадратичной кривой; общая громкость задаётся через Howler.volume.
     const fade = heard()
-    audio.volume = clamp01(level * fade * fade)
+    sound.setFade(clamp01(fade * fade))
   }
 
   const clear = () => {

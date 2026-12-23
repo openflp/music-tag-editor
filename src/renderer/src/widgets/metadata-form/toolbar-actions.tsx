@@ -7,7 +7,7 @@ import { copyTracks } from '@/features/editor/lib/copy'
 import { currentTrackPath } from '@/features/editor/model/helpers'
 import { selectionTracks, useEditor } from '@/features/editor/model/store'
 import { useI18n } from '@/shared/i18n'
-import { hidePill, movePill } from '@/shared/ui/pill-group'
+import { ToolbarGroup } from '@/shared/ui/toolbar-group'
 
 export const TOOLBAR_SLOT_ID = 'mte-toolbar-slot'
 
@@ -149,13 +149,7 @@ export function ToolbarActions({ actions }: { actions: ToolbarAction[] }) {
   const menu = unique([...hot.slice(shown), ...rest])
   const fileActions = unique(allFileActions)
   return createPortal(
-    <div
-      className="pill-group toolbar-group"
-      onPointerOver={(event) => movePill(event.currentTarget, event.target)}
-      onPointerLeave={(event) => hidePill(event.currentTarget)}
-      onFocus={(event) => { if (event.target.matches(':focus-visible')) movePill(event.currentTarget, event.target) }}
-      onBlur={(event) => hidePill(event.currentTarget)}
-    >
+    <ToolbarGroup>
       {buttons.map(({ label, Icon, disabled, run }) => Icon === CopyIcon ? (
         <CopyToolbarButton key={label} label={label} disabled={disabled} run={run} />
       ) : (
@@ -189,7 +183,7 @@ export function ToolbarActions({ actions }: { actions: ToolbarAction[] }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>,
+    </ToolbarGroup>,
     host
   )
 }
