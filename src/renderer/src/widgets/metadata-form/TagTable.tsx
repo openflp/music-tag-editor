@@ -6,8 +6,9 @@ import { Section, useSections } from './sections'
 import { ChevronDownIcon, ChevronRightIcon, CopyIcon, RestoreIcon } from '@/shared/ui/icons'
 import { CompositeField, IndexRow, NumberField } from './fields'
 import { EXTRA_TAGS } from '@shared/extra-tags'
+import { extraLabel } from '@shared/field-labels'
 import type { TagField } from '@shared/types'
-import { getLocale, useI18n } from '@/shared/i18n'
+import { getPack, useI18n } from '@/shared/i18n'
 
 // Что не сохраняется в контейнере (проверено записью и повторным чтением через node-taglib-sharp)
 const UNSUPPORTED: Record<string, string> = {
@@ -25,8 +26,8 @@ export type TagRow =
   | { kind: 'index'; field: TagField; total: TagField; label: string; left: { value: number | null; mixed: boolean }; right: { value: number | null; mixed: boolean } }
 
 export function extraRows(read: (field: TagField) => { value: string; mixed: boolean }): TagRow[] {
-  const at = getLocale().startsWith('ru') ? 2 : 3
-  return EXTRA_TAGS.map((item) => ({ kind: 'text', field: item[0], label: item[at], ...read(item[0]) }))
+  const pack = getPack()
+  return EXTRA_TAGS.map((item) => ({ kind: 'text', field: item[0], label: extraLabel(pack, item[0]), ...read(item[0]) }))
 }
 
 interface Props {
@@ -38,10 +39,10 @@ interface Props {
 }
 
 const SECTIONS = [
-  ['main', 'Основное', 'Main'],
-  ['text', 'Комментарий и текст', 'Comment and lyrics'],
-  ['extra', 'Дополнительно', 'Additional'],
-  ['ids', 'MusicBrainz и ReplayGain', 'MusicBrainz and ReplayGain']
+  ['main', 'tabMain'],
+  ['text', 'tabText'],
+  ['extra', 'tabExtra'],
+  ['ids', 'tabIds']
 ] as const
 
 type SectionId = (typeof SECTIONS)[number][0]
@@ -56,7 +57,6 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
   const sections = useSections({ ids: IDS, name: 'tags' })
   const { order, closed, settle } = sections
   const { pack } = useI18n()
-  const ru = getLocale().startsWith('ru')
   const notify = useEditor((state) => state.notify)
   const copyTags = () => {
     const lines = rows.flatMap((row) => {
@@ -85,12 +85,12 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
         {(ref) => (
           <div ref={ref} className="prop-table tag-grid">
         {order.map((id) => {
-          const [, ruTitle, enTitle] = SECTIONS[IDS.indexOf(id)]
+          const [, titleKey] = SECTIONS[IDS.indexOf(id)]
           const list = rows.filter((row) => sectionOf(row) === id)
           const showCover = id === 'main'
           if (!list.length && !showCover) return null
           return (
-            <Section key={id} id={id} title={ru ? ruTitle : enTitle} sections={sections}>
+            <Section key={id} id={id} title={pack[titleKey]} sections={sections}>
                 {showCover ? cover : null}
                 {list.map((row) => {
                   if (row.kind === 'index') {
@@ -105,7 +105,7 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
             <CompositeField
               key={row.field}
               label={bad.length ? `${row.label} *` : row.label}
-              note={bad.length ? `${ru ? 'Не сохраняется в' : 'Not saved in'} ${bad.join(', ')}` : undefined}
+              note={bad.length ? `${pack.notSavedIn} ${bad.join(', ')}` : undefined}
               value={row.value}
               mixed={row.mixed}
               disabled={disabled || off}

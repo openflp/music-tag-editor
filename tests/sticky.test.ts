@@ -19,8 +19,9 @@ describe('залипающие папки', () => {
     expect(Array.from(tree.end)).toEqual([7, 5, 2, 3, 4, 5, 7, 7])
   })
 
-  it('в начале списка верхняя цепочка уже на своих местах', () => {
-    expect(stickySlots(tree, rows, 0, ROW, 4)).toEqual([{ index: 0, shift: 0 }, { index: 1, shift: 0 }])
+  it('пока папки стоят на своих местах, копий поверх них нет', () => {
+    expect(stickySlots(tree, rows, 0, ROW, 4)).toEqual([])
+    expect(stickySlots(tree, rows, 1, ROW, 4).map((slot) => slot.index)).toEqual([0, 1])
   })
 
   it('прокрутка внутрь папки закрепляет цепочку родителей', () => {

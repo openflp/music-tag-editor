@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { currentTrackPath } from '@/features/editor/model/helpers'
 import type { MenuCommand, ProgressEvent } from '@shared/types'
 import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
+import { resetZoom, stepZoom } from '@/features/settings/zoom'
 import { getPrefs, menuOwnsShortcut, setShowFormatBadges, shortcutMatches, shortcutOf } from '@/features/settings/prefs'
 import { compareVersions, hasNewer } from '@shared/update'
 import { isMac } from '@/shared/lib/platform'
@@ -84,6 +85,15 @@ export function runMenuCommand(command: MenuCommand): void {
     case 'quit':
       state.requestClose()
       break
+    case 'zoomIn':
+      stepZoom(1)
+      break
+    case 'zoomOut':
+      stepZoom(-1)
+      break
+    case 'zoomReset':
+      resetZoom()
+      break
     case 'fullscreen':
       toggleFullScreen()
       break
@@ -116,6 +126,9 @@ function appShortcut(event: KeyboardEvent): MenuCommand | null {
   if (shortcutMatches('clear', event)) return 'clear'
   if (shortcutMatches('onTop', event)) return 'alwaysOnTop'
   if (shortcutMatches('fullscreen', event)) return 'fullscreen'
+  if (shortcutMatches('zoomIn', event)) return 'zoomIn'
+  if (shortcutMatches('zoomOut', event)) return 'zoomOut'
+  if (shortcutMatches('zoomReset', event)) return 'zoomReset'
   if (shortcutMatches('reload', event)) return 'reload'
   if (shortcutMatches('helpShortcuts', event)) return 'helpShortcuts'
   if (shortcutMatches('github', event)) return 'github'

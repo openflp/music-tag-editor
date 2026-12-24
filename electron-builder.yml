@@ -11,6 +11,8 @@ asar: true
 # essentia.js WASM: the module is embedded in the worker, the separate .wasm is unpacked because Chromium cannot read it from asar.
 asarUnpack:
   - "**/*.wasm"
+  # koffi: native module for Windows efficiency mode.
+  - "**/node_modules/@koromix/**"
 npmRebuild: false
 win:
   icon: src/renderer/public/icon.ico

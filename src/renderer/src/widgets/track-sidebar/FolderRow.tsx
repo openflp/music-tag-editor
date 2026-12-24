@@ -152,9 +152,12 @@ export function FolderRow({
             data-row-id={item ? row.id : undefined}
             onClick={(event) => (stuck ? stuck(event.target instanceof Element && event.target.closest('.folder-lead') !== null) : toggle(row.dir))}
           >
-            <span className="folder-lead">
+            <span className="folder-lead icon-swap">
               <ChevronRightIcon className="folder-chev" />
-              {loading ? <span className="list-spinner folder-spin" role="status" aria-label={pack.reading} /> : null}
+              {/* Обёртка нужна замене значков: у самого спиннера transform занят вращением. */}
+              <span className="folder-spin">
+                <span className="list-spinner" role={loading ? 'status' : undefined} aria-label={loading ? pack.reading : undefined} aria-hidden={loading ? undefined : true} />
+              </span>
             </span>
             {/* Точка несохранённых правок слева от имени и с той же анимацией, что у файлов (.head-dirty). */}
             <span className={dirty ? 'head-dirty on' : 'head-dirty'}>

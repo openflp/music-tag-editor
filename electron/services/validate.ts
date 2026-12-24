@@ -3,7 +3,7 @@ import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { EXTRA_TAGS } from '@shared/extra-tags'
 import { releasePageUrl } from '@shared/update'
-import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, RELEASES_URL, REPOSITORY_URL, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob, type WriteResult } from '@shared/types'
+import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, RELEASES_URL, REPOSITORY_URL, UI_SCALES, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob, type WriteResult } from '@shared/types'
 import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
 
@@ -75,7 +75,7 @@ export function assertPathList(value: unknown, limit = readFileLimit()): string[
 
 const ACCELERATOR = /^(CmdOrCtrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Delete|Backspace|Enter|Space|Home|End|Up|Down|Left|Right|F([1-9]|1[0-2]))$/
 
-const APP_FLAGS = ['hardwareAcceleration', 'lowMemory', 'backgroundThrottling', 'alwaysOnTop', 'restoreBounds'] as const
+const APP_FLAGS = ['hardwareAcceleration', 'lowMemory', 'backgroundThrottling', 'efficiencyMode', 'alwaysOnTop', 'restoreBounds'] as const
 
 export function assertAppSettings(value: unknown): Partial<AppSettings> {
   if (!value || typeof value !== 'object') throw new InputError('Некорректные настройки')
@@ -85,6 +85,14 @@ export function assertAppSettings(value: unknown): Partial<AppSettings> {
     if (!(key in item)) continue
     if (typeof item[key] !== 'boolean') throw new InputError('Некорректные настройки')
     next[key] = item[key]
+  }
+  if ('theme' in item) {
+    if (item.theme !== 'system' && item.theme !== 'light' && item.theme !== 'dark') throw new InputError('Некорректные настройки')
+    next.theme = item.theme
+  }
+  if ('uiScale' in item) {
+    if (!UI_SCALES.includes(item.uiScale as number)) throw new InputError('Некорректные настройки')
+    next.uiScale = item.uiScale as number
   }
   if ('maxFiles' in item) {
     if (clampMaxFiles(item.maxFiles) !== item.maxFiles) throw new InputError('Некорректные настройки')

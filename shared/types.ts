@@ -232,26 +232,41 @@ export type MenuCommand =
   | 'quit'
   | 'alwaysOnTop'
   | 'fullscreen'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
   | 'helpShortcuts'
   | 'about'
   | 'github'
   | 'report'
   | `tab:${SheetTab}`
 
+export type ThemeChoice = 'system' | 'light' | 'dark'
+
+/** Масштаб интерфейса в процентах. */
+export const UI_SCALES: readonly number[] = [80, 90, 100, 110, 125, 150]
+
 export interface AppSettings {
+  uiScale: number
+  theme: ThemeChoice
   hardwareAcceleration: boolean
   /** Режим экономии памяти: лёгкий редактор текста, остановка анализа после работы, малые кеши, облегчённый Chromium. Применяется после перезапуска. */
   lowMemory: boolean
   backgroundThrottling: boolean
+  /** Режим эффективности Windows 11, пока окно свёрнуто. */
+  efficiencyMode: boolean
   alwaysOnTop: boolean
   restoreBounds: boolean
   maxFiles: number
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  theme: 'system',
+  uiScale: 100,
   hardwareAcceleration: true,
   lowMemory: true,
   backgroundThrottling: true, // при true в свёрнутом окне может рваться затухание плеера
+  efficiencyMode: false,
   alwaysOnTop: false,
   restoreBounds: true,
   maxFiles: MAX_FILES_UNLIMITED
@@ -262,6 +277,8 @@ export interface AppSettingsSnapshot {
   hardwareAccelerationLive: boolean
   /** значение lowMemory, с которым приложение реально запущено */
   lowMemoryLive: boolean
+  /** Windows 11: только там есть режим эффективности. */
+  efficiencySupported: boolean
 }
 
 export const REPOSITORY_URL = 'https://github.com/openflp/music-tag-editor'
@@ -285,12 +302,14 @@ export const IPC = {
   saveCover: 'cover:save',
   saveText: 'text:save',
   saveList: 'export:list',
+  saveZip: 'export:zip',
   saveFolderCovers: 'export:folder-covers',
   convert: 'export:convert',
   saveCopy: 'tags:save-copy',
   historyGet: 'history:get',
   historyPush: 'history:push',
   dragFiles: 'shell:drag-files',
+  windowButtonsHidden: 'window:buttons-hidden',
   copyFiles: 'shell:copy-files',
   copyText: 'shell:copy-text',
   setShortcuts: 'app:shortcuts',

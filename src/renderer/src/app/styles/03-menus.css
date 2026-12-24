@@ -420,7 +420,7 @@
   flex: none;
   height: 1px;
   margin: 4px 10px;
-  background: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  background: color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
 }
 
 /* ── .menu-item: кнопка встроенного меню; наведение нейтральное ── */
@@ -525,7 +525,7 @@ label.menu-item { cursor: pointer; }
   color: var(--muted);
 }
 
-.menu-sep { height: 1px; margin: 4px 6px; background: color-mix(in srgb, var(--white) 8%, var(--edge-surface)); }
+.menu-sep { height: 1px; margin: 4px 6px; background: color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface)); }
 
 .menu-caption,
 .menu-note,

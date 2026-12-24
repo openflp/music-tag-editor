@@ -41,6 +41,12 @@ function observer(): ResizeObserver {
   return shared
 }
 
+/** Сразу проставляет затемнение всем строкам внутри узла: анимации нужны готовые строки в первом же кадре. */
+export function measureFades(root: HTMLElement): void {
+  for (const node of root.querySelectorAll<HTMLElement>('.fade-text')) pending.add(node)
+  flush()
+}
+
 export function FadeText({ children, className, side = 'end' }: { children: ReactNode; className?: string; side?: 'end' | 'start' }) {
   const ref = useRef<HTMLSpanElement>(null)
 

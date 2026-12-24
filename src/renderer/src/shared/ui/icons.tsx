@@ -3,6 +3,7 @@ import {
   IconArrowBackUp,
   IconArrowForwardUp,
   IconArrowsShuffle,
+  IconArrowsDiagonal2,
   IconFilter,
   IconHelp,
   IconPlayerStopFilled,
@@ -167,6 +168,7 @@ export const QuitIcon = codicon('sign-out')
 export const ExpandIcon = codicon('screen-full')
 export const ShrinkIcon = codicon('screen-normal')
 export const GripIcon = codicon('gripper')
+export const ResizeIcon = tablerIcon(IconArrowsDiagonal2)
 
 // ── Сортировка и вид ──
 export const SortNameIcon = tablerIcon(IconSortAscendingLetters)

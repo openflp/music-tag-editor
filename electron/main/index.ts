@@ -9,17 +9,19 @@ import { packFor, type LocaleId } from '@shared/i18n'
 import { parseLanguagePack } from '@shared/language-pack'
 import { IPC, MAX_COVER_BYTES, MAX_FILES_CAP, REPOSITORY_URL, type AppSettings, type CoverArt, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult } from '@shared/types'
 import { readStoredRhythm } from '../services/rhythm'
-import { TITLEBAR_BACKGROUND, TITLEBAR_FOREGROUND, TITLEBAR_OVERLAY_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from '@shared/titlebar'
+import { WINDOW_COLORS, TITLEBAR_OVERLAY_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from '@shared/titlebar'
 import { installMediaProtocol, registerMediaScheme } from './media'
 import { attachTitlebar } from './titlebar'
 import { copyFileList, copyPlainText } from '../services/clipboard'
 import { readTracks } from '../services/library'
+import { createEfficiency, supportsEfficiency } from '../services/efficiency'
 import { readAppSettings, readBounds, readFileLimit, readHistory, pushHistory, writeAppSettings, writeBounds } from '../services/settings'
 import { restoreWindow } from '../services/window-state'
 import { createQueue, runWriteSession, WriterNotStarted } from '../services/write-session'
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
 import { runJobs } from '../services/run-jobs'
 import { saveFolderCovers } from '../services/export-files'
+import { exportZip } from '../services/zip-export'
 import { CONVERT_FORMATS, convertFiles } from '../services/convert'
 import { buildCsv, buildM3u, buildTxt } from '@shared/export-lists'
 import { fetchVersions } from '../services/updates'
@@ -180,6 +182,45 @@ function rememberBounds(): void {
   writeBounds({ ...bounds, maximized })
 }
 
+let windowButtonsHidden = false
+
+function windowColors() {
+  return nativeTheme.shouldUseDarkColors ? WINDOW_COLORS.dark : WINDOW_COLORS.light
+}
+
+// Фон кнопок прозрачный: сквозь него видна страница. Пока тащат файлы, значки сливаются с фоном.
+function overlayColors() {
+  const colors = windowColors()
+  return { color: '#00000000', symbolColor: windowButtonsHidden ? colors.content : colors.symbol }
+}
+
+// Фон окна и значки системных кнопок под текущую тему. Фон кнопок прозрачный: сквозь него видна страница.
+function paintWindow(): void {
+  if (!win || win.isDestroyed()) return
+  win.setBackgroundColor(windowColors().panel)
+  if (process.platform !== 'win32') return
+  win.setTitleBarOverlay(overlayColors())
+}
+
+nativeTheme.on('updated', paintWindow)
+
+// Вместе с масштабом растут минимальный размер окна (не больше экрана) и высота системных кнопок.
+function applyScale(scale: number): void {
+  if (!win || win.isDestroyed()) return
+  const zoom = scale / 100
+  win.webContents.setZoomFactor(zoom)
+  const area = screen.getDisplayMatching(win.getBounds()).workAreaSize
+  const minWidth = Math.min(Math.round(WINDOW_MIN_WIDTH * zoom), area.width)
+  const minHeight = Math.min(Math.round(WINDOW_MIN_HEIGHT * zoom), area.height)
+  win.setMinimumSize(minWidth, minHeight)
+  if (!win.isMaximized() && !win.isFullScreen()) {
+    const [width = minWidth, height = minHeight] = win.getSize()
+    if (width < minWidth || height < minHeight) win.setSize(Math.max(width, minWidth), Math.max(height, minHeight))
+  }
+  if (process.platform === 'darwin') win.setWindowButtonPosition({ x: 14, y: Math.round((TITLEBAR_OVERLAY_HEIGHT * zoom - 12) / 2) })
+  paintWindow()
+}
+
 function applyLiveSettings(settings: AppSettings): void {
   try {
     app.setLoginItemSettings({ openAtLogin: false })
@@ -188,30 +229,31 @@ function applyLiveSettings(settings: AppSettings): void {
   }
   session.defaultSession.setSpellCheckerEnabled(false)
   if (!win) return
+  nativeTheme.themeSource = settings.theme
+  if (Math.abs(win.webContents.getZoomFactor() - settings.uiScale / 100) > 0.001) applyScale(settings.uiScale)
   win.setAlwaysOnTop(settings.alwaysOnTop)
   win.webContents.setBackgroundThrottling(settings.backgroundThrottling)
+  updateEfficiency()
+}
+
+const setEfficiency = createEfficiency(() => app.getAppMetrics())
+
+function updateEfficiency(): void {
+  if (!supportsEfficiency() || !win || win.isDestroyed()) return
+  const idle = (win.isMinimized() || !win.isVisible()) && !win.webContents.isCurrentlyAudible()
+  setEfficiency(idle && readAppSettings().efficiencyMode)
 }
 
 function lockPageZoom(contents: Electron.WebContents): void {
+  // Масштаб задаётся только настройкой: щипок и Ctrl+колесо его не меняют. Клавиши обрабатывает окно и пишет в настройку.
   const reset = () => {
-    if (contents.isDestroyed() || contents.getZoomFactor() === 1) return
-    contents.setZoomFactor(1)
+    const zoom = readAppSettings().uiScale / 100
+    if (contents.isDestroyed() || contents.getZoomFactor() === zoom) return
+    contents.setZoomFactor(zoom)
   }
   reset()
   void contents.setVisualZoomLevelLimits(1, 1).catch(() => undefined)
   contents.on('zoom-changed', reset)
-  contents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown') return
-    if (!(input.control || input.meta) || input.alt) return
-    const zoomKey =
-      input.key === '+' ||
-      input.key === '-' ||
-      input.key === '=' ||
-      input.key === '0' ||
-      input.code === 'NumpadAdd' ||
-      input.code === 'NumpadSubtract'
-    if (zoomKey) event.preventDefault()
-  })
 }
 
 function L() {
@@ -307,6 +349,9 @@ function macTemplate(text: ReturnType<typeof L>): Electron.MenuItemConstructorOp
         },
         sep,
         { role: 'togglefullscreen' },
+        { label: text.zoomIn, click: () => sendMenu('zoomIn') },
+        { label: text.zoomOut, click: () => sendMenu('zoomOut') },
+        { label: text.zoomReset, click: () => sendMenu('zoomReset') },
         sep,
         cmd(text.nativeReload, 'reload'),
         { role: 'toggleDevTools', label: text.nativeDevtools }
@@ -373,7 +418,7 @@ function installCsp(): void {
   // могут подниматься через blob, а стили дописываются в <style>.
   const policy = dev
     ? "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media: ws: http://localhost:*"
-    : "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media:; object-src 'none'; base-uri 'self'; frame-src 'none'"
+    : "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media:; object-src 'none'; base-uri 'self'; frame-src 'none'"
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -392,7 +437,7 @@ async function createWindow(): Promise<void> {
   const areas = [primary, ...screen.getAllDisplays().filter((display) => display.id !== primary.id)].map((display) => display.workArea)
   const restored = restoreWindow(saved, areas, { defaultWidth: 1120, defaultHeight: 700, minWidth: WINDOW_MIN_WIDTH, minHeight: WINDOW_MIN_HEIGHT })
   windowMaximized = restored.maximized
-  nativeTheme.themeSource = 'dark'
+  nativeTheme.themeSource = appSettings.theme
   const windowIcon = resolveAppIcon(process.platform === 'win32' ? 'icon.ico' : 'icon.png')
   if (process.platform === 'darwin') {
     const dockIcon = resolveAppIcon('icon.png')
@@ -407,7 +452,7 @@ async function createWindow(): Promise<void> {
     x: restored.x,
     y: restored.y,
     show: false,
-    backgroundColor: TITLEBAR_BACKGROUND,
+    backgroundColor: windowColors().panel,
     // macOS: frame:false убирает светофор, поэтому там frame:true + скрытый заголовок
     frame: process.platform === 'darwin',
     titleBarStyle: 'hidden',
@@ -417,7 +462,7 @@ async function createWindow(): Promise<void> {
         ? {
             // прозрачный фон: кнопки окна рисует ОС поверх страницы, и непрозрачный цвет не затемняется оверлеем диалога
             color: '#00000000',
-            symbolColor: TITLEBAR_FOREGROUND,
+            symbolColor: windowColors().symbol,
             height: TITLEBAR_OVERLAY_HEIGHT
           }
         : false,
@@ -430,11 +475,14 @@ async function createWindow(): Promise<void> {
       webSecurity: true,
       backgroundThrottling: appSettings.backgroundThrottling,
       additionalArguments: installerLocale ? [`--mte-locale=${installerLocale}`] : [],
-      spellcheck: false
+      spellcheck: false,
+      zoomFactor: appSettings.uiScale / 100
     }
   })
   win.setAlwaysOnTop(appSettings.alwaysOnTop)
   lockPageZoom(win.webContents)
+  // Chromium помнит масштаб по адресу страницы, поэтому после каждой загрузки ставим свой.
+  win.webContents.on('did-finish-load', () => applyScale(readAppSettings().uiScale))
   win.on('maximize', () => {
     windowMaximized = true
   })
@@ -442,7 +490,8 @@ async function createWindow(): Promise<void> {
     windowMaximized = false
   })
   try {
-    await attachTitlebar(win)
+    await attachTitlebar(win, overlayColors)
+    applyScale(appSettings.uiScale)
   } catch (error) {
     console.error('Titlebar failed', error)
   }
@@ -456,6 +505,11 @@ async function createWindow(): Promise<void> {
   }
   win.on('enter-full-screen', () => announceFullScreen(true))
   win.on('leave-full-screen', () => announceFullScreen(false))
+  win.on('minimize', updateEfficiency)
+  win.on('restore', updateEfficiency)
+  win.on('show', updateEfficiency)
+  win.on('hide', updateEfficiency)
+  win.webContents.on('audio-state-changed', updateEfficiency)
   win.on('closed', () => {
     win = null
   })
@@ -663,7 +717,7 @@ function registerIpc(): void {
     const result = await dialog.showOpenDialog(win!, {
       title: L().dialogOpenFiles,
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Музыка', extensions: ['mp3', 'wav', 'ogg', 'oga', 'opus', 'flac', 'm4a', 'aac', 'aif', 'aiff', 'wma'] }]
+      filters: [{ name: L().filterMusic, extensions: ['mp3', 'wav', 'ogg', 'oga', 'opus', 'flac', 'm4a', 'aac', 'aif', 'aiff', 'wma'] }]
     })
     return result.canceled ? [] : result.filePaths
   })
@@ -685,6 +739,13 @@ function registerIpc(): void {
     return result.filePaths[0] ?? null
   })
 
+  // Кнопки окна рисует ОС поверх страницы, z-index их не перекрывает: пока виден оверлей перетаскивания, прячем их.
+  ipcMain.on(IPC.windowButtonsHidden, (_event, hidden: unknown) => {
+    if (!win || typeof hidden !== 'boolean') return
+    if (process.platform === 'darwin') win.setWindowButtonVisibility(!hidden)
+    windowButtonsHidden = hidden
+    paintWindow()
+  })
   ipcMain.on(IPC.cancelRead, () => {
     cancelTagReads()
   })
@@ -759,7 +820,7 @@ function registerIpc(): void {
     const result = await dialog.showOpenDialog(win!, {
       title: L().dialogCover,
       properties: ['openFile'],
-      filters: [{ name: 'Изображения', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+      filters: [{ name: L().filterImages, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
     })
     if (result.canceled || !result.filePaths[0]) return null
     const filePath = result.filePaths[0]
@@ -775,7 +836,7 @@ function registerIpc(): void {
     const result = await dialog.showSaveDialog(win!, {
       title: L().dialogSaveCover,
       defaultPath: `cover.${ext}`,
-      filters: [{ name: 'Изображение', extensions: [ext] }]
+      filters: [{ name: L().filterImage, extensions: [ext] }]
     })
     if (result.canceled || !result.filePath) return false
     await writeFile(result.filePath, Buffer.from(cover.dataBase64, 'base64'))
@@ -793,6 +854,22 @@ function registerIpc(): void {
     const base = dirname(result.filePath)
     await writeFile(result.filePath, kind === 'csv' ? buildCsv(rows) : kind === 'txt' ? buildTxt(rows) : buildM3u(rows, (path) => relative(base, path)), 'utf8')
     return true
+  })
+
+  ipcMain.handle(IPC.saveZip, async (_event, payload: unknown) => {
+    const item = (payload ?? {}) as { rows?: unknown; options?: Record<string, unknown> }
+    const { rows } = assertListExport({ kind: 'm3u8', rows: item.rows })
+    for (const row of rows) assertAudioFilePath(row.path)
+    const result = await dialog.showSaveDialog(win!, {
+      title: L().dialogExport,
+      defaultPath: 'music.zip',
+      filters: [{ name: 'ZIP', extensions: ['zip'] }]
+    })
+    if (result.canceled || !result.filePath) return null
+    const target = result.filePath
+    const options = { folders: item.options?.folders === true, images: item.options?.images === true, playlist: item.options?.playlist === true }
+    // в очереди записи: не читать файл, который сейчас переименовывается
+    return writes.run(() => exportZip(target, rows, options))
   })
 
   ipcMain.handle(IPC.saveFolderCovers, async (_event, payload: unknown, name: unknown) => {
@@ -816,7 +893,7 @@ function registerIpc(): void {
     const result = await dialog.showSaveDialog(win!, {
       title: L().dialogExport,
       defaultPath: file.name,
-      filters: [{ name: 'Текст', extensions: ['txt'] }]
+      filters: [{ name: L().filterText, extensions: ['txt'] }]
     })
     if (result.canceled || !result.filePath) return false
     await writeFile(result.filePath, file.text, 'utf8')
@@ -828,8 +905,8 @@ function registerIpc(): void {
     const parsed = parse(job.path)
     const result = await dialog.showSaveDialog(win!, {
       title: L().dialogCopy,
-      defaultPath: join(parsed.dir, `${parsed.name} (копия)${parsed.ext}`),
-      filters: [{ name: parsed.ext.slice(1).toUpperCase() || 'Аудио', extensions: [parsed.ext.replace('.', '') || '*'] }]
+      defaultPath: join(parsed.dir, `${parsed.name} (${L().copySuffix})${parsed.ext}`),
+      filters: [{ name: parsed.ext.slice(1).toUpperCase() || L().filterAudio, extensions: [parsed.ext.replace('.', '') || '*'] }]
     })
     if (result.canceled || !result.filePath) return { path: job.path, ok: false, code: 'cancelled', error: 'Сохранение отменено' }
     const target = result.filePath
@@ -953,11 +1030,11 @@ function registerIpc(): void {
     locale = payload === 'ru' ? 'ru' : 'en'
     buildMenu()
   })
-  ipcMain.handle(IPC.getAppSettings, () => ({ settings: readAppSettings(), hardwareAccelerationLive: hardwareLive, lowMemoryLive }))
+  ipcMain.handle(IPC.getAppSettings, () => ({ settings: readAppSettings(), hardwareAccelerationLive: hardwareLive, lowMemoryLive, efficiencySupported: supportsEfficiency() }))
   ipcMain.handle(IPC.setAppSettings, (_event, payload: unknown) => {
     const settings = writeAppSettings(assertAppSettings(payload))
     applyLiveSettings(settings)
-    return { settings, hardwareAccelerationLive: hardwareLive, lowMemoryLive }
+    return { settings, hardwareAccelerationLive: hardwareLive, lowMemoryLive, efficiencySupported: supportsEfficiency() }
   })
   ipcMain.handle(IPC.loadLanguagePack, async () => {
     const picked = await dialog.showOpenDialog({

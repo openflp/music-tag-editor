@@ -2,6 +2,11 @@ export const TITLEBAR_BACKGROUND = '#1f1f1f'
 export const TITLEBAR_FOREGROUND = '#f5f5f7'
 export const TITLEBAR_HOVER = '#303030'
 export const TITLEBAR_OVERLAY_HEIGHT = 34
+/** Цвета окна вне CSS: совпадают с --panel, --bg и --text в tokens.css. */
+export const WINDOW_COLORS = {
+  dark: { panel: TITLEBAR_BACKGROUND, content: '#191919', symbol: TITLEBAR_FOREGROUND },
+  light: { panel: '#eef0f5', content: '#ffffff', symbol: '#191c24' }
+}
 /** Кнопки справа (интерфейс, плеер) с зазорами и отступом: место резервируется заранее. */
 export const TITLEBAR_PANEL_BUTTONS_WIDTH_PX = 92
 export const TITLEBAR_OVERLAY_FALLBACK_PX = 138

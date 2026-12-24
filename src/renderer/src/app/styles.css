@@ -41,3 +41,5 @@
 @import "./styles/22-toolbar-group.css"; /* Виджет ToolbarGroup: кнопки toolbar в пилюле */
 @import "./styles/23-editor-spacing.css"; /* Отступы редактора и полосы прокрутки */
 @import "./styles/24-split-button.css"; /* Кнопки «действие | шеврон» */
+@import "./styles/24-theme.css"; /* Анимация смены темы */
+@import "./styles/25-zoom.css"; /* Окошко масштаба */

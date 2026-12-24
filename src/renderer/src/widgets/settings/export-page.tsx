@@ -24,8 +24,7 @@ function ChoiceRow({ title, hint, value, items, label = (item) => item, onChange
 
 /** Свои шаблоны: добавление в первой строке и правка на месте, как у операторов. */
 function TemplateGroup({ templates }: { templates: Template[] }) {
-  const { locale, pack } = useI18n()
-  const t = (a: string, b: string) => (String(locale).startsWith('ru') ? a : b)
+  const { pack } = useI18n()
   const notify = useEditor((state) => state.notify)
   const settle = useContext(SettleContext)
   const [draft, setDraft] = useState<Template>(EMPTY)
@@ -40,7 +39,7 @@ function TemplateGroup({ templates }: { templates: Template[] }) {
   const taken = (name: string, except: string | null) => templates.some((item) => item.name === name.trim() && item.name !== except)
   const valid = (item: Template, except: string | null) => !!item.name.trim() && !!(item.mask || item.directory) && !taken(item.name, except)
   const store = (next: Template[]) => {
-    if (!setExportPrefs({ templates: next })) notify({ kind: 'err', text: t('Не удалось сохранить шаблон', 'Could not save the template') })
+    if (!setExportPrefs({ templates: next })) notify({ kind: 'err', text: pack.uiCouldNotSaveTheTemplate })
   }
 
   const startEdit = (item: Template, focus: keyof Template = 'name') => {
@@ -63,7 +62,7 @@ function TemplateGroup({ templates }: { templates: Template[] }) {
 
   const fields = (value: Template, set: (next: Template) => void, except: string | null, focus?: keyof Template) =>
     ([
-      ['name', t('Название', 'Name')],
+      ['name', pack.uiName],
       ['mask', pack.mask],
       ['directory', pack.folder]
     ] as const).map(([key, label]) => (
@@ -82,7 +81,7 @@ function TemplateGroup({ templates }: { templates: Template[] }) {
     ))
 
   return (
-    <SettingsGroup title={t('Свои шаблоны', 'My templates')} count={templates.length}>
+    <SettingsGroup title={pack.uiMyTemplates} count={templates.length}>
       <form
         className="st-row st-op st-tpl st-add"
         onSubmit={(event) => {
@@ -91,7 +90,7 @@ function TemplateGroup({ templates }: { templates: Template[] }) {
         }}
       >
         {fields(draft, setDraft, null)}
-        <button type="submit" className="icon-btn accent" aria-label={t('Добавить шаблон', 'Add template')} disabled={!valid(draft, null)}>
+        <button type="submit" className="icon-btn accent" aria-label={pack.uiAddTemplate} disabled={!valid(draft, null)}>
           <PlusIcon />
         </button>
       </form>
@@ -152,19 +151,18 @@ function TemplateGroup({ templates }: { templates: Template[] }) {
 }
 
 export function ExportPage() {
-  const { locale, pack } = useI18n()
-  const t = (a: string, b: string) => (String(locale).startsWith('ru') ? a : b)
+  const { pack } = useI18n()
   const prefs = useExportPrefs()
   return (
     <section className="st-page">
-      <SettingsGroup title={t('Конвертер', 'Converter')}>
-        <ChoiceRow title={t('Формат по умолчанию', 'Default format')} value={prefs.format} items={FORMATS} label={upper} onChange={(format) => setExportPrefs({ format })} />
-        <ChoiceRow title={t('Битрейт', 'Bitrate')} hint={t('Не используется для FLAC и WAV', 'Ignored for FLAC and WAV')} value={String(prefs.bitrate)} items={BITRATES.map(String)} label={(item) => `${item} ${t('кбит/с', 'kbps')}`} onChange={(value) => setExportPrefs({ bitrate: Number(value) })} />
+      <SettingsGroup title={pack.uiConverter}>
+        <ChoiceRow title={pack.uiDefaultFormat} value={prefs.format} items={FORMATS} label={upper} onChange={(format) => setExportPrefs({ format })} />
+        <ChoiceRow title={pack.uiBitrate} hint={pack.uiIgnoredForFLACAndWAV} value={String(prefs.bitrate)} items={BITRATES.map(String)} label={(item) => `${item} ${pack.uiKbps}`} onChange={(value) => setExportPrefs({ bitrate: Number(value) })} />
       </SettingsGroup>
-      <SettingsGroup title={t('Выгрузка', 'Export files')}>
-        <ChoiceRow title={t('Формат списка', 'List format')} value={prefs.listKind} items={LISTS} label={upper} onChange={(value) => setExportPrefs({ listKind: value as (typeof LISTS)[number] })} />
-        <ChoiceRow title={t('Имя файла обложки', 'Cover file name')} value={prefs.coverName} items={COVER_NAMES} onChange={(value) => setExportPrefs({ coverName: value as CoverName })} />
-        <SwitchRow title={t('Только выбранные файлы', 'Selected files only')} hint={t('Выгружать и конвертировать только выделенное', 'Export and convert the selection only')} on={prefs.selectedOnly} onChange={(selectedOnly) => setExportPrefs({ selectedOnly })} />
+      <SettingsGroup title={pack.uiExportFiles}>
+        <ChoiceRow title={pack.uiListFormat} value={prefs.listKind} items={LISTS} label={upper} onChange={(value) => setExportPrefs({ listKind: value as (typeof LISTS)[number] })} />
+        <ChoiceRow title={pack.uiCoverFileName} value={prefs.coverName} items={COVER_NAMES} onChange={(value) => setExportPrefs({ coverName: value as CoverName })} />
+        <SwitchRow title={pack.uiSelectedFilesOnly} hint={pack.uiExportAndConvertTheSelection} on={prefs.selectedOnly} onChange={(selectedOnly) => setExportPrefs({ selectedOnly })} />
       </SettingsGroup>
       <TemplateGroup templates={prefs.templates} />
       <SettingsGroup title={pack.settingsBuiltin} count={PRESETS.length}>

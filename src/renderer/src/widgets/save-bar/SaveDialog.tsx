@@ -1,4 +1,5 @@
 // Окно «Записать теги»: список файлов с изменениями, меню файла и запуск записи.
+import { fill } from '@shared/i18n'
 import { Input } from '@/components/ui/input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -75,7 +76,7 @@ function SaveFileMenu({ path, disabled }: { path: string; disabled: boolean }) {
 }
 
 function SaveDialog() {
-  const { locale, pack } = useI18n()
+  const { pack } = useI18n()
   const preview = useEditor((state) => state.savePreview)
   const saving = useEditor((state) => state.saving)
   const previewProgress = useEditor((state) => state.savePreviewProgress)
@@ -134,9 +135,8 @@ function SaveDialog() {
     scrollRef.current?.current?.scrollTo({ top: 0 })
     setScroll((current) => (current.row === 0 ? current : { ...current, row: 0 }))
   }, [needle, preview === null])
-  const ru = String(locale).startsWith('ru')
-  const searchLabel = ru ? 'Поиск по файлам' : 'Search files'
-  const foundLabel = ru ? `Найдено файлов: ${total} из ${count}` : `Files found: ${total} of ${count}`
+  const searchLabel = pack.searchFiles
+  const foundLabel = fill(pack.filesFound, total, count)
 
   useEffect(() => {
     if (!preview) setQuery('')

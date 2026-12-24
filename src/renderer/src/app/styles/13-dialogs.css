@@ -162,8 +162,8 @@
 }
 
 .command-glass [cmdk-item][data-selected="true"] {
-  background: var(--hover-solid);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
   box-shadow: none;
 }
 
@@ -218,8 +218,8 @@
 .command-glass .cmd-row:hover { background: var(--fill-2); }
 
 .command-glass .cmd-row[data-selected="true"] {
-  background: var(--hover-solid);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .command-glass .cmd-keys { margin-left: auto; }
@@ -317,6 +317,12 @@
 
 
 .command-glass .cmd-row[data-selected="true"] .cmd-desc { color: var(--on-accent-2); }
+
+/* Значок на акцентной строке: своя плитка и светлый глиф (у обложек фон закрыт картинкой). */
+.command-glass :is(.cmd-row, [cmdk-item])[data-selected="true"] .cmd-glyph {
+  background: var(--on-accent-fill);
+  color: var(--on-accent);
+}
 
 .command-glass [cmdk-item] > svg { display: none; }
 
@@ -448,7 +454,7 @@
   place-items: center;
 }
 
-.cmd-tab-arrow:hover { background: var(--fill-3); color: var(--white); }
+.cmd-tab-arrow:hover { background: var(--fill-3); color: var(--text); }
 
 .cmd-tab-arrow:focus { outline: none; }
 
@@ -545,7 +551,7 @@
 
 .ask-dialog [data-slot="dialog-footer"] {
   border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  border-top: 1px solid color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
   box-shadow: none;
 }
 

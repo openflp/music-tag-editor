@@ -4,8 +4,6 @@ import { fileURLToPath } from 'node:url'
 import type { BrowserWindow } from 'electron'
 import { setupTitlebarAndAttachToWindow } from 'custom-electron-titlebar/main'
 import {
-  TITLEBAR_BACKGROUND,
-  TITLEBAR_FOREGROUND,
   TITLEBAR_OVERLAY_HEIGHT,
   WINDOW_MIN_HEIGHT,
   WINDOW_MIN_WIDTH
@@ -19,31 +17,24 @@ export function resolveTitlebarThemePath(): string {
   return join(process.cwd(), 'electron/main/titlebar.theme.json')
 }
 
-function overlayOptions() {
-  return {
-    color: TITLEBAR_BACKGROUND,
-    symbolColor: TITLEBAR_FOREGROUND,
-    height: TITLEBAR_OVERLAY_HEIGHT
-  }
-}
+export type OverlayColors = { color: string; symbolColor: string }
 
-function pinTitlebarOverlayHeight(window: BrowserWindow): void {
+// custom-electron-titlebar при каждой смене фокуса окна присылает свои тёмные цвета кнопок (IPC update-window-controls),
+// и в светлой теме за кнопками появлялся тёмный блок. Поэтому цвета из вызова не берутся: их всегда задаёт colors().
+function pinTitlebarOverlay(window: BrowserWindow, colors: () => OverlayColors): void {
   if (process.platform !== 'win32' || typeof window.setTitleBarOverlay !== 'function') return
   const native = window.setTitleBarOverlay.bind(window)
-  window.setTitleBarOverlay = (options) => {
-    const next = options && typeof options === 'object' ? options : {}
-    // цвета, которые передали снаружи (например затемнение под диалогом), сохраняем; фиксируем только высоту
-    return native({ ...overlayOptions(), ...next, height: TITLEBAR_OVERLAY_HEIGHT })
-  }
+  window.setTitleBarOverlay = () =>
+    native({ ...colors(), height: Math.round(TITLEBAR_OVERLAY_HEIGHT * window.webContents.getZoomFactor()) })
   try {
-    window.setTitleBarOverlay(overlayOptions())
+    window.setTitleBarOverlay({})
   } catch {
     // Overlay exists only on Windows. Other platforms use the titlebar buttons.
   }
 }
 
-export function attachTitlebar(window: BrowserWindow): Promise<() => void> {
-  pinTitlebarOverlayHeight(window)
+export function attachTitlebar(window: BrowserWindow, colors: () => OverlayColors): Promise<() => void> {
+  pinTitlebarOverlay(window, colors)
   return setupTitlebarAndAttachToWindow(window, {
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,

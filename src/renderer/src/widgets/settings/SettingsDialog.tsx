@@ -1,3 +1,7 @@
+import { Picker } from '@/shared/ui/picker'
+import { SettingsRow } from './settings-ui'
+import { UI_SCALES, type ThemeChoice } from '@shared/types'
+import { FONTS, setFont, useFont, type FontId } from '@/shared/lib/font'
 import { Input } from '@/components/ui/input'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { MAX_FILES_CAP } from '@shared/types'
@@ -25,7 +29,7 @@ import {
   usePrefs,
   type ShortcutId
 } from '@/features/settings/prefs'
-import { languagePacks, useI18n, getLocale } from '@/shared/i18n'
+import { languagePacks, useI18n } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { FadeText } from '@/shared/ui/fade-text'
 import { HeadCloseIcon, ExpandIcon, RestoreIcon, SearchIcon, ShrinkIcon } from './settings-icons'
@@ -60,6 +64,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
   const { pack } = useI18n()
   const prefs = usePrefs()
   const app = useAppSettings()
+  const font = useFont()
   const { templates } = useExportPrefs()
   const notify = useEditor((state) => state.notify)
   const shortcutsChanged = SHORTCUTS.some((item) => shortcutOf(item.id) !== item.def)
@@ -93,11 +98,12 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
   const sections = useMemo(() => {
     const rows: { id: SettingsSection; title: string; items: string[] }[] = [
       { id: 'system', title: pack.settingsSystem, items: sectionItems('system', pack, []) },
+      { id: 'appearance', title: pack.settingsAppearance, items: sectionItems('appearance', pack, []) },
       { id: 'language', title: pack.language, items: sectionItems('language', pack, packs.map((item) => item.name)) },
       { id: 'shortcuts', title: pack.settingsShortcuts, items: sectionItems('shortcuts', pack, shortcutWords.split('\n')) },
       { id: 'writing', title: pack.settingsWriting, items: sectionItems('writing', pack, []) },
       { id: 'operators', title: pack.settingsOperators, items: sectionItems('operators', pack, tokenWords ? tokenWords.split('\n') : []) },
-      { id: 'export', title: String(getLocale()).startsWith('ru') ? 'Экспорт' : 'Export', items: sectionItems('export', pack, [...PRESETS.flatMap((item) => [item.name, item.mask]), ...(templateWords ? templateWords.split('\n') : [])]) },
+      { id: 'export', title: pack.export, items: sectionItems('export', pack, [...PRESETS.flatMap((item) => [item.name, item.mask]), ...(templateWords ? templateWords.split('\n') : [])]) },
       { id: 'playback', title: pack.settingsPlayback, items: sectionItems('playback', pack, []) },
       { id: 'updates', title: pack.settingsUpdates, items: sectionItems('updates', pack, []) }
     ]
@@ -384,6 +390,49 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                         </SettingsGroup>
                       </section>
                     ) : null}
+                    {section === 'appearance' ? (
+                      <section className="st-page">
+                        <SettingsGroup>
+                          <SettingsRow title={pack.settingsTheme}>
+                            <span className="st-select">
+                              <Picker
+                                label={pack.settingsTheme}
+                                value={app.settings.theme}
+                                align="end"
+                                items={[
+                                  { value: 'system', label: pack.themeSystem },
+                                  { value: 'light', label: pack.themeLight },
+                                  { value: 'dark', label: pack.themeDark }
+                                ]}
+                                onChange={(value) => setAppSetting('theme', value as ThemeChoice)}
+                              />
+                            </span>
+                          </SettingsRow>
+                          <SettingsRow title={pack.settingsFont}>
+                            <span className="st-select">
+                              <Picker
+                                label={pack.settingsFont}
+                                value={font}
+                                align="end"
+                                items={FONTS.map((item) => ({ value: item.id, label: item.name || pack.fontSystem }))}
+                                onChange={(value) => setFont(value as FontId)}
+                              />
+                            </span>
+                          </SettingsRow>
+                          <SettingsRow title={pack.settingsScale}>
+                            <span className="st-select">
+                              <Picker
+                                label={pack.settingsScale}
+                                value={String(app.settings.uiScale)}
+                                align="end"
+                                items={UI_SCALES.map((value) => ({ value: String(value), label: `${value}%` }))}
+                                onChange={(value) => setAppSetting('uiScale', Number(value))}
+                              />
+                            </span>
+                          </SettingsRow>
+                        </SettingsGroup>
+                      </section>
+                    ) : null}
                     {section === 'system' ? (
                       <section className="st-page">
                         <SettingsGroup title={pack.settingsWindow}>
@@ -410,6 +459,14 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                             on={app.settings.hardwareAcceleration}
                             onChange={(next) => setAppSetting('hardwareAcceleration', next)}
                           />
+                          {app.efficiencySupported ? (
+                            <SwitchRow
+                              title={pack.settingsEfficiency}
+                              hint={pack.settingsEfficiencyHint}
+                              on={app.settings.efficiencyMode}
+                              onChange={(next) => setAppSetting('efficiencyMode', next)}
+                            />
+                          ) : null}
                           <SwitchRow
                             title={pack.settingsLowMemory}
                             hint={lowMemoryPending ? pack.settingsLowMemoryRestart : pack.settingsLowMemoryHint}

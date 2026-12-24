@@ -10,10 +10,15 @@ import './app/settings.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
+import { initTheme } from './shared/lib/theme'
+import { initFont } from './shared/lib/font'
 import { CrashBoundary } from './app/CrashScreen'
 
 // до первого кадра: CSS и TitleBar различают платформы по этому атрибуту
 document.documentElement.dataset.platform = window.musicTagEditor?.platform ?? ''
+
+initTheme()
+initFont()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Не найден корневой элемент')

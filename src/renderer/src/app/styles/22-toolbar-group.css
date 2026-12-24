@@ -9,3 +9,27 @@
 .track-head.with-toolbar .head-actions .toolbar-group .icon-btn:is([data-state="open"], [aria-expanded="true"]):not(:hover, :focus-visible) { background: var(--fill-3); color: var(--text); }
 .track-head.with-toolbar .head-actions .toolbar-group .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 .toolbar-group .copy-swap:is(:hover, :focus-visible) .copy-swap-icon { color: var(--on-accent); }
+
+/* ── Группа кнопок шаблона («Экспорт»): «+», а у своего шаблона ещё сохранить, переименовать, удалить. ── */
+.toolbar-group .icon-btn.tpl-btn { position: relative; z-index: 1; width: 28px; height: 24px; border-radius: var(--r-pill); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), background-color 160ms var(--ease-std), scale 160ms var(--ease-panel); }
+.toolbar-group .icon-btn.tpl-btn:not(:disabled):is(:hover, :focus-visible) { color: var(--on-accent); box-shadow: none; outline: none; }
+.toolbar-group .icon-btn.tpl-btn:disabled { opacity: 0.4; pointer-events: none; }
+.toolbar-group .icon-btn.tpl-btn.danger:is(*, :hover, :focus-visible) { background: var(--danger); color: var(--bg); }
+
+/* Ширина раскрывается от нуля; отрицательный margin гасит gap, пока кнопок нет. Список рядом занимает остаток,
+   поэтому меняет ширину в том же темпе. */
+.tpl-more {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: -2px;
+  opacity: 0;
+  transition: grid-template-columns 260ms var(--ease-panel), margin-left 260ms var(--ease-panel), opacity 140ms var(--ease-std);
+}
+
+.tpl-more.on {
+  grid-template-columns: 1fr;
+  margin-left: 0;
+  opacity: 1;
+}
+
+.tpl-more > div { display: flex; gap: 2px; min-width: 0; overflow: hidden; }

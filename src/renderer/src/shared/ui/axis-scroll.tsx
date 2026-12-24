@@ -55,7 +55,8 @@ function useAxisScroll(watch: string, extent: number | undefined, smooth: boolea
     const yThumb = thumbY.current
     const railH = metrics.current.railH
     if (next.y && yThumb && railH > 0) {
-      const target = thumbBox(viewH, contentH, railH, scrollTop)
+      // в низком поле (две строки текста) обычные 48px не помещаются на направляющей
+      const target = thumbBox(viewH, contentH, railH, scrollTop, Math.min(48, railH / 2))
       let height = target.height
       if (!drag.current && smoothRef.current && shown.current.h > 0 && Math.abs(target.height - shown.current.h) > 4) {
         height = shown.current.h + (target.height - shown.current.h) * 0.35

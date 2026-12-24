@@ -33,6 +33,7 @@
   --card: #252525;
   --pop: #2b2b2b;           /* меню, подсказки, тосты, статус */
   --hover-solid: #353535;   /* hover */
+  --card-hover: var(--pop); /* наведение на строку внутри карточки */
   --input: var(--panel);
   --surface: var(--panel);  /* сплошные диалоги */
   --chrome: var(--panel);   /* titlebar */
@@ -132,6 +133,10 @@
   /* ── Сплошные всплывающие поверхности ── */
   --menu-bg: var(--pop);                            /* меню, подсказки, превью */
   --status-bg: var(--card);                         /* тост и статус-бар */
+  --mix-ink: #fff;                    /* чем подмешивать тихие разделители к поверхности */
+  --dialog-shade: rgb(0 0 0 / 0.5);
+  --player-thumb: var(--white);
+  --knob-shadow: none;
   --drop-bg: var(--bg);   /* оверлей перетаскивания */
   /* Поверхность под разделителями и кромками прокрутки; переопределяется во всплывающих контейнерах. */
   --edge-surface: var(--panel);
@@ -264,7 +269,79 @@
 /* Режим «уменьшить прозрачность»: command становится сплошным */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --cmd-glass-bg: rgb(31 31 31);
+    --cmd-glass-bg: var(--panel);
     --cmd-glass-blur: none;
   }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   СВЕТЛАЯ ТЕМА
+   Серые холодные (синий канал не ниже красного): в фонах нет желтизны.
+   Атрибут data-theme ставит shared/lib/theme.ts. Подложки поверх обложек остаются тёмными.
+   ════════════════════════════════════════════════════════════════ */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --panel: #eef0f5;
+  --card: #f6f7fa;
+  --pop: #ffffff;
+  --hover-solid: #e8ebf2;
+  --card-hover: #eef0f5;    /* темнее карточки: белый --pop здесь выглядел бы засветом */
+  --gray-1: #e2e5ec;
+  --gray-2: #e9ebf1;
+  --gray-3: #dde0e9;
+  --gray-4: #c3c8d5;
+
+  --text: #191c24;
+  --text-2: rgb(20 25 40 / 0.84);
+  --muted: rgb(20 25 40 / 0.72);
+  --faint: rgb(20 25 40 / 0.64);
+
+  --line: rgb(20 30 60 / 0.09);
+  --line-active: rgb(20 30 60 / 0.38);
+  --hairline-strong: rgb(20 30 60 / 0.16);
+  --fill-1: rgb(20 30 60 / 0.045);
+  --fill-2: rgb(20 30 60 / 0.08);
+  --fill-3: rgb(20 30 60 / 0.12);
+
+  --accent: #1a66b3;
+  --accent-hover: #155a9f;
+  --on-accent: #ffffff;
+  --on-accent-2: rgb(255 255 255 / 0.92);
+  --link: #1462ae;
+  --link-hover: #0d4a86;
+  --link-rgb: 20 98 174;
+  --focus: rgb(20 98 174 / 0.28);
+
+  --danger: #c22b33;
+  --danger-bg-soft: rgb(194 43 51 / 0.05);
+  --danger-bg: rgb(194 43 51 / 0.1);
+  --danger-bg-strong: rgb(194 43 51 / 0.18);
+  --danger-line: rgb(194 43 51 / 0.45);
+  --danger-strike: rgb(194 43 51 / 0.55);
+  --ok: #0c7a48;
+  --ok-bg: rgb(12 122 72 / 0.1);
+
+  --thumb-bg: rgb(20 30 60 / 0.2);
+  --thumb-bg-hot: rgb(20 30 60 / 0.34);
+  --edge-shade: rgb(30 40 70 / 0.1);
+  --shadow-pop: 0 2px 6px rgb(30 40 70 / 0.08), 0 10px 28px rgb(30 40 70 / 0.16);
+  --shadow-float: 0 8px 24px rgb(30 40 70 / 0.12);
+  --shadow-lift: 0 12px 32px rgb(30 40 70 / 0.18);
+  --shadow-dialog: 0 6px 16px rgb(30 40 70 / 0.14), 0 24px 64px rgb(30 40 70 / 0.24);
+  --shadow-cover: 0 1px 2px rgb(30 40 70 / 0.14), 0 8px 24px rgb(30 40 70 / 0.16);
+  --shadow-crash: 0 24px 64px rgb(30 40 70 / 0.2);
+  --shadow-row-lift: 0 6px 18px rgb(30 40 70 / 0.16);
+  --scrim: rgb(25 32 56 / 0.22);
+  --scrim-soft: rgb(25 32 56 / 0.16);
+  --dialog-shade: rgb(25 32 56 / 0.28);
+  --spinner-track: rgb(20 30 60 / 0.16);
+  --glyph-bg: rgb(20 30 60 / 0.08);
+  --grip: rgb(20 30 60 / 0.22);
+  --fill-flash: rgb(20 30 60 / 0.14);
+
+  --mix-ink: #000;
+  --player-thumb: var(--accent);
+  --knob-shadow: 0 1px 3px rgb(20 30 60 / 0.4);
 }

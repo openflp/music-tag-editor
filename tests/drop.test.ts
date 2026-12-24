@@ -8,11 +8,13 @@ describe('fileKind', () => {
     expect(fileKind('cover.PNG', false)).toBe('image')
     expect(fileKind('note.txt', false)).toBe('text')
     expect(fileKind('notes.md', false)).toBe('other')
+    expect(fileKind('pack.JSON', false)).toBe('pack')
   })
 
-  it('текстовый файл попадает в поле открытой вкладки', () => {
+  it('верхняя половина окна — комментарий, нижняя — текст песни', () => {
     expect(textDropField()).toBe('comment')
-    expect(textDropField()).toBe('comment')
-    expect(textDropField()).toBe('comment')
+    expect(textDropField(100, 600)).toBe('comment')
+    expect(textDropField(300, 600)).toBe('lyrics')
+    expect(textDropField(599, 600)).toBe('lyrics')
   })
 })

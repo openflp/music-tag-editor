@@ -141,6 +141,8 @@ All shortcuts can be changed in the settings. The list below shows the defaults;
 
 ## Installation
 
+> **Note:** the app is not tested on macOS. A macOS build is provided, but it may have bugs.
+
 Download the build for your system from the [Releases](https://github.com/openflp/music-tag-editor/releases) page.
 
 | System  | Package                                        |

@@ -140,6 +140,8 @@ MP3, WAV, OGG, OGA, Opus, FLAC, M4A, AAC, AIF, AIFF и WMA.
 
 ## Установка
 
+> **Памятка:** на macOS приложение не тестируется. Сборка для macOS есть, но в ней возможны ошибки.
+
 Скачайте сборку для своей системы на странице [Releases](https://github.com/openflp/music-tag-editor/releases).
 
 | Система | Пакет                                          |

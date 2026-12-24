@@ -1,22 +1,27 @@
+import { parseLanguagePack, type LanguagePack } from '@shared/language-pack'
 import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_COVER_BYTES, MAX_LYRICS_CHARS, type CoverArt } from '@shared/types'
 
 const AUDIO = new Set<string>(AUDIO_EXTENSIONS)
 const IMAGES = new Set<string>(IMAGE_EXTENSIONS)
 const COMMENT_LIMIT = 4000
+// тот же предел, что у кнопки «Загрузить пакет» в main
+const MAX_PACK_BYTES = 200_000
 
-export type FileKind = 'audio' | 'folder' | 'image' | 'text' | 'other'
-export type DropMode = 'library' | 'cover' | 'comment' | 'lyrics'
+export type FileKind = 'audio' | 'folder' | 'image' | 'text' | 'pack' | 'other'
+export type DropMode = 'library' | 'cover' | 'comment' | 'lyrics' | 'pack'
 export type TextDropField = 'comment' | 'lyrics'
 
-// Перетащенный текстовый файл пишется в комментарий.
-export function textDropField(): TextDropField {
-  return 'comment'
+// Окно перетаскивания текстового файла делится пополам: верх — комментарий, низ — текст песни.
+// Без координат (файл брошен вместе с другими) — комментарий.
+export function textDropField(y = 0, height = 0): TextDropField {
+  return height > 0 && y >= height / 2 ? 'lyrics' : 'comment'
 }
 
 export interface OsDrop {
   library: string[]
   images: File[]
   texts: File[]
+  packs: File[]
   missedPath: number
   missedKind: number
 }
@@ -32,6 +37,7 @@ export function fileKind(name: string, directory: boolean): FileKind {
   if (AUDIO.has(ext)) return 'audio'
   if (IMAGES.has(ext)) return 'image'
   if (ext === '.txt') return 'text'
+  if (ext === '.json') return 'pack'
   return 'other'
 }
 
@@ -39,6 +45,7 @@ export function takeDrop(files: FileList | File[]): OsDrop {
   const library: string[] = []
   const images: File[] = []
   const texts: File[] = []
+  const packs: File[] = []
   let missedPath = 0
   let missedKind = 0
   const api = window.musicTagEditor
@@ -59,9 +66,13 @@ export function takeDrop(files: FileList | File[]): OsDrop {
       texts.push(file)
       continue
     }
+    if (kind === 'pack') {
+      packs.push(file)
+      continue
+    }
     missedKind += 1
   }
-  return { library, images, texts, missedPath, missedKind }
+  return { library, images, texts, packs, missedPath, missedKind }
 }
 
 function mimeOf(file: File): string {
@@ -112,4 +123,9 @@ export async function plainTextFromFile(file: File, field: TextDropField): Promi
   }
   if (text.length > COMMENT_LIMIT) throw new Error('Комментарий длиннее 4000 символов')
   return text
+}
+
+export async function languagePackFromFile(file: File): Promise<LanguagePack> {
+  if (file.size > MAX_PACK_BYTES) throw new Error('Некорректный языковой пакет')
+  return parseLanguagePack(JSON.parse((await file.text()).replace(/^\uFEFF/, '')))
 }

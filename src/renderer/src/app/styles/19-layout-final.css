@@ -470,7 +470,7 @@
 
 .settings-mark {
   padding: 0 1px;
-  background: color-mix(in srgb, var(--white) 22%, transparent);
+  background: color-mix(in srgb, var(--mix-ink) 16%, transparent);
   color: inherit;
   border-radius: var(--r-xs);
 }

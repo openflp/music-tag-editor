@@ -179,7 +179,14 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .editor .groups.main-pane { overflow: hidden; }
 .editor .main-pane .tag-grid .form-row { grid-template-columns: 140px minmax(0, 1fr); gap: 12px; margin: 0; padding: 6px var(--st-pad); border: 0; border-radius: 0; font-size: var(--fs-sm); }
 .editor .main-pane .tag-grid .form-row:hover { background: var(--st-card-hover); }
-.editor .main-pane .tag-grid .fld.area textarea { height: 56px; resize: vertical; }
+.editor .main-pane .tag-grid .fld.area textarea { height: 56px; }
+/* Комментарий и текст песни: системные ползунок и ручка скрыты, вместо них наши (ScrollTextarea). */
+.fld .scroll-area { display: flex; flex: 1; min-width: 0; }
+.fld .scroll-area textarea::-webkit-scrollbar { display: none; }
+.editor .fld.area .scroll-area > .cmd-rail-y { top: 2px; right: 0; bottom: 18px; }
+.scroll-area-resize { position: absolute; right: 2px; bottom: 2px; display: grid; width: 16px; height: 16px; place-items: center; color: var(--muted); cursor: ns-resize; touch-action: none; }
+.scroll-area-resize:hover { color: var(--text); }
+.scroll-area-resize svg { width: 12px; height: 12px; }
 .editor .main-pane .tag-grid .form-row.cover-row { align-items: start; }
 .cover-value { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: min(160px, 100%); min-width: 0; }
 .cover-thumb-btn { display: grid; flex: none; place-items: center; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; color: var(--muted); background: var(--fill-2); border: 0; border-radius: var(--r-item); }

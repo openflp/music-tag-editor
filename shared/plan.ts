@@ -21,7 +21,7 @@ export interface PlanState {
   fileName?: FileNamePlan
 }
 
-const FIELD_LABEL = fieldLabels(packFor('ru'), 'ru')
+const FIELD_LABEL = fieldLabels(packFor('ru'))
 
 export interface WriteChange {
   path: string

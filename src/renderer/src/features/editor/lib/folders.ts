@@ -116,22 +116,31 @@ export function pathPrefix(path: string, count: number): string {
   return path
 }
 
-/**
- * Строки списка: открытые папки (внутри подпапки по имени, затем файлы в порядке `tracks`), в конце рабочая область.
- * `all` раскрывает всё — для порядка клавиатуры и копирования.
- */
-export function buildRows<T extends { path: string }>(
+// Дерево папок зависит только от файлов и открытых папок. Строим его один раз: сворачивание папки лишь
+// заново обходит готовые узлы, не разбирая пути всех файлов. Массивы tracks и folders не мутируются.
+interface Tree<T> {
+  folders: readonly string[]
+  key: Key
+  locale: string | undefined
+  roots: Node<T>[]
+  loose: Node<T>
+  /** Подпапки узла по имени: сортируются при первом обходе. */
+  sorted: Map<Node<T>, Node<T>[]>
+}
+
+const treeCache = new WeakMap<readonly unknown[], Tree<unknown>>()
+
+function treeOf<T extends { path: string }>(
   tracks: readonly T[],
   folders: readonly string[],
-  closed: readonly string[],
   key: Key,
-  workspaceName: string,
-  all = false,
   locale?: string
-): TreeRow<T>[] {
+): Tree<T> {
+  const cached = treeCache.get(tracks) as Tree<T> | undefined
+  if (cached && cached.folders === folders && cached.key === key && cached.locale === locale) return cached
   const roots = folders.map((folder) => node<T>(rootKey(folder, key), segments(folder).at(-1) ?? folder, folder.trim().replace(/[\\/]+$/, '') || folder.trim()))
   const byDir = new Map(roots.map((item, index) => [item.dir, { item, depth: segments(folders[index]!).length }]))
-  const loose = node<T>(WORKSPACE, workspaceName)
+  const loose = node<T>(WORKSPACE, '')
   for (const track of tracks) {
     const root = byDir.get(groupOf(track.path, folders, key))
     if (!root) {
@@ -153,6 +162,36 @@ export function buildRows<T extends { path: string }>(
       at.count += 1
     }
     at.files.push(track)
+  }
+  const tree: Tree<T> = { folders, key, locale, roots, loose, sorted: new Map() }
+  treeCache.set(tracks, tree as Tree<unknown>)
+  return tree
+}
+
+/**
+ * Строки списка: открытые папки (внутри подпапки по имени, затем файлы в порядке `tracks`), в конце рабочая область.
+ * `all` раскрывает всё — для порядка клавиатуры и копирования.
+ */
+export function buildRows<T extends { path: string }>(
+  tracks: readonly T[],
+  folders: readonly string[],
+  closed: readonly string[],
+  key: Key,
+  workspaceName: string,
+  all = false,
+  locale?: string
+): TreeRow<T>[] {
+  const tree = treeOf(tracks, folders, key, locale)
+  const { roots, loose } = tree
+  // имя рабочей области зависит от вызывающего и языка, в кэш дерева не входит
+  loose.name = workspaceName
+  const childrenOf = (item: Node<T>): Node<T>[] => {
+    let list = tree.sorted.get(item)
+    if (!list) {
+      list = [...item.dirs.values()].sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }))
+      tree.sorted.set(item, list)
+    }
+    return list
   }
   const shut = new Set(closed)
   const rows: TreeRow<T>[] = []
@@ -180,7 +219,7 @@ export function buildRows<T extends { path: string }>(
       root: depth === 0
     })
     if (!isOpen(tail)) return
-    for (const child of [...tail.dirs.values()].sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }))) walk(child, depth + 1)
+    for (const child of childrenOf(tail)) walk(child, depth + 1)
     for (const track of tail.files) rows.push({ kind: 'track', id: track.path, depth: depth + 1, track })
   }
   for (const root of roots) walk(root, 0)

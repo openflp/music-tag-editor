@@ -1,3 +1,4 @@
+import { useI18n } from '@/shared/i18n'
 import * as React from "react"
 import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -47,7 +48,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-(--z-dialog) bg-black/50 duration-150",
+        "fixed inset-0 isolate z-(--z-dialog) bg-(--dialog-shade) duration-150",
         "data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         "motion-reduce:animate-none",
         className
@@ -62,7 +63,7 @@ function DialogContent({
   children,
   size = "sm",
   showCloseButton = true,
-  closeLabel = "Закрыть",
+  closeLabel: customCloseLabel,
   overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -71,6 +72,8 @@ function DialogContent({
   showCloseButton?: boolean
   closeLabel?: string
 }) {
+  const { pack } = useI18n()
+  const closeLabel = customCloseLabel ?? pack.winClose
   return (
     <DialogPortal>
       <DialogOverlay className={overlayClassName} />
@@ -133,13 +136,15 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
-  closeLabel = "Закрыть",
+  closeLabel: customCloseLabel,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
   closeLabel?: string
 }) {
+  const { pack } = useI18n()
+  const closeLabel = customCloseLabel ?? pack.winClose
   return (
     <div
       data-slot="dialog-footer"

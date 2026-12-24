@@ -21,7 +21,7 @@
   --st-row-h: 52px;
   --st-ctl-h: 28px;
   --st-card-bg: var(--card);
-  --st-card-hover: var(--pop);
+  --st-card-hover: var(--card-hover);
   --st-divider: var(--line);
   --st-field: var(--settings-field-bg);
   --st-field-hover: var(--settings-field-hover);
@@ -458,7 +458,7 @@
 .st-mark {
   padding: 0 1px;
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--white) 22%, transparent);
+  background: color-mix(in srgb, var(--mix-ink) 22%, transparent);
   color: inherit;
 }
 
@@ -579,7 +579,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--white);
+  background: var(--white); box-shadow: var(--knob-shadow);
   transition: transform 180ms var(--ease-panel);
 }
 

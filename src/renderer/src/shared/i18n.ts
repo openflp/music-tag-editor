@@ -82,6 +82,18 @@ export function menuLocaleOf(next: ActiveLocale = current): LocaleId {
   return found?.base ?? DEFAULT_LOCALE
 }
 
+/** Тег языка для Intl и localeCompare: «pack:zh-cn» они не принимают. Неизвестный id пакета заменяется базовым языком. */
+export function intlLocale(): string {
+  if (current === 'ru' || current === 'en') return current
+  const tag = current.slice(5)
+  try {
+    if (Intl.Collator.supportedLocalesOf(tag).length) return tag
+  } catch {
+    /* id пакета не обязан быть тегом языка */
+  }
+  return menuLocaleOf()
+}
+
 function applyDocument(next: ActiveLocale): void {
   const menu = menuLocaleOf(next)
   const lang = next === 'ru' || next === 'en' ? next : next.slice(5)
@@ -106,7 +118,7 @@ export function getPack(): Pack {
 }
 
 export function tr(message: string): string {
-  return translate(message, menuLocaleOf())
+  return translate(message, menuLocaleOf(), getPack())
 }
 
 export function fileWord(count: number, pack: Pack = getPack()): string {

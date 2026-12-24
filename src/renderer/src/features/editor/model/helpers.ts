@@ -372,7 +372,7 @@ function sameCover(left: CoverArt | null | undefined, right: CoverArt | null | u
 const STEP_FIELDS = ['title', 'artist', 'album', 'albumArtist', 'genre', 'year', 'trackNumber', 'trackTotal', 'discNumber', 'discTotal', 'comment', 'lyrics', ...EXTRA_FIELDS] as const
 
 function stepLabel(field: string): string {
-  const labels: Record<string, string> = fieldLabels(getPack(), getLocale())
+  const labels: Record<string, string> = fieldLabels(getPack())
   return labels[field] ?? field
 }
 
@@ -384,7 +384,7 @@ export function previewWords(): PreviewWords {
     coverReplace: pack.previewCoverReplace,
     name: pack.previewName,
     folder: pack.previewFolder,
-    fields: fieldLabels(pack, getLocale())
+    fields: fieldLabels(pack)
   }
 }
 

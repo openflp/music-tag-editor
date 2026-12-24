@@ -16,7 +16,10 @@
   gap: 8px;
   margin: 0;
   /* Внутренние поля держат элементы на одной линии с вкладками и содержимым редактора. */
-  padding: 6px var(--fx-pad-x, 8px);
+  /* Под плеером ещё --editor-gap того же цвета (отступ .editor от края окна): вычитаем его снизу,
+     чтобы видимые поля сверху и снизу совпадали. */
+  --player-space: 9px;
+  padding: var(--player-space) var(--fx-pad-x, 8px) calc(var(--player-space) - var(--editor-gap));
   min-width: 0;
   background: var(--panel);
   transition: transform 240ms var(--ease-panel), visibility 0s;
@@ -60,7 +63,10 @@
     "seek seek seek";
   align-items: center;
   gap: 4px 8px;
-  padding-block: 6px;
+  /* Нижняя строка — время и тонкая полоса: внутри своих 16px над и под цифрами есть ещё по 4px пустоты,
+     поэтому снизу поле меньше, а на глаз оно равно верхнему. */
+  --player-space: 10px;
+  padding-block: var(--player-space) calc(var(--player-space) - var(--editor-gap) - 4px);
 }
 
 /* Обложка видна и в компактном режиме, даже когда узкий редактор её скрывает (см. @container editor 440px). */
@@ -144,7 +150,7 @@
   height: 100%;
 }
 .player.is-compact .player-controls { grid-area: controls; }
-.player.is-compact .player-seek { grid-area: seek; padding: 0 6px 2px; }
+.player.is-compact .player-seek { grid-area: seek; padding: 0 6px; }
 
 /* Тень, ползунок и нижний запас таблицы едут вместе с плеером: то же время и та же кривая. */
 .info-pane .info-scroll > .cmd-edge.bottom { transition: bottom 240ms var(--ease-panel), opacity 0.6s ease; }
@@ -352,7 +358,7 @@
 .player-bar:has(input:focus-visible) .player-bar-thumb {
   width: 10px;
   height: 10px;
-  background: var(--white);
+  background: var(--player-thumb);
   opacity: 1;
 }
 

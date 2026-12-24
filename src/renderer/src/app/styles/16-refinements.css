@@ -57,7 +57,7 @@
 
 /* ════════════════════════════════════════════════════════════════
    KBD НА ВЫБРАННОМ ФОНЕ
-   Выбранный (серый) фон: светлый текст и рамка.
+   Выбранный (серый) фон: клавиши цветом текста, чтобы читались в обеих темах.
    ════════════════════════════════════════════════════════════════ */
 
 :is(
@@ -88,11 +88,10 @@
   [data-slot="dropdown-menu-radio-item"]:is(:focus, [data-highlighted]),
   [data-slot="context-menu-checkbox-item"]:is(:focus, [data-highlighted]),
   [data-slot="context-menu-radio-item"]:is(:focus, [data-highlighted]),
-  [data-slot="context-menu-sub-trigger"]:is(:focus, [data-highlighted], [data-state="open"]),
-  .track-row.selected
+  [data-slot="context-menu-sub-trigger"]:is(:focus, [data-highlighted], [data-state="open"])
 
 ) {
-  --kbd-bg: var(--on-accent-fill);
+  --kbd-bg: var(--fill-3);
 }
 
 :is(
@@ -126,7 +125,7 @@
   [data-slot="context-menu-sub-trigger"]:is(:focus, [data-highlighted], [data-state="open"]),
   .track-row.selected
 ) :is(kbd, [data-slot="kbd"], [data-slot="kbd-group"], .menu-kbd) {
-  color: var(--on-accent);
+  color: var(--text);
   opacity: 1;
 }
 
@@ -136,8 +135,21 @@
   [data-slot="command-item"][data-selected="true"],
   [cmdk-item][data-selected="true"]
 ) [data-slot="command-shortcut"] {
-  color: var(--on-accent-2);
+  color: var(--text-2);
 }
+
+/* Акцентный фон (палитра команд, выбранный файл): клавиши и сочетания светлые. Блок стоит после серого
+   и перекрывает его для строк палитры. */
+:is(.command-glass [cmdk-item][data-selected="true"], .command-glass .cmd-row[data-selected="true"], .track-row.selected) {
+  --kbd-bg: var(--on-accent-fill);
+}
+
+:is(.command-glass [cmdk-item][data-selected="true"], .command-glass .cmd-row[data-selected="true"], .track-row.selected)
+  :is(kbd, [data-slot="kbd"], [data-slot="kbd-group"], .menu-kbd) {
+  color: var(--on-accent);
+}
+
+.command-glass [cmdk-item][data-selected="true"] [data-slot="command-shortcut"] { color: var(--on-accent-2); }
 
 /* ════════════════════════════════════════════════════════════════
    MENUBAR / DROPDOWN / CONTEXT: общие уточнения

@@ -10,6 +10,8 @@ import { FileHistoryNav, LayoutButton, PlayerToggle, SettingsButton, SidebarTogg
 import { IconMenu } from './titlebar-menus'
 import { TITLE_HOST_ID, useCalmTitlebar, useStableOverlay, useTitleAnchor } from './titlebar-layout'
 import { TitlebarHost } from './titlebar-host'
+import { ZoomBubble } from './zoom-bubble'
+import { syncZoomVar } from '@/features/settings/zoom'
 
 // Пути из командной строки: пункты «Открыть с помощью» и «Открыть папку» в Проводнике. Первый запуск забирает
 // накопленные main пути, повторный запуск присылает их событием. Открываются тем же addPaths, что и перетаскивание.
@@ -83,6 +85,7 @@ export function TitleBar({
   useElevatedNotice()
   useSafeModeNotice()
   useLaunchPaths()
+  useEffect(() => syncZoomVar(), [])
   // На стартовом экране переключатель «список / дерево» не нужен: списка ещё нет.
   const startScreen = useEditor(isStartScreen)
   const viewOpen = sidebarOpen && !startScreen
@@ -117,6 +120,7 @@ export function TitleBar({
       </TitlebarHost>
       <SettingsHost />
       <AboutHost />
+      <ZoomBubble />
     </>
   )
 }

@@ -112,7 +112,7 @@
 }
 
 .hist-menu [data-slot="command-item"][data-selected="true"] .hist-mark {
-  color: var(--on-accent);
+  color: var(--text);
 }
 
 .hist-value {
@@ -145,7 +145,7 @@
 
 .hist-menu [data-slot="command-separator"] {
   margin: 4px 13px;
-  background: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  background: color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
 }
 
 .error-list {

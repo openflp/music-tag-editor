@@ -1,7 +1,9 @@
 // Вкладка «Экспорт»: имя и папка, выгрузка списка и обложек.
+import { fill } from '@shared/i18n'
 import { useRef, useState, type ReactNode } from 'react'
 import { Section, useSections } from './sections'
 import { ToolbarActions } from './toolbar-actions'
+import { ToolbarGroup } from '@/shared/ui/toolbar-group'
 import type { ListKind, ListRow } from '@shared/export-lists'
 import { create } from 'zustand'
 import { BITRATES, FORMATS, LISTS, PRESETS, setExportPrefs, useExportPrefs, type Template } from '@/features/settings/export-prefs'
@@ -70,12 +72,24 @@ function IconAction({ icon, hint, onClick, disabled }: { icon: ReactNode; hint: 
   )
 }
 
-type SectionId = 'rename' | 'export' | 'convert'
-const IDS: SectionId[] = ['rename', 'export', 'convert']
+/** Кнопка группы шаблонов: только значок, название в подсказке. */
+function TemplateButton({ hint, onClick, onLeave, disabled, danger, children }: { hint: string; onClick: () => void; onLeave?: () => void; disabled?: boolean; danger?: boolean; children: ReactNode }) {
+  return (
+    <Hint label={hint} side="top">
+      <button type="button" className={danger ? 'icon-btn tpl-btn danger' : 'icon-btn tpl-btn'} aria-label={hint} disabled={disabled} onClick={onClick} onPointerLeave={onLeave} onBlur={onLeave}>
+        {children}
+      </button>
+    </Hint>
+  )
+}
+
+// настройки архива живут, пока открыто приложение; busy не даёт запустить второй раз
+const useZip = create<{ folders: boolean; images: boolean; playlist: boolean; busy: boolean }>(() => ({ folders: true, images: true, playlist: false, busy: false }))
+
+type SectionId = 'rename' | 'export' | 'zip' | 'convert'
+const IDS: SectionId[] = ['rename', 'export', 'zip', 'convert']
 export function ExportPane({ disabled }: { disabled: boolean }) {
   const { pack, locale } = useI18n()
-  const ru = String(locale).startsWith('ru')
-  const t = (a: string, b: string) => (ru ? a : b)
   const fileMask = useEditor((state) => state.fileMask)
   const fileDir = useEditor((state) => state.fileDir)
   const fileClean = useEditor((state) => state.fileClean)
@@ -89,6 +103,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
   const notify = useEditor((state) => state.notify)
   const { templates, format, bitrate, listKind, selectedOnly: onlySelected, coverName } = useExportPrefs()
   const phase = usePhase((state) => state.phase)
+  const zip = useZip()
   const converting = phase === 'busy'
   const active = useActive((state) => state.active)
   // null — поле имени скрыто
@@ -106,7 +121,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
   const none = picked.length === 0
 
   const store = (next: Template[]) => {
-    if (!setExportPrefs({ templates: next })) notify({ kind: 'err', text: t('Не удалось сохранить шаблон', 'Could not save the template') })
+    if (!setExportPrefs({ templates: next })) notify({ kind: 'err', text: pack.uiCouldNotSaveTheTemplate })
   }
 
   const apply = (item: Template) => {
@@ -130,13 +145,12 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
       const text = await action()
       if (text) notify({ kind: 'ok', text })
     } catch {
-      notify({ kind: 'err', text: t('Экспорт не удался', 'Export failed') })
+      notify({ kind: 'err', text: pack.uiExportFailed })
     }
   }
 
-  const list = (kind: ListKind) =>
-    run(async () => {
-      const rows: ListRow[] = picked.map(({ path, original }) => ({
+  const listRows = (): ListRow[] =>
+    picked.map(({ path, original }) => ({
         path,
         title: original.title,
         artist: original.artist,
@@ -146,7 +160,10 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
         year: String(original.year ?? ''),
         trackNumber: String(original.trackNumber ?? '')
       }))
-      return (await window.musicTagEditor.saveList(kind, rows)) ? t('Файл сохранён', 'File saved') : null
+
+  const list = (kind: ListKind) =>
+    run(async () => {
+      return (await window.musicTagEditor.saveList(kind, listRows())) ? pack.uiFileSaved : null
     })
 
   // true — кнопка в toolbar показывает галочку
@@ -156,7 +173,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
       const lines = picked.map(({ path, original }) => [original.artist, original.title].filter(Boolean).join(' - ') || fileName(path))
       await window.musicTagEditor.copyText(lines.join('\n'))
       ok = true
-      return t('Список скопирован', 'List copied')
+      return pack.uiListCopied
     })
     return ok
   }
@@ -164,8 +181,20 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
   const covers = () =>
     run(async () => {
       const { saved, skipped } = await window.musicTagEditor.saveFolderCovers(picked.map((track) => track.path), coverName)
-      return t(`Обложек сохранено: ${saved}, папок пропущено: ${skipped}`, `Covers saved: ${saved}, folders skipped: ${skipped}`)
+      return fill(pack.uiCoversSavedFoldersSkipped, saved, skipped)
     })
+
+  const archive = async () => {
+    if (useZip.getState().busy) return
+    useZip.setState({ busy: true })
+    await run(async () => {
+      const { folders, images, playlist } = useZip.getState()
+      const result = await window.musicTagEditor.saveZip(listRows(), { folders, images, playlist })
+      if (!result) return null
+      return fill(pack.uiTracksInTheArchiveSkipped, result.files, result.failed)
+    })
+    useZip.setState({ busy: false })
+  }
 
   const convert = async () => {
     if (usePhase.getState().phase === 'busy') return
@@ -174,10 +203,10 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
     await run(async () => {
       const { done, failed, missing } = await window.musicTagEditor.convert(picked.map((track) => track.path), format, bitrate)
       if (missing) {
-        notify({ kind: 'err', text: t('FFmpeg не найден. Установите его и добавьте в PATH.', 'FFmpeg not found. Install it and add it to PATH.') })
+        notify({ kind: 'err', text: pack.uiFFmpegNotFoundInstallIt })
         return null
       }
-      const text = t(`Сконвертировано: ${done}, ошибок: ${failed}`, `Converted: ${done}, failed: ${failed}`)
+      const text = fill(pack.uiConvertedFailed, done, failed)
       ok = !failed
       if (ok) return text
       notify({ kind: 'err', text })
@@ -216,7 +245,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
         label={label}
         value={fileClean.includes(id) ? 'on' : 'off'}
         disabled={saving}
-        items={[{ value: 'off', label: t('Не менять', 'Keep as is') }, { value: 'on', label: on }]}
+        items={[{ value: 'off', label: pack.uiKeepAsIs }, { value: 'on', label: on }]}
         onChange={(value) => {
           if ((value === 'on') !== fileClean.includes(id)) toggleClean(id)
         }}
@@ -224,14 +253,34 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
     </Row>
   )
 
+  const filesRow = (
+              <Row label={pack.uiFiles}>
+                <Picker
+                  label={pack.uiFiles}
+                  value={onlySelected ? 'selected' : 'all'}
+                  items={[
+                    { value: 'all', label: `${pack.uiAll} · ${ready.length}` },
+                    { value: 'selected', label: `${pack.uiSelectedOnly} · ${ready.filter((track) => selected.has(track.path)).length}` }
+                  ]}
+                  onChange={(value) => setExportPrefs({ selectedOnly: value === 'selected' })}
+                />
+              </Row>
+  )
+
+  const zipChoice = (label: string, key: 'folders' | 'images' | 'playlist', on: string, off: string) => (
+    <Row label={label}>
+      <Picker label={label} value={zip[key] ? 'on' : 'off'} disabled={zip.busy} items={[{ value: 'on', label: on }, { value: 'off', label: off }]} onChange={(value) => useZip.setState({ [key]: value === 'on' })} />
+    </Row>
+  )
+
   const bodies: Record<SectionId, ReactNode> = {
     rename: (
       <>
-              <Row label={t('Шаблон', 'Template')}>
+              <Row label={pack.uiTemplate}>
           <Picker
-            label={t('Шаблон', 'Template')}
+            label={pack.uiTemplate}
             value={selectedValue}
-            placeholder={t('Свой вариант', 'Custom')}
+            placeholder={pack.uiCustom}
             disabled={disabled}
             items={all}
             onChange={(value) => {
@@ -243,31 +292,47 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
               apply(item)
             }}
           />
-          <IconAction icon={<PlusIcon />} hint={t('Новый шаблон из текущих маски и папки', 'New template from the current mask and folder')} disabled={!(fileMask || fileDir)} onClick={() => { setName(''); setNaming('create') }} />
+          <ToolbarGroup>
+            <TemplateButton hint={pack.uiNewTemplateFromTheCurrent} disabled={!(fileMask || fileDir)} onClick={() => { setName(''); setNaming('create') }}>
+              <PlusIcon />
+            </TemplateButton>
+            {/* Кнопки своего шаблона всегда в разметке: ширина группы меняется плавно, и список вместе с ней. */}
+            <div className={own ? 'tpl-more on' : 'tpl-more'} inert={!own} aria-hidden={own ? undefined : true}>
+              <div>
+                <TemplateButton hint={pack.uiWriteTheChangesIntoThe} disabled={!changed || !(fileMask || fileDir)} onClick={() => store(templates.map((item) => (item === own ? { ...item, mask: fileMask, directory: fileDir } : item)))}>
+                  <SaveIcon />
+                </TemplateButton>
+                <TemplateButton hint={pack.uiChangeTheTemplateName} onClick={() => { if (!own) return; setName(own.name); setNaming('rename') }}>
+                  <PencilIcon />
+                </TemplateButton>
+                {/* Удаление в два нажатия: корзина перетекает в галочку, уход с кнопки отменяет. */}
+                <TemplateButton hint={confirmDelete ? pack.uiReallyDelete : pack.uiDelete} danger={confirmDelete} onLeave={() => setConfirmDelete(false)} onClick={() => {
+                  if (!own) return
+                  if (!confirmDelete) return setConfirmDelete(true)
+                  store(templates.filter((item) => item !== own))
+                  useActive.setState({ active: '' })
+                  setConfirmDelete(false)
+                  closeName()
+                }}>
+                  <span className={confirmDelete ? 'icon-swap is-stop' : 'icon-swap'}>
+                    <TrashIcon />
+                    <CheckIcon />
+                  </span>
+                </TemplateButton>
+              </div>
+            </div>
+          </ToolbarGroup>
         </Row>
-        {own && (
-          <div className="st-actions export-actions">
-              <Action icon={<SaveIcon />} label={t('Сохранить', 'Save')} hint={t('Записать изменения в шаблон', 'Write the changes into the template')} disabled={!changed || !(fileMask || fileDir)} onClick={() => store(templates.map((item) => (item === own ? { ...item, mask: fileMask, directory: fileDir } : item)))} />
-              <Action icon={<PencilIcon />} label={t('Переименовать', 'Rename')} hint={t('Изменить название шаблона', 'Change the template name')} onClick={() => { setName(own.name); setNaming('rename') }} />
-              <Action icon={<TrashIcon />} label={confirmDelete ? t('Точно удалить?', 'Really delete?') : t('Удалить', 'Delete')} hint={t('Удаление подтверждается вторым нажатием', 'Press twice to delete')} onClick={() => {
-                if (!confirmDelete) return setConfirmDelete(true)
-                store(templates.filter((item) => item !== own))
-                useActive.setState({ active: '' })
-                setConfirmDelete(false)
-                closeName()
-              }} />
-          </div>
-        )}
         {naming && (
-          <Row label={naming === 'create' ? t('Название', 'Name') : t('Новое имя', 'New name')}>
+          <Row label={naming === 'create' ? pack.uiName : pack.uiNewName}>
             <div className="fld">
-              <Input variant="bare" autoFocus value={name} placeholder={taken ? '' : t('Название шаблона', 'Template name')} aria-label={t('Название шаблона', 'Template name')} aria-invalid={taken} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => {
+              <Input variant="bare" autoFocus value={name} placeholder={taken ? '' : pack.uiTemplateName} aria-label={pack.uiTemplateName} aria-invalid={taken} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => {
                 if (event.key === 'Enter') submitName()
                 if (event.key === 'Escape') closeName()
               }} />
             </div>
-            <IconAction icon={<CheckIcon />} hint={taken ? t('Такое имя уже есть', 'This name is taken') : t('Готово', 'Done')} disabled={!typed || taken} onClick={submitName} />
-            <IconAction icon={<CloseIcon />} hint={t('Отмена', 'Cancel')} onClick={closeName} />
+            <IconAction icon={<CheckIcon />} hint={taken ? pack.uiThisNameIsTaken : pack.uiDone} disabled={!typed || taken} onClick={submitName} />
+            <IconAction icon={<CloseIcon />} hint={pack.uiCancel} onClick={closeName} />
           </Row>
         )}
         <Row label={pack.mask}>
@@ -275,7 +340,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
                   <Input variant="bare" ref={maskRef} value={fileMask} disabled={disabled} placeholder={pack.keepName} aria-label={pack.mask} spellCheck={false} onChange={(event) => setFileMask(event.target.value)} />
                   <Menu
                     value=""
-                    hint={t('Вставить поле', 'Insert field')}
+                    hint={pack.uiInsertField}
                     className="chevron"
                     align="end"
                     disabled={disabled}
@@ -301,70 +366,71 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
                 </div>
                 <IconAction icon={<FolderOpenIcon />} hint={pack.pickFolder} disabled={saving} onClick={() => void pickFileDir()} />
               </Row>
-              {clean('spaces', t('Пробелы', 'Spaces'), t('Заменить на _', 'Replace with _'))}
-              {clean('lower', t('Регистр', 'Case'), t('Строчные буквы', 'Lowercase'))}
-              {clean('translit', t('Кириллица', 'Cyrillic'), t('Транслит', 'Transliterate'))}
+              {clean('spaces', pack.uiSpaces, pack.uiReplaceWith)}
+              {clean('lower', pack.uiCase, pack.uiLowercase)}
+              {clean('translit', pack.uiCyrillic, pack.uiTransliterate)}
       </>
     ),
     export: (
       <>
-              <Row label={t('Файлы', 'Files')}>
-                <Picker
-                  label={t('Файлы', 'Files')}
-                  value={onlySelected ? 'selected' : 'all'}
-                  items={[
-                    { value: 'all', label: `${t('Все', 'All')} · ${ready.length}` },
-                    { value: 'selected', label: `${t('Только выбранные', 'Selected only')} · ${ready.filter((track) => selected.has(track.path)).length}` }
-                  ]}
-                  onChange={(value) => setExportPrefs({ selectedOnly: value === 'selected' })}
-                />
-              </Row>
-              <Row label={t('Список', 'List')}>
-                <Picker label={t('Формат списка', 'List format')} value={listKind} items={LISTS.map((id) => ({ value: id, label: id.toUpperCase() }))} onChange={(value) => setExportPrefs({ listKind: value as ListKind })} />
+              {filesRow}
+              <Row label={pack.uiList}>
+                <Picker label={pack.uiListFormat} value={listKind} items={LISTS.map((id) => ({ value: id, label: id.toUpperCase() }))} onChange={(value) => setExportPrefs({ listKind: value as ListKind })} />
               </Row>
               <div className="st-actions export-actions">
-                <Action icon={<DownloadIcon />} label={t('Экспортировать', 'Export')} hint={t('Сохранить список в файл', 'Save the list to a file')} primary disabled={none} onClick={() => void list(listKind)} />
+                <Action icon={<DownloadIcon />} label={pack.uiExport} hint={pack.uiSaveTheListToA} primary disabled={none} onClick={() => void list(listKind)} />
               </div>
+      </>
+    ),
+    zip: (
+      <>
+        {filesRow}
+        {zipChoice(pack.uiFolders, 'folders', pack.uiKeepStructure, pack.uiAllInOne)}
+        {zipChoice(pack.uiImages, 'images', pack.uiIncludeFromFolders, pack.uiLeaveOut)}
+        {zipChoice(pack.uiPlaylist, 'playlist', pack.uiIncludeM3U8, pack.uiLeaveOut)}
+        <div className="st-actions export-actions">
+          <Action icon={zip.busy ? <Loader2Icon className="st-spin" /> : <DownloadIcon />} label={zip.busy ? pack.uiPacking : `${pack.uiCreateZIP} · ${picked.length}`} hint={pack.uiFilesAreReadFromDisk} primary disabled={none || saving || zip.busy} onClick={() => void archive()} />
+        </div>
       </>
     ),
     convert: (
       <>
-              <Row label={t('Формат', 'Format')}>
-                <Picker label={t('Формат', 'Format')} value={format} disabled={converting} items={FORMATS.map((id) => ({ value: id, label: id.toUpperCase() }))} onChange={(value) => setExportPrefs({ format: value })} />
+              <Row label={pack.uiFormat}>
+                <Picker label={pack.uiFormat} value={format} disabled={converting} items={FORMATS.map((id) => ({ value: id, label: id.toUpperCase() }))} onChange={(value) => setExportPrefs({ format: value })} />
               </Row>
-              <Row label={t('Битрейт', 'Bitrate')}>
+              <Row label={pack.uiBitrate}>
                 <Picker
-                  label={t('Битрейт', 'Bitrate')}
+                  label={pack.uiBitrate}
                   value={lossless ? '' : String(bitrate)}
-                  placeholder={t('Без потерь', 'Lossless')}
+                  placeholder={pack.uiLossless}
                   disabled={converting || lossless}
-                  items={BITRATES.map((value) => ({ value: String(value), label: `${value} ${t('кбит/с', 'kbps')}` }))}
+                  items={BITRATES.map((value) => ({ value: String(value), label: `${value} ${pack.uiKbps}` }))}
                   onChange={(value) => setExportPrefs({ bitrate: Number(value) })}
                 />
               </Row>
               <div className="st-actions export-actions">
-                <Hint label={t('Создать копии в выбранном формате', 'Create copies in the chosen format')} side="top">
+                <Hint label={pack.uiCreateCopiesInTheChosen} side="top">
             <button type="button" className="btn primary export-convert" disabled={none || saving || converting} aria-busy={converting} onClick={() => void convert()}>
               <span className="state-swap" aria-hidden="true">
                 <span className={phase === 'idle' ? 'on' : undefined}><RefreshIcon /></span>
                 <span className={converting ? 'on' : undefined}><Loader2Icon className="st-spin" /></span>
                 <span className={phase === 'done' ? 'on' : undefined}><CheckIcon /></span>
               </span>
-              <span aria-live="polite">{converting ? t('Конвертирую…', 'Converting…') : phase === 'done' ? t('Готово', 'Done') : `${t('Конвертировать', 'Convert')} · ${picked.length}`}</span>
+              <span aria-live="polite">{converting ? pack.uiConverting : phase === 'done' ? pack.uiDone : `${pack.uiConvert} · ${picked.length}`}</span>
             </button>
           </Hint>
         </div>
       </>
     )
   }
-  const titles: Record<SectionId, string> = { rename: t('Переименование', 'Renaming'), export: t('Выгрузка', 'Export files'), convert: t('Конвертер', 'Converter') }
+  const titles: Record<SectionId, string> = { rename: pack.uiRenaming, export: pack.uiExportFiles, convert: pack.uiConverter, zip: pack.uiZIPArchive }
 
   return (
     <div className="info-pane">
       <ToolbarActions
         actions={[
-          { label: t('Копировать список', 'Copy list'), Icon: CopyIcon, hot: true, disabled: none, run: copy },
-          { label: t('Обложки в папки', 'Covers to folders'), Icon: ImageIcon, hot: true, disabled: none || saving, run: () => void covers() },
+          { label: pack.uiCopyList, Icon: CopyIcon, hot: true, disabled: none, run: copy },
+          { label: pack.uiCoversToFolders, Icon: ImageIcon, hot: true, disabled: none || saving, run: () => void covers() },
           { label: pack.expandAll, Icon: ChevronDownIcon, run: sections.expandAll },
           { label: pack.collapseAll, Icon: ChevronRightIcon, run: sections.collapseAll },
           { label: pack.resetSectionOrder, Icon: RestoreIcon, run: sections.resetOrder }

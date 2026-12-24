@@ -12,7 +12,7 @@
    Поэтому --edge-surface здесь --panel, а не фон диалога. */
 .save-dialog {
   --edge-surface: var(--panel);
-  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  --edge-line: color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
   padding: 0;
   gap: 0;
   background: var(--surface);

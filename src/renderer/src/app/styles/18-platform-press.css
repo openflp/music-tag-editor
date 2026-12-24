@@ -56,7 +56,8 @@ html body[data-scroll-locked] {
 }
 
 :root[data-platform="darwin"] #mte-titlebar-left {
-  padding-left: 78px;
+  /* Светофор не масштабируется, поэтому отступ под него делится на масштаб. */
+  padding-left: calc(78px / var(--mte-zoom, 1));
 }
 
 /* В полноэкранном режиме кнопки окна скрыты (атрибут устанавливает cet: onWindowFullScreen). */

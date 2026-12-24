@@ -1,4 +1,5 @@
 // Вкладка «Экспорт»: шаблоны, очистка имён, обложки в папки, плейлист и таблица.
+import { fill } from '@shared/i18n'
 import { useState } from 'react'
 import type { ListRow } from '@shared/export-lists'
 import { Input } from '@/components/ui/input'
@@ -26,9 +27,7 @@ function exportTracks() {
 }
 
 export function ExportExtras() {
-  const { locale } = useI18n()
-  const ru = String(locale).startsWith('ru')
-  const t = (a: string, b: string) => (ru ? a : b)
+  const { pack } = useI18n()
   const fileMask = useEditor((state) => state.fileMask)
   const fileDir = useEditor((state) => state.fileDir)
   const clean = useEditor((state) => state.fileClean)
@@ -46,7 +45,7 @@ export function ExportExtras() {
     try {
       localStorage.setItem(KEY, JSON.stringify(next))
     } catch {
-      notify({ kind: 'err', text: t('Не удалось сохранить шаблон', 'Could not save the template') })
+      notify({ kind: 'err', text: pack.uiCouldNotSaveTheTemplate })
     }
   }
 
@@ -55,7 +54,7 @@ export function ExportExtras() {
       const text = await action()
       if (text) notify({ kind: 'ok', text })
     } catch {
-      notify({ kind: 'err', text: t('Экспорт не удался', 'Export failed') })
+      notify({ kind: 'err', text: pack.uiExportFailed })
     }
   }
 
@@ -71,19 +70,19 @@ export function ExportExtras() {
         year: String(original.year ?? ''),
         trackNumber: String(original.trackNumber ?? '')
       }))
-      return (await window.musicTagEditor.saveList(kind, rows)) ? t('Файл сохранён', 'File saved') : null
+      return (await window.musicTagEditor.saveList(kind, rows)) ? pack.uiFileSaved : null
     })
 
   const covers = () =>
     run(async () => {
       const { saved, skipped } = await window.musicTagEditor.saveFolderCovers(exportTracks().map((track) => track.path))
-      return t(`Обложек сохранено: ${saved}, папок пропущено: ${skipped}`, `Covers saved: ${saved}, folders skipped: ${skipped}`)
+      return fill(pack.uiCoversSavedFoldersSkipped, saved, skipped)
     })
 
   const options = [
-    ['spaces', t('Пробелы → _', 'Spaces → _')],
-    ['lower', t('Строчные буквы', 'Lowercase')],
-    ['translit', t('Транслит', 'Transliterate')]
+    ['spaces', pack.uiSpaces2],
+    ['lower', pack.uiLowercase],
+    ['translit', pack.uiTransliterate]
   ] as const
 
   return (
@@ -94,11 +93,11 @@ export function ExportExtras() {
             <button type="button" className="btn" disabled={saving} title={`${item.mask} · ${item.directory}`} onClick={() => { setFileMask(item.mask); setFileDir(item.directory) }}>
               {item.name}
             </button>
-            <button type="button" className="btn" aria-label={t(`Удалить шаблон ${item.name}`, `Delete template ${item.name}`)} onClick={() => store(templates.filter((other) => other !== item))}>×</button>
+            <button type="button" className="btn" aria-label={fill(pack.uiDeleteTemplate, item.name)} onClick={() => store(templates.filter((other) => other !== item))}>×</button>
           </span>
         ))}
         <div className="fld">
-          <Input variant="bare" value={name} placeholder={t('Название шаблона', 'Template name')} aria-label={t('Название шаблона', 'Template name')} onChange={(event) => setName(event.target.value)} />
+          <Input variant="bare" value={name} placeholder={pack.uiTemplateName} aria-label={pack.uiTemplateName} onChange={(event) => setName(event.target.value)} />
         </div>
         <button
           type="button"
@@ -109,7 +108,7 @@ export function ExportExtras() {
             setName('')
           }}
         >
-          {t('Сохранить шаблон', 'Save template')}
+          {pack.uiSaveTemplate}
         </button>
       </div>
       <div className="export-row">
@@ -121,9 +120,9 @@ export function ExportExtras() {
         ))}
       </div>
       <div className="export-row">
-        <button type="button" className="btn" disabled={saving || empty} onClick={() => void covers()}>{t('Сохранить cover в папки', 'Save cover to folders')}</button>
-        <button type="button" className="btn" disabled={empty} onClick={() => void list('m3u8')}>{t('Плейлист .m3u8', 'Playlist .m3u8')}</button>
-        <button type="button" className="btn" disabled={empty} onClick={() => void list('csv')}>{t('Таблица .csv', 'Table .csv')}</button>
+        <button type="button" className="btn" disabled={saving || empty} onClick={() => void covers()}>{pack.uiSaveCoverToFolders}</button>
+        <button type="button" className="btn" disabled={empty} onClick={() => void list('m3u8')}>{pack.uiPlaylistM3u8}</button>
+        <button type="button" className="btn" disabled={empty} onClick={() => void list('csv')}>{pack.uiTableCsv}</button>
       </div>
     </div>
   )

@@ -30,8 +30,10 @@ export interface MusicApi {
   getHistory: () => Promise<HistoryMap>
   pushHistory: (entries: Partial<HistoryMap>) => Promise<HistoryMap>
   dragFiles: (paths: string[]) => void
+  setWindowButtonsHidden: (hidden: boolean) => void
   copyFiles: (paths: string[]) => Promise<void>
   saveList(kind: import('@shared/export-lists').ListKind, rows: import('@shared/export-lists').ListRow[]): Promise<boolean>
+  saveZip(rows: import('@shared/export-lists').ListRow[], options: { folders: boolean; images: boolean; playlist: boolean }): Promise<{ files: number; failed: number } | null>
   convert(paths: string[], format: string, bitrate: number): Promise<{ done: number; failed: number; missing: boolean }>
   saveFolderCovers(paths: string[], name?: string): Promise<{ saved: number; skipped: number }>
   copyText: (text: string) => Promise<void>

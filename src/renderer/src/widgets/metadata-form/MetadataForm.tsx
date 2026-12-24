@@ -16,7 +16,7 @@ import { useCoverActions } from './cover-actions'
 import { hidePill, movePill } from '@/shared/ui/pill-group'
 import { TagTable, extraRows, type TagRow } from './TagTable'
 import { InfoPane } from './info-pane'
-import { getLocale, tr, useI18n } from '@/shared/i18n'
+import { tr, useI18n, intlLocale } from '@/shared/i18n'
 
 
 const TAB_SHORTCUT: Record<SheetTab, ShortcutId> = {
@@ -178,7 +178,7 @@ export function MetadataForm() {
           if (value) bag.set(value, (bag.get(value) ?? 0) + 1)
         }
         // один Collator на проход: localeCompare(…, locale) на каждое сравнение многократно дороже
-        const collator = new Intl.Collator(getLocale())
+        const collator = new Intl.Collator(intlLocale())
         const list = [...bag.entries()].sort((left, right) => collator.compare(left[0], right[0])).map(([value, count]) => ({ value, count }))
         optionCache.current.set(field, { tracks: all, list })
         return list
@@ -210,8 +210,7 @@ export function MetadataForm() {
     text('lyrics', pack.infoLyrics, 'long'),
     ...extraRows(textField)
   ]
-  const tabHint = (id: SheetTab, [ru, en]: [string, string]) => {
-    const text = String(getLocale()).startsWith('ru') ? ru : en
+  const tabHint = (id: SheetTab, text: string) => {
     const chord = shortcutOf(TAB_SHORTCUT[id])
     return chord ? `${text} · ${formatChord(chord)}` : text
   }
@@ -229,7 +228,7 @@ export function MetadataForm() {
         onSelect={setTab}
         label={pack.tabs}
         moreLabel={pack.more}
-        hints={{ main: tabHint('main', ['Название, исполнитель, альбом, обложка', 'Title, artist, album, cover']), detail: tabHint('detail', ['Сведения о файле и звуке', 'File and audio details']), file: tabHint('file', ['Переименование, списки и конвертер', 'Renaming, lists and converter']) }}
+        hints={{ main: tabHint('main', pack.hintMain), detail: tabHint('detail', pack.hintDetail), file: tabHint('file', pack.hintFile) }}
       />
       <TabsContent value="main" className="groups main-pane">
         <TagTable cover={<TrackCover />} rows={rows} formats={formats} disabled={disabled} onChange={setField} />

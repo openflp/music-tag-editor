@@ -1,4 +1,4 @@
-import { Textarea } from '@/components/ui/textarea'
+import { ScrollTextarea } from '@/shared/ui/scroll-textarea'
 import { Input } from '@/components/ui/input'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Popover } from 'radix-ui'
@@ -87,7 +87,7 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
       <Popover.Root open={open} onOpenChange={toggle}>
         <Popover.Anchor asChild>
           <div className={multiline ? 'fld area' : 'fld'}>
-            {multiline ? <Textarea variant="bare" {...controlProps} /> : <Input variant="bare" {...controlProps} />}
+            {multiline ? <ScrollTextarea {...controlProps} /> : <Input variant="bare" {...controlProps} />}
             {combo ? (
               <Popover.Trigger asChild>
                 <button type="button" className="chevron" data-no-track-nav="" aria-label={pack.historyOf(label)} disabled={disabled}>

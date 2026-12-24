@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { coverFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode } from '@/features/editor/lib/drop'
+import { coverFromFile, languagePackFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode, type TextDropField } from '@/features/editor/lib/drop'
 import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
 import { useEditorBindings } from '@/features/editor/lib/use-bindings'
 import { useEditor } from '@/features/editor/model/store'
@@ -22,7 +22,7 @@ import {
 } from '@/widgets/chrome/sidebar-layout'
 import { loadAppSettings } from '@/features/settings/app-settings'
 import { shortcutMatches, syncShortcuts } from '@/features/settings/prefs'
-import { getPack, syncLocale } from '@/shared/i18n'
+import { getPack, saveLanguagePack, setLocale, syncLocale } from '@/shared/i18n'
 import { openNewPicker } from '@/widgets/chrome/new-picker'
 
 // Сообщения об ошибках при перетаскивании файлов в окно. Текст задан по-русски как ключ: notify() переводит его
@@ -37,11 +37,11 @@ const MSG = {
 
 /**
  * Определяет по данным перетаскивания, является ли оно файловым, а также режим сброса:
- * «library» (добавление в библиотеку), «cover» (обложка), «comment» или «lyrics»
+ * «library» (добавление в библиотеку), «cover» (обложка), «pack» (языковой пакет .json), «comment» или «lyrics»
  * (текстовый файл в поле открытой вкладки).
  * Режим выбирается по MIME-типам всех перетаскиваемых файлов; count — число файлов.
  */
-function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; count: number } {
+function dropInfo(data: DataTransfer | null, y: number): { files: boolean; mode: DropMode; count: number } {
   if (!data) return { files: false, mode: 'library', count: 0 }
   const types = Array.from(data.types)
   const files = !types.length || types.includes('Files')
@@ -49,7 +49,8 @@ function dropInfo(data: DataTransfer | null): { files: boolean; mode: DropMode; 
   const mime = items.map((item) => item.type)
   let mode: DropMode = 'library'
   if (mime.length && mime.every((type) => type.startsWith('image/'))) mode = 'cover'
-  else if (mime.length && mime.every((type) => type === 'text/plain')) mode = textDropField()
+  else if (mime.length && mime.every((type) => type === 'application/json')) mode = 'pack'
+  else if (mime.length && mime.every((type) => type === 'text/plain')) mode = textDropField(y, window.innerHeight)
   return { files, mode, count: items.length }
 }
 
@@ -181,6 +182,12 @@ export function App() {
     return () => window.removeEventListener('mte-command', onCommand)
   }, [])
 
+  // Системные кнопки окна лежат поверх оверлея перетаскивания: на время его показа прячем их.
+  const dragging = dropMode !== null
+  useEffect(() => {
+    window.musicTagEditor?.setWindowButtonsHidden(dragging)
+  }, [dragging])
+
   // Обработка перетаскивания: оверлей, сброс файлов и вывод собственных треков в ОС.
   useEffect(() => {
     const hide = () => {
@@ -209,7 +216,7 @@ export function App() {
     }
     const onDragOver = (event: DragEvent) => {
       if (selfDrag) return
-      const info = dropInfo(event.dataTransfer)
+      const info = dropInfo(event.dataTransfer, event.clientY)
       // Перетаскивание не является файловым (текст в поле ввода, выделение в нём и т. п.):
       // обработка остаётся за браузером.
       if (!info.files) return
@@ -239,10 +246,12 @@ export function App() {
       }
       event.preventDefault()
       event.stopPropagation()
+      // половину окна учитываем только для одних текстовых файлов: при смешанном сбросе зон на экране нет
+      const { mode } = dropInfo(event.dataTransfer, event.clientY)
       hide()
-      void handleDrop(files)
+      void handleDrop(files, mode === 'lyrics' ? 'lyrics' : 'comment')
     }
-    const handleDrop = async (files: FileList) => {
+    const handleDrop = async (files: FileList, field: TextDropField) => {
       const dropped = takeDrop(files)
       const notify = (text: string) => useEditor.getState().notify({ kind: 'err', text })
       const hasOpenTrack = () => {
@@ -258,6 +267,16 @@ export function App() {
         await useEditor.getState().addPaths(dropped.library)
       }
       const gainedOk = useEditor.getState().tracks.slice(before).some((track) => !track.error)
+      // То же, что кнопка «Загрузить пакет» в настройках: сохранить пакет и сразу выбрать его язык.
+      const packFile = dropped.packs[0]
+      if (packFile) {
+        try {
+          const saved = saveLanguagePack(await languagePackFromFile(packFile))
+          setLocale(`pack:${saved.id}`)
+        } catch {
+          notify(getPack().settingsPackBad)
+        }
+      }
       const image = dropped.images[0]
       const text = dropped.texts[0]
       if (image || text) {
@@ -271,7 +290,6 @@ export function App() {
             }
           }
           if (text) {
-            const field = textDropField()
             try {
               useEditor.getState().setField(field, await plainTextFromFile(text, field))
             } catch (error: unknown) {
@@ -280,7 +298,7 @@ export function App() {
           }
         }
       }
-      if (!dropped.library.length && !dropped.images.length && !dropped.texts.length) {
+      if (!dropped.library.length && !dropped.images.length && !dropped.texts.length && !dropped.packs.length) {
         if (dropped.missedPath) notify(MSG.noPath)
         else if (dropped.missedKind) notify(MSG.badFormat)
       } else if (gainedOk && dropped.missedKind) notify(MSG.badFormat)

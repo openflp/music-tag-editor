@@ -38,7 +38,8 @@
   height: 1rem;
 }
 
-.icon-swap > svg {
+/* Значки: пара svg (обновить и стоп) или svg и обёртка спиннера (шеврон папки). */
+.icon-swap > * {
   grid-area: 1 / 1;
   transition:
     opacity 120ms var(--ease-std),
@@ -47,19 +48,20 @@
 }
 
 /* Вернувшаяся первая иконка ждёт, пока уйдёт вторая. */
-.icon-swap > svg:first-child {
+.icon-swap > :first-child {
   transition-delay: 70ms;
   transition-duration: 160ms, 260ms, 160ms;
   transition-timing-function: var(--ease-std), var(--ease-panel), var(--ease-std);
 }
 
-.icon-swap > svg:last-child {
+.icon-swap > :last-child {
   opacity: 0;
   transform: rotate(70deg) scale(0.5);
   filter: blur(1.5px);
 }
 
-.icon-swap.is-stop > svg:first-child {
+.icon-swap.is-stop > :first-child,
+.folder-toggle[data-loading]:not(:hover, :focus-visible) .icon-swap > :first-child {
   opacity: 0;
   transform: rotate(-70deg) scale(0.5);
   filter: blur(1.5px);
@@ -68,7 +70,8 @@
   transition-timing-function: var(--ease-std);
 }
 
-.icon-swap.is-stop > svg:last-child {
+.icon-swap.is-stop > :last-child,
+.folder-toggle[data-loading]:not(:hover, :focus-visible) .icon-swap > :last-child {
   opacity: 1;
   transform: none;
   filter: none;

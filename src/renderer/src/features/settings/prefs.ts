@@ -38,6 +38,9 @@ export const SHORTCUTS = [
   { id: 'quit', def: 'Ctrl+Q' },
   { id: 'onTop', def: 'Ctrl+Shift+T' },
   { id: 'fullscreen', def: 'F11' },
+  { id: 'zoomIn', def: 'Ctrl+=' },
+  { id: 'zoomOut', def: 'Ctrl+-' },
+  { id: 'zoomReset', def: 'Ctrl+0' },
   { id: 'reload', def: 'Ctrl+R' },
   { id: 'helpShortcuts', def: 'F1' },
   { id: 'github', def: 'Ctrl+Shift+G' },
@@ -256,7 +259,10 @@ export function chordFromEvent(event: KeyboardEvent): string {
 export function shortcutMatches(id: ShortcutId, event: KeyboardEvent): boolean {
   const chord = shortcutOf(id)
   if (!chord) return false
-  return chordFromEvent(event) === chord
+  const pressed = chordFromEvent(event)
+  // «Увеличить»: клавиша «=» с Shift и без, а также «+» на цифровом блоке.
+  if (id === 'zoomIn' && chord === 'Ctrl+=') return pressed === chord || pressed === 'Ctrl+Shift+=' || pressed === 'Ctrl++'
+  return pressed === chord
 }
 
 const MAC_KEYS: Record<string, string> = {

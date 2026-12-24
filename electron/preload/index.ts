@@ -1,6 +1,6 @@
 import type { ListKind, ListRow } from '@shared/export-lists'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { initCustomTitlebar, launchLocale, titlebarOverlayColors } from './titlebar'
+import { initCustomTitlebar, launchLocale } from './titlebar'
 import type { StoredRhythm } from '@shared/analysis'
 import type { LanguagePack } from '@shared/language-pack'
 import type { ReleaseInfo } from '@shared/update'
@@ -60,6 +60,7 @@ const api = {
   openCover: (): Promise<CoverArt | null> => ipcRenderer.invoke(IPC.openCover),
   saveCover: (cover: CoverArt): Promise<boolean> => ipcRenderer.invoke(IPC.saveCover, cover),
   saveList: (kind: ListKind, rows: ListRow[]): Promise<boolean> => ipcRenderer.invoke(IPC.saveList, { kind, rows }),
+  saveZip: (rows: ListRow[], options: { folders: boolean; images: boolean; playlist: boolean }): Promise<{ files: number; failed: number } | null> => ipcRenderer.invoke(IPC.saveZip, { rows, options }),
   convert: (paths: string[], format: string, bitrate: number): Promise<{ done: number; failed: number; missing: boolean }> => ipcRenderer.invoke(IPC.convert, { paths, format, bitrate }),
   saveFolderCovers: (paths: string[], name?: string): Promise<{ saved: number; skipped: number }> => ipcRenderer.invoke(IPC.saveFolderCovers, paths, name),
   saveText: (file: { text: string; name: string }): Promise<boolean> => ipcRenderer.invoke(IPC.saveText, file),
@@ -89,8 +90,8 @@ const api = {
     ipcRenderer.on(IPC.fullScreenChanged, listener)
     return () => ipcRenderer.removeListener(IPC.fullScreenChanged, listener)
   },
-  setTitlebarDim: (dim: boolean): void => {
-    ipcRenderer.send('mte:titlebar-overlay', titlebarOverlayColors(dim))
+  setWindowButtonsHidden: (hidden: boolean): void => {
+    ipcRenderer.send(IPC.windowButtonsHidden, hidden === true)
   },
   setLocale: (locale: 'ru' | 'en'): Promise<void> => ipcRenderer.invoke(IPC.setLocale, locale),
   getAppSettings: (): Promise<AppSettingsSnapshot> => ipcRenderer.invoke(IPC.getAppSettings),

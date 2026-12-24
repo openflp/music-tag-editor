@@ -55,7 +55,7 @@
 
 :is(.list-edge, .cmd-edge).top {
   /* Линия непрозрачная: полупрозрачная пропускала прокручиваемое содержимое сквозь себя. */
-  --edge-line: color-mix(in srgb, var(--white) 8%, var(--edge-surface));
+  --edge-line: color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
   top: 0;
   height: var(--edge-shade-h);
   background:
@@ -70,24 +70,42 @@
    В «дереве» верхняя тень начинается под прикреплёнными папками (--sticky-h). */
 .list-scroll > .list-edge { display: none; }
 
-.list-scroll::after {
+/* Верхняя и нижняя тени — отдельные слои: верхняя переезжает вместе с прикреплёнными папками и гаснет независимо.
+   .sticky-shade-ghost — копия верхней тени на прежнем месте, пока та гаснет (StickyFolders). */
+.list-scroll::before,
+.list-scroll::after,
+.sticky-shade-ghost {
   content: "";
   position: absolute;
   z-index: 2;
   inset: 0;
-  border-radius: var(--r-item) var(--r-item) var(--r-panel) var(--r-panel);
-  box-shadow:
-    inset 0 var(--edge-shade-h) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade),
-    inset 0 calc(var(--edge-shade-h) * -1) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade);
   pointer-events: none;
+}
+
+.list-scroll::before,
+.list-scroll::after {
   opacity: 0;
   transition: opacity 0.6s ease;
 }
 
-/* «Дерево»: тень начинается под прикреплёнными папками. */
-.list-body[data-view="tree"] .list-scroll::after { top: var(--sticky-h, 0); }
+.list-scroll::before,
+.sticky-shade-ghost {
+  border-radius: var(--r-item) var(--r-item) var(--r-panel) var(--r-panel);
+  box-shadow: inset 0 var(--edge-shade-h) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade);
+}
 
-.list-scroll:has(.list-edge.on)::after {
+.list-scroll::after {
+  border-radius: var(--r-item) var(--r-item) var(--r-panel) var(--r-panel);
+  box-shadow: inset 0 calc(var(--edge-shade-h) * -1) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade);
+}
+
+/* «Дерево»: верхняя тень начинается под прикреплёнными папками. */
+.list-body[data-view="tree"] .list-scroll::before { top: var(--sticky-h, 0); }
+
+/* Каждая тень только со своей стороны: раскрытая папка, после которой список стал прокручиваться вниз,
+   не должна затемнять ещё и верх. */
+.list-scroll:has(.list-edge.top.on)::before,
+.list-scroll:has(.list-edge.bottom.on)::after {
   opacity: 1;
   transition-duration: 0.15s;
 }

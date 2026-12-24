@@ -54,9 +54,10 @@ export function stickySlots(tree: StickyTree, rows: readonly StickyRow[], scroll
     while (index >= 0 && rows[index]!.depth > level) index = tree.parent[index]!
     const row = index >= 0 ? rows[index] : undefined
     if (!row || row.kind !== 'folder' || row.depth !== level) break
-    // Строка ниже своего слота ещё не залипает. Стоящая ровно в нём уже в цепочке: верхние папки смонтированы
-    // до прокрутки и не дёргаются в момент прилипания. Пустой или свёрнутой папке прикрепляться незачем.
-    if (index * rowHeight > scrollTop + level * rowHeight || tree.end[index] === index) break
+    // Залипает только строка, уже ушедшая выше своего слота. Копия поверх стоящей на месте папки появлялась и
+    // исчезала при сворачивании под курсором, и подсветка наведения мигала. Пустой или свёрнутой папке
+    // прикрепляться незачем.
+    if (index * rowHeight >= scrollTop + level * rowHeight || tree.end[index] === index) break
     const endBottom = (tree.end[index]! + 1) * rowHeight - scrollTop
     const shift = Math.min(0, endBottom - (level + 1) * rowHeight)
     if (shift <= -rowHeight) break

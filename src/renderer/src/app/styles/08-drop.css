@@ -70,6 +70,44 @@
   pointer-events: none;
 }
 
+/* Две зоны для текстового файла. Делят окно ровно пополам: выбор поля считается по половине высоты окна. */
+.drag-overlay.split {
+  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  place-content: stretch;
+  justify-items: stretch;
+  gap: 0;
+}
+
+.drag-zone {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 0;
+}
+
+/* Рамка зоны — на псевдоэлементе с отступом: сама зона остаётся ровно в половину окна. */
+.drag-zone::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed var(--hairline-strong);
+  border-radius: var(--r-panel);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.drag-zone:first-child::before { bottom: 6px; }
+.drag-zone:last-child::before { top: 6px; }
+
+.drag-zone.active::before {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.drag-zone > .drag-card > svg { transition: background-color 140ms ease, color 140ms ease; }
+.drag-zone:not(.active) > .drag-card > svg { background: var(--fill-1); color: var(--faint); }
+
 /* Плитка-иконка: оформление совпадает с выбранной строкой command (акцентный фон, тёмный глиф). */
 
 .drag-card > svg {

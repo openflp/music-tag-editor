@@ -1,20 +1,21 @@
 import { NAME_TOKENS } from '@shared/filename'
 import type { Pack } from '@shared/i18n'
 import type { ShortcutId } from '@/features/settings/prefs'
-import { BracesIcon, DesktopIcon, ExportIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
+import { BracesIcon, DesktopIcon, PaletteIcon, ExportIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
 
 export const SIDE_MIN = 176
 export const SIDE_MAX = 300
 export const SEARCH_DELAY = 200
 
-export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'export' | 'system' | 'updates'
+export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'export' | 'system' | 'updates' | 'appearance'
 
 const SECTION_KEY = 'mte.settings.section'
-export const SECTION_IDS: readonly SettingsSection[] = ['system', 'language', 'shortcuts', 'writing', 'operators', 'export', 'playback', 'updates']
+export const SECTION_IDS: readonly SettingsSection[] = ['system', 'appearance', 'language', 'shortcuts', 'writing', 'operators', 'export', 'playback', 'updates']
 
 /** Иконка и группа каждой вкладки: между соседними вкладками разных групп рисуется разделитель. */
 export const NAV_META: Record<SettingsSection, { icon: typeof KeyboardIcon; group: number }> = {
   system: { icon: DesktopIcon, group: 0 },
+  appearance: { icon: PaletteIcon, group: 0 },
   language: { icon: LanguageIcon, group: 0 },
   shortcuts: { icon: KeyboardIcon, group: 0 },
   writing: { icon: PencilIcon, group: 1 },
@@ -77,6 +78,9 @@ export const LABEL: Record<ShortcutId, keyof Pack> = {
   quit: 'nativeQuit',
   onTop: 'settingsOnTop',
   fullscreen: 'layoutFullscreen',
+  zoomIn: 'zoomIn',
+  zoomOut: 'zoomOut',
+  zoomReset: 'zoomReset',
   reload: 'shortcutReload',
   helpShortcuts: 'settingsShortcuts',
   github: 'github',
@@ -97,6 +101,7 @@ export const TOKEN_LABEL: Record<string, keyof Pack> = {
 }
 
 export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): string[] {
+  if (id === 'appearance') return [pack.settingsAppearance, pack.settingsTheme, pack.themeSystem, pack.themeLight, pack.themeDark, pack.settingsFont, pack.settingsScale]
   if (id === 'language') return [pack.language, pack.settingsPacks, pack.settingsPackLoad, pack.settingsPackSample, pack.settingsPackName, pack.settingsPackBase, 'Русский', 'English', ...extra]
   if (id === 'shortcuts') return [pack.settingsShortcuts, ...extra]
   if (id === 'operators') {
@@ -104,7 +109,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
   }
   if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmReset, pack.settingsConfirmClear, pack.settingsConfirmClose]
   if (id === 'playback') return [pack.settingsPlayback, pack.settingsThrottle, pack.settingsSmooth, pack.settingsRememberVolume]
-  if (id === 'export') return ['Экспорт', 'Export', 'Конвертер', 'Converter', 'Шаблоны', 'Templates', 'FFmpeg', 'M3U8', 'CSV', ...extra]
+  if (id === 'export') return ['Экспорт', 'Export', 'Конвертер', 'Converter', 'ZIP', 'Шаблоны', 'Templates', 'FFmpeg', 'M3U8', 'CSV', ...extra]
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,
@@ -117,6 +122,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
     pack.settingsMaxFiles,
     pack.settingsPerformance,
     pack.settingsHardware,
+    pack.settingsEfficiency,
     pack.settingsLowMemory
   ]
 }
@@ -125,7 +131,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
 export const SHORTCUT_GROUPS: { title: 'file' | 'edit' | 'view' | 'window' | 'help'; ids: readonly ShortcutId[] }[] = [
   { title: 'file', ids: ['new', 'open', 'folder', 'openFile', 'reveal', 'openSource', 'copySource', 'save', 'refresh', 'clear', 'quit'] },
   { title: 'edit', ids: ['undo', 'redo', 'redoAlt', 'undoAll', 'selectAll', 'copyFiles', 'copyPath', 'copyList', 'remove'] },
-  { title: 'view', ids: ['sidebar', 'player', 'fullscreen', 'tabMain', 'tabInfo', 'tabFile', 'nextTab', 'prevTab', 'formatBadges', 'palette'] },
+  { title: 'view', ids: ['sidebar', 'player', 'fullscreen', 'zoomIn', 'zoomOut', 'zoomReset', 'tabMain', 'tabInfo', 'tabFile', 'nextTab', 'prevTab', 'formatBadges', 'palette'] },
   { title: 'window', ids: ['play', 'fileBack', 'fileForward', 'onTop', 'settings', 'reload'] },
   { title: 'help', ids: ['helpShortcuts', 'github', 'report'] }
 ]

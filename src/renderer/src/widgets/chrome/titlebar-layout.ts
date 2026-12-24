@@ -1,6 +1,7 @@
 // Раскладка заголовка окна: позиция названия файла, оверлей меню, подавление лишних перерисовок.
 import { useEffect } from 'react'
 import { TITLEBAR_CENTER_ID, TITLEBAR_RIGHT_ID } from '@shared/titlebar'
+import { getAppSettings, subscribeAppSettings } from '@/features/settings/app-settings'
 import { isFullScreen, subscribeFullScreen } from '@/shared/lib/fullscreen'
 import { whenTitlebar } from './titlebar-host'
 
@@ -35,7 +36,10 @@ export function useStableOverlay(): void {
       if (!force && !document.hasFocus()) return null
       // В полноэкранном режиме системных кнопок справа нет: место под них не резервируем.
       if (isFullScreen()) return 0
-      const floor = bar.classList.contains('cet-windows') ? OVERLAY_FLOOR_PX : 0
+      // Системные кнопки не масштабируются: в CSS-пикселях их ширина обратна масштабу. Без деления
+      // при 150% под них резервировалось в полтора раза больше места, и правая группа съезжала влево.
+      const zoom = getAppSettings().settings.uiScale / 100
+      const floor = bar.classList.contains('cet-windows') ? OVERLAY_FLOOR_PX / zoom : 0
       let value = floor
       if (overlay?.visible) {
         const rect = overlay.getTitlebarAreaRect()
@@ -64,6 +68,7 @@ export function useStableOverlay(): void {
     if (initial !== null) apply(initial)
     window.addEventListener('resize', schedule)
     overlay?.addEventListener('geometrychange', schedule)
+    const offSettings = subscribeAppSettings(schedule)
     // Вход и выход из fullscreen: при входе резерв снимается сразу, не дожидаясь двух устоявшихся кадров;
     // при выходе значение придёт обычным путём (geometrychange / resize).
     const offFullScreen = subscribeFullScreen(() => {
@@ -77,6 +82,7 @@ export function useStableOverlay(): void {
     return () => {
       cancelAnimationFrame(frame)
       offFullScreen()
+      offSettings()
       window.removeEventListener('resize', schedule)
       overlay?.removeEventListener('geometrychange', schedule)
     }

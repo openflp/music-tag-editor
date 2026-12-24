@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { app } from 'electron'
 import { mergeHistoryList } from '@shared/history'
-import { DEFAULT_APP_SETTINGS, HISTORY_FIELDS, clampMaxFiles, emptyHistory, type AppSettings, type HistoryField, type HistoryMap } from '@shared/types'
+import { UI_SCALES, DEFAULT_APP_SETTINGS, HISTORY_FIELDS, clampMaxFiles, emptyHistory, type AppSettings, type HistoryField, type HistoryMap } from '@shared/types'
 
 interface Bounds {
   x: number
@@ -46,9 +46,12 @@ export function readAppSettings(): AppSettings {
   const raw = getStore().get('app')
   const item = raw && typeof raw === 'object' ? raw : DEFAULT_APP_SETTINGS
   return {
+    theme: item.theme === 'light' || item.theme === 'dark' ? item.theme : 'system',
+    uiScale: UI_SCALES.includes(item.uiScale) ? item.uiScale : 100,
     hardwareAcceleration: asBool(item.hardwareAcceleration, DEFAULT_APP_SETTINGS.hardwareAcceleration),
     lowMemory: asBool(item.lowMemory, DEFAULT_APP_SETTINGS.lowMemory),
     backgroundThrottling: asBool(item.backgroundThrottling, DEFAULT_APP_SETTINGS.backgroundThrottling),
+    efficiencyMode: asBool(item.efficiencyMode, DEFAULT_APP_SETTINGS.efficiencyMode),
     alwaysOnTop: asBool(item.alwaysOnTop, DEFAULT_APP_SETTINGS.alwaysOnTop),
     restoreBounds: asBool(item.restoreBounds, DEFAULT_APP_SETTINGS.restoreBounds),
     maxFiles: clampMaxFiles(item.maxFiles)

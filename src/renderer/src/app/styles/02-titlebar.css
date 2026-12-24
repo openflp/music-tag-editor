@@ -49,6 +49,9 @@
 .cet-titlebar {
   /* stylelint-disable-next-line declaration-no-important */
   background-color: transparent !important;
+  /* Цвет текста она тоже пишет inline, по своему тёмному фону: в светлой теме имя файла оставалось белым. */
+  /* stylelint-disable-next-line declaration-no-important */
+  color: var(--text) !important;
 }
 
 .cet-container {

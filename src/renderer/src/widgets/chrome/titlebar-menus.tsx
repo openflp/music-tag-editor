@@ -8,6 +8,7 @@ import { ArrowLeftIcon as MenuArrowLeftIcon, ArrowRightIcon as MenuArrowRightIco
 import { BadgeIcon, BugIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ClearListIcon, CopyIcon, ExpandIcon, FileIcon, FilePlusIcon, FolderIcon, FolderOutIcon, GithubIcon, InfoIcon, KeyboardIcon, MenuIcon, NoteIcon, PauseIcon, PinIcon, PlayIcon, QuitIcon, RefreshStopIcon, ReloadIcon, RestoreIcon, SearchIcon, SectionsIcon, SelectAllIcon, SettingsIcon, ShrinkIcon, TrashIcon, UndoIcon, RedoIcon } from '@/shared/ui/icons'
 import { setAppSetting, useAppSettings } from '@/features/settings/app-settings'
 import { openLayoutPicker } from './layout-picker'
+import { resetZoom, stepZoom } from '@/features/settings/zoom'
 import { formatChord, setShowFormatBadges, usePrefs, useShortcut, type ShortcutId } from '@/features/settings/prefs'
 import { toggleFullScreen, useFullScreen } from '@/shared/lib/fullscreen'
 import { type SettingsSection } from '@/widgets/settings/SettingsDialog'
@@ -234,6 +235,26 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           {pack.customizeLayout}
         </MenubarItem>
         <MenubarSeparator />
+        <MenubarSub>
+          <MenubarSubTrigger>
+            <SearchIcon />
+            {pack.settingsScale}
+          </MenubarSubTrigger>
+          <MenubarSubContent className="mte-menubar-content">
+            <MenubarItem onSelect={() => stepZoom(1)}>
+              {pack.zoomIn}
+              <MenuKey id="zoomIn" />
+            </MenubarItem>
+            <MenubarItem onSelect={() => stepZoom(-1)}>
+              {pack.zoomOut}
+              <MenuKey id="zoomOut" />
+            </MenubarItem>
+            <MenubarItem onSelect={resetZoom}>
+              {pack.zoomReset}
+              <MenuKey id="zoomReset" />
+            </MenubarItem>
+          </MenubarSubContent>
+        </MenubarSub>
         <MenubarSub>
           <MenubarSubTrigger>
             <SectionsIcon />

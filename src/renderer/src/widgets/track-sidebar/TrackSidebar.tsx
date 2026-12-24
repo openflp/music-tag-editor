@@ -14,12 +14,13 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
 import { ClearListIcon, CopyIcon, EyeOffIcon, FileIcon, FilterIcon, FolderIcon, PlusIcon, RefreshStopIcon, SearchIcon } from '@/shared/ui/icons'
-import { getLocale, useI18n } from '@/shared/i18n'
+import { useI18n, intlLocale } from '@/shared/i18n'
 import { virtualRange } from '@/shared/ui/scroll-metrics'
 import { BULK_ROWS, LIST_TAIL, OVERSCAN, ROW, Row, STICKY_SHARE, SideSort, WINDOW_STEP, compareKeys, holdOrder, placeExits, readSort, treePositions, writeSort, STICKY_MAX, samePaths, sortKey } from './list-model'
 import { FolderMenuContent, FolderRow, FolderTarget } from './FolderRow'
 import { SORT_ICON, ToolMenu } from './ToolMenu'
 import { smoothWheel } from './smooth-wheel'
+import { holdHover } from './hover-hold'
 import { StickyFolders, StickyHandle } from './StickyFolders'
 import { TrackMenuContent } from './TrackMenu'
 import { TrackRow } from './TrackRow'
@@ -120,7 +121,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
   const lastOrder = useRef<{ sort: SideSort; paths: string[] }>({ sort, paths: [] })
   const ordered = useMemo(() => {
     if (sort === 'open') return tracks
-    const collator = new Intl.Collator(getLocale(), { sensitivity: 'base', numeric: true })
+    const collator = new Intl.Collator(intlLocale(), { sensitivity: 'base', numeric: true })
     const sorted = tracks
       .map((track, index) => ({ track, index, key: sortKey(track, sort) }))
       .sort((left, right) => compareKeys(left.key, right.key, sort, collator.compare) || left.index - right.index)
@@ -137,23 +138,21 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     () =>
       view === 'list'
         ? shown.map((track): TreeRow<TrackVm> => ({ kind: 'track', id: track.path, depth: 0, track }))
-        : buildRows(shown, folders, closed, recentKey, pack.workspace, false, getLocale()),
+        : buildRows(shown, folders, closed, recentKey, pack.workspace, false, intlLocale()),
     [shown, folders, closed, pack.workspace, view]
   )
   // Полный порядок (включая скрытые) остаётся в listOrder: копирование и плеер видят все файлы.
   const orderPathsRef = useRef<string[]>([])
+  // Свёрнутые папки на полный порядок не влияют: при сворачивании он не пересчитывается по всем файлам.
   const orderPaths = useMemo(() => {
     const paths =
       view === 'list'
         ? ordered.map((track) => track.path)
-        : // Без свёрнутых папок и скрытых файлов порядок тот же, что у видимых строк: дерево второй раз не строим.
-          (!closed.length && !hideBroken ? visible : buildRows(ordered, folders, closed, recentKey, '', true, getLocale())).flatMap((row) =>
-            row.kind === 'track' ? [row.track.path] : []
-          )
+        : buildRows(ordered, folders, [], recentKey, '', true, intlLocale()).flatMap((row) => (row.kind === 'track' ? [row.track.path] : []))
     if (samePaths(orderPathsRef.current, paths)) return orderPathsRef.current
     orderPathsRef.current = paths
     return paths
-  }, [ordered, visible, folders, closed, hideBroken, view, pack])
+  }, [ordered, folders, view, pack])
   // Массив путей: пока порядок не изменился, возвращается ТА ЖЕ ссылка. Не нужно join/split
   // огромной строки, а сравнения ниже (samePaths, deps эффектов) становятся O(1).
   const pathsRef = useRef<string[]>([])
@@ -228,11 +227,14 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
   useLayoutEffect(() => {
     const el = listRef.current
     if (!el) return
+    const hover = holdHover(el)
     const onScroll = () => {
       scrollRef.current = el.scrollTop
       // Окно строк — в том же кадре, что и scrollTop, иначе виден пустой промежуток.
       latest.current.syncWindow(true)
       stickyRef.current?.update()
+      // после sticky: под курсором уже те строки, что будут на экране в этом кадре
+      hover.sync()
       latest.current.scheduleThumb()
       latest.current.reveal()
     }
@@ -248,6 +250,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     latest.current.measure()
     return () => {
       stopWheel()
+      hover.dispose()
       el.removeEventListener('scroll', onScroll)
       observer.disconnect()
     }
@@ -629,6 +632,11 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
                 if (el.scrollTop <= top) toggleFolder(row.dir)
                 else if (toggleToo) {
                   el.scrollTop = top
+                  // Событие scroll придёт позже: без этого useFolderMorph снимет старое окно строк,
+                  // в нём может не быть содержимого папки, и сворачивание пройдёт без анимации.
+                  scrollRef.current = el.scrollTop
+                  syncWindow(true)
+                  stickyRef.current?.update()
                   toggleFolder(row.dir)
                 } else el.scrollTo({ top, behavior: 'smooth' })
               }}

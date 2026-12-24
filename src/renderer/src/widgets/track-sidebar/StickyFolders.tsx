@@ -11,6 +11,9 @@ import { ROW, Row, STICKY_MAX } from './list-model'
 // состав цепочки меняется редко и коммитится синхронно через flushSync, чтобы на кадр не пропадала строка,
 // уже ушедшая из окна, и не мигала лишняя.
 // Контейнер смонтирован всегда (высота 0): появление первого слота не пересобирает дерево списка.
+// Время гашения тени — как у transition теней в 05-sidebar.css.
+const SHADE_MS = 600
+
 export interface StickyHandle {
   update: () => void
 }
@@ -32,6 +35,26 @@ export const StickyFolders = forwardRef<
   const slotsRef = useRef<StickySlot[]>([])
   const nodes = useRef<(HTMLUListElement | null)[]>([])
   const boxRef = useRef<HTMLDivElement>(null)
+  const paintedRef = useRef<readonly StickySlot[]>([])
+  const shadeRuns = useRef<Animation[]>([])
+
+  // Папка встала на своё место, и граница тени прыгает на строку вверх за один кадр. Прежняя тень поэтому
+  // гаснет там, где была, а на новом месте проявляется заново (в самом верху списка не появляется вовсе).
+  const handOverShade = (host: HTMLElement) => {
+    for (const run of shadeRuns.current) run.cancel()
+    shadeRuns.current = []
+    const opacity = Number(getComputedStyle(host, '::before').opacity)
+    if (!(opacity > 0)) return
+    const ghost = document.createElement('div')
+    ghost.className = 'sticky-shade-ghost'
+    ghost.style.top = host.style.getPropertyValue('--sticky-h')
+    host.append(ghost)
+    const timing: KeyframeAnimationOptions = { duration: SHADE_MS, easing: 'ease' }
+    const out = ghost.animate([{ opacity }, { opacity: 0 }], { ...timing, fill: 'forwards' })
+    out.onfinish = out.oncancel = () => ghost.remove()
+    const next = scroll() > 2 ? 1 : 0
+    shadeRuns.current = [out, host.animate([{ opacity: 0 }, { opacity: next }], { ...timing, pseudoElement: '::before' })]
+  }
 
   // Применяем сдвиг выталкивания к смонтированным слотам; уходящая строка заодно гаснет (фон слота остаётся
   // сплошным), чтобы под родителем не оставался обрезанный текст. Нижнюю границу блока публикуем на .list-scroll
@@ -49,6 +72,14 @@ export const StickyFolders = forwardRef<
     }
     const host = boxRef.current?.closest<HTMLElement>('.list-scroll')
     if (!host) return
+    const before = paintedRef.current
+    paintedRef.current = list
+    // shift = 0: папку не выталкивал конец содержимого (там граница и так едет плавно).
+    if (list.length < before.length && before[before.length - 1]!.shift === 0) handOverShade(host)
+    else if (list.length > before.length) {
+      for (const run of shadeRuns.current) run.cancel()
+      shadeRuns.current = []
+    }
     const last = list.length - 1
     const value = `${last < 0 ? 0 : head() + last * ROW + ROW + list[last]!.shift}px`
     if (host.style.getPropertyValue('--sticky-h') !== value) host.style.setProperty('--sticky-h', value)
