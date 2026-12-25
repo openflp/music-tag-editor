@@ -199,9 +199,11 @@
 .save-file-count {
   flex: none;
   min-width: 20px;
-  padding: 1px 7px;
+  height: 20px;
+  padding: 0 3px;
   box-sizing: border-box;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-pill);
+  line-height: 20px;
   background: var(--fill-1);
   color: var(--muted);
   font-size: var(--fs-xs);

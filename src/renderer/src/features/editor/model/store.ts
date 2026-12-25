@@ -1,4 +1,4 @@
-import type { HistoryMap, TrackSnapshot, WriteJob, WriteResult } from '@shared/types'
+import type { HistoryMap, TrackSnapshot, TrackTags, WriteJob, WriteResult } from '@shared/types'
 import { noteFileVisit, stepFileNav } from '@shared/file-nav'
 import { collectHistory } from '@shared/history'
 import { APPLY_FIELDS, emptyHistory, emptyTags } from '@shared/types'
@@ -6,11 +6,12 @@ import { buildJobs, settleDraft, coverSame, previewJobsChunked, sameValue, unifo
 import { hasNumberToken, orderWrites } from '@shared/filename'
 import { getPrefs, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
 import { perFrame } from '@/features/editor/lib/per-frame'
-import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
-import { WORKSPACE, addRoot, dirsOf, insideDir, rootKey } from '@/features/editor/lib/folders'
+import { isFolderDrop, rememberFolder, renameRecentFolder } from '@/features/editor/lib/recent-folders'
+import { WORKSPACE, addRoot, dirsOf, insideDir, rootKey, groupOf } from '@/features/editor/lib/folders'
 import { getSideView, subscribeSideView } from '@/features/editor/lib/side-view'
 import { getPack, tr } from '@/shared/i18n'
 import { toast as pushToast } from '@/components/ui/toast'
+import { setSettingsErrorHandler } from '@/features/settings/app-settings'
 import { create } from 'zustand'
 
 // Публичный API модуля: реализация разнесена по types.ts (типы), helpers.ts (чистые функции состояния)
@@ -20,8 +21,25 @@ export { historyEntries } from './helpers'
 export { dirtyCount, dirtyFolders, dirtyTreeDirs, draftCount, editorPlan, isStartScreen, isTrackDirty, readableTracks, selectionTracks, trackAt, trackPlans } from './selectors'
 import { EditorState, Toast, TrackVm } from './types'
 import { hasEdits, revertOnly, spreadEdits } from './scope'
-import { applyOff, applySnap, bake, bulkOf, currentTrackPath, emptyBulk, extendOrder, fillApply, foldersFor, folderTracks, groupFor, inDir, mergeRefreshed, orderIn, pruneHidden, pathKey, pickBulk, planOf, planState, previewWords, pushFieldUndo, pushUndo, regroup, remapSnap, resetTypingBurst, samePaths, scoped, selectedTracks, span, takeSnap, toVm, viewOrder, withoutNumbers } from './helpers'
-import { dirtyFolders, draftCount, withFullCovers, bumpPrefsVersion } from './selectors'
+import { applyOff, applySnap, bake, bulkOf, currentTrackPath, emptyBulk, extendOrder, fillApply, foldersFor, folderTracks, groupFor, inDir, mergeRefreshed, orderIn, pruneHidden, pathKey, pickBulk, planOf, planState, regroupHistory, previewWords, pushFieldUndo, pushUndo, regroup, remapSnap, resetTypingBurst, samePaths, scoped, selectedTracks, span, takeSnap, toVm, viewOrder, withoutNumbers, isLocked, renamed } from './helpers'
+import { markApplied, rebaseHistory, type Reread } from './history-sync'
+import { dirtyFolders, isTrackDirty, trackPlans, draftCount, withFullCovers, bumpPrefsVersion } from './selectors'
+
+function unlocked(): Promise<void> {
+  return new Promise((resolve) => {
+    const stop = useEditor.subscribe((state) => {
+      if (isLocked(state)) return
+      stop()
+      resolve()
+    })
+  })
+}
+
+function hasUnsaved(state: EditorState, paths: readonly string[]): boolean {
+  const only = new Set(paths)
+  const plans = trackPlans(state)
+  return state.tracks.some((track) => only.has(track.path) && isTrackDirty(track, plans(track.path)))
+}
 
 function loadMiss(errors: string[], sawTracks: boolean): string {
   if (errors.length) {
@@ -184,6 +202,15 @@ const mixedField = (tracks: TrackVm[], field: (typeof APPLY_FIELDS)[number]): bo
 
 const retarget = (state: EditorState) => ({ fileApplied: [], fileAll: false, fileTargets: state.selected })
 
+/** В «Недавние» попадают только прочитанные папки: у неудачной в списке остаётся строка с ошибкой на её путь (P17). */
+export function rememberOpened(dirs: readonly string[]): void {
+  const { tracks } = useEditor.getState()
+  // в обратном порядке: первая из открытых оказывается вверху списка
+  for (const dir of [...dirs].reverse()) {
+    if (!tracks.some((track) => track.error && pathKey(track.path) === pathKey(dir))) rememberFolder(dir)
+  }
+}
+
 export const useEditor = create<EditorState>((set, get) => ({
   tracks: [],
   selected: [],
@@ -221,8 +248,50 @@ export const useEditor = create<EditorState>((set, get) => ({
   closeAsk: false,
   reloadAsk: false,
   clearAsk: false,
+  removeAsk: null,
+  removed: [],
+  renaming: null,
+  setRenaming: (path) => set({ renaming: path }),
+
+  checkLoose: async () => {
+    const api = window.musicTagEditor
+    if (!api) return
+    const { tracks, folders } = get()
+    const loose = tracks.filter((track) => !folders.some((dir) => inDir(track.path, dir))).map((track) => track.path)
+    if (!loose.length) return
+    const gone = new Set(await api.missingPaths(loose))
+    const checked = new Set(loose)
+    set((state) => {
+      let changed = false
+      const next = state.tracks.map((track) => {
+        if (!checked.has(track.path) || Boolean(track.missing) === gone.has(track.path)) return track
+        changed = true
+        return { ...track, missing: gone.has(track.path) }
+      })
+      return changed ? { tracks: next } : {}
+    })
+  },
+
+  renamePath: async (kind, from, name) => {
+    const api = window.musicTagEditor
+    if (!api) return
+    if (get().loading || isLocked(get())) {
+      showToast({ kind: 'err', text: 'Дождитесь окончания чтения или записи' })
+      return
+    }
+    const result = await api.renamePath(from, name, kind)
+    if (!result.ok) {
+      showToast({ kind: 'err', text: result.error })
+      return
+    }
+    if (kind === 'folder') renameRecentFolder(from, result.path)
+    set((state) => renamed(state, kind, from, result.path))
+  },
+  liveFailures: [],
 
   addPaths: async (paths) => {
+    // Пути от второго запуска не теряются: ждём конца записи или закрытия окна подтверждения (аудит P9).
+    while (isLocked(get())) await unlocked()
     const known = new Set(get().tracks.map((track) => pathKey(track.path)))
     const fresh = paths.map((item) => item.trim()).filter((item) => item && !known.has(pathKey(item)))
     if (!window.musicTagEditor) return
@@ -342,6 +411,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // stream: треки идут только пачками (onTrackBatch), без повторной отправки всего массива
       const snapshots = await window.musicTagEditor.readTags(fresh, { stream: true, id: streamId })
       sawTracks = snapshots.length > 0
+      if ((await window.musicTagEditor.takeTruncated?.(streamId)) && alive()) showToast({ kind: 'err', text: getPack().listTruncated })
       if (alive()) accept(snapshots)
       if (!streamEnded && alive()) {
         await new Promise<void>((resolve) => {
@@ -380,14 +450,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!dir) return
     await get().addPaths(paths)
     // после загрузки: список недавних не перестраивается на глазах перед открытием
-    rememberFolder(dir)
+    rememberOpened([dir])
   },
 
   openRecentFolder: async (path) => {
     const dir = path.trim()
     if (!dir || !window.musicTagEditor) return
-    rememberFolder(dir)
     await get().addPaths([dir])
+    rememberOpened([dir])
   },
 
   loadDetails: async (paths) => {
@@ -445,23 +515,33 @@ export const useEditor = create<EditorState>((set, get) => ({
     dirLoadStart(set, loadingKeys)
     try {
       const requested = current.map((track) => track.path)
-      const snapshots = await window.musicTagEditor.readTags(requested)
+      const readId = `r-${(loadSerial += 1)}`
+      const snapshots = await window.musicTagEditor.readTags(requested, { id: readId })
+      if ((await window.musicTagEditor.takeTruncated?.(readId)) && epoch === readEpoch) showToast({ kind: 'err', text: getPack().listTruncated })
+      // P34: ошибка чтения не стирает прежние данные; отсутствующий на диске файл зачёркивается
+      const failed = requested.filter((path) => snapshots.some((item) => item.error && pathKey(item.path) === pathKey(path)))
+      const gone = new Set(failed.length ? await window.musicTagEditor.missingPaths(failed) : [])
       if (epoch !== readEpoch) return
       // пока читали, файлы записывали: прочитанное могло устареть
       if (written !== writeEpoch) return
       const byPath = new Map<string, TrackSnapshot>()
-      requested.forEach((path, index) => {
-        const snapshot = snapshots[index]
+      // Сопоставляем по пути, а не по номеру: main пропускает дубли после realpath, и номера сдвигаются (аудит P8).
+      const answers = new Map(snapshots.map((snapshot) => [pathKey(snapshot.path), snapshot]))
+      for (const path of requested) {
+        const snapshot = answers.get(pathKey(path))
         if (snapshot) byPath.set(path, snapshot)
-      })
+      }
       set((state) => {
         // Состав берём ТЕКУЩИЙ, не снятый до await: убранный за время чтения файл не воскресает,
         // добавленный не пропадает (аудит B3). Несохранённые правки сохраняются (mergeRefreshed).
         const remap = new Map<string, string>()
+        const reread: Reread[] = []
         const tracks = state.tracks.map((track) => {
           const snapshot = byPath.get(track.path)
           if (!snapshot) return track
+          if (snapshot.error && (!track.error || gone.has(track.path))) return { ...track, missing: gone.has(track.path) }
           const merged = mergeRefreshed(track, snapshot)
+          reread.push({ from: track, to: merged })
           remap.set(track.path, merged.path)
           return merged
         })
@@ -472,7 +552,8 @@ export const useEditor = create<EditorState>((set, get) => ({
           tracks,
           selected,
           anchor: anchor && selected.includes(anchor) ? anchor : (selected[0] ?? null),
-          writeErrors: state.writeErrors.filter((item) => present.has(item.path))
+          writeErrors: state.writeErrors.filter((item) => present.has(item.path)),
+          ...rebaseHistory(state, reread)
         }
       })
     } catch (error) {
@@ -483,19 +564,24 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
 
-  refreshSource: async () => {
+  refreshSource: async (only, quiet = false) => {
+    // обычное «Обновить» возвращает и убранные из списка файлы
+    if (!quiet) set({ removed: [] })
     if (!get().folders.length || get().loading || get().saving || !window.musicTagEditor) return
     const epoch = readEpoch
-    beginLoad(set)
+    if (!quiet) beginLoad(set)
     const loadingKeys = get().folders.map((folder) => rootKey(folder, pathKey))
-    dirLoadStart(set, loadingKeys)
+    if (!quiet) dirLoadStart(set, loadingKeys)
     try {
       for (const dir of get().folders) {
+      if (quiet && only && !only.includes(dir)) continue
       if (epoch !== readEpoch) return
       // Папку могли закрыть, пока читались предыдущие.
       if (!get().folders.includes(dir)) continue
       const written = writeEpoch
-      const snapshots = await window.musicTagEditor.readTags([dir])
+      const readId = `r-${(loadSerial += 1)}`
+      const snapshots = await window.musicTagEditor.readTags([dir], { id: readId })
+      const truncated = Boolean(await window.musicTagEditor.takeTruncated?.(readId))
       if (epoch !== readEpoch) return
       if (written !== writeEpoch || get().saving) return
       if (!get().folders.includes(dir)) continue
@@ -503,24 +589,49 @@ export const useEditor = create<EditorState>((set, get) => ({
       // с ошибкой на путь самой папки. Это не «в папке пусто», поэтому список и несохранённые правки не трогаем.
       const root = (value: string): string => pathKey(value.replace(/[\\/]+$/, ''))
       if (snapshots.length && snapshots.every((item) => item.error && root(item.path) === root(dir))) {
-        showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => (item.error ? [item.error] : [])), true) })
+        // Папки нет совсем — её файлы зачёркиваются. Иначе это сбой чтения, список не трогаем.
+        if ((await window.musicTagEditor.missingPaths([dir])).length) {
+          set((state) => ({ tracks: state.tracks.map((track) => (inDir(track.path, dir) && !track.missing ? { ...track, missing: true } : track)) }))
+        } else if (!quiet) showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => (item.error ? [item.error] : [])), true) })
         continue
       }
-      if (!snapshots.length) showToast({ kind: 'err', text: 'В папке нет аудиофайлов' })
+      if (quiet) {
+        /* слежение не показывает уведомления */
+      } else if (!snapshots.length) showToast({ kind: 'err', text: 'В папке нет аудиофайлов' })
       else if (snapshots.every((item) => item.error)) showToast({ kind: 'err', text: loadMiss(snapshots.flatMap((item) => item.error ? [item.error] : []), true) })
+      // P16: при обрезанном чтении «нет в ответе» не значит «нет на диске»
+      let gone: Set<string> | null = null
+      if (truncated) {
+        if (!quiet) showToast({ kind: 'err', text: getPack().listTruncated })
+        const listed = new Set(snapshots.map((item) => pathKey(item.path)))
+        const unread = get().tracks.filter((track) => inDir(track.path, dir) && !listed.has(pathKey(track.path))).map((track) => track.path)
+        gone = new Set(unread.length ? await window.musicTagEditor.missingPaths(unread) : [])
+        if (epoch !== readEpoch) return
+        if (written !== writeEpoch || get().saving) return
+      }
       set((state) => {
         const fresh = new Map(snapshots.map((snapshot) => [pathKey(snapshot.path), snapshot]))
+        const reread: Reread[] = []
         const kept = state.tracks
-          .filter((track) => !inDir(track.path, dir) || fresh.has(pathKey(track.path)))
           .map((track) => {
             const snapshot = fresh.get(pathKey(track.path))
             // правки в черновиках внутри папки сохраняются (аудит B3)
-            return snapshot ? mergeRefreshed(track, snapshot) : track
+            if (snapshot) {
+              // P34: файл есть в папке, но не прочитался: прежние теги остаются
+              if (snapshot.error && !track.error) return track.missing ? { ...track, missing: false } : track
+              const merged = mergeRefreshed(track, snapshot)
+              reread.push({ from: track, to: merged })
+              return merged.missing ? { ...merged, missing: false } : merged
+            }
+            // Файла больше нет на диске: остаётся в списке зачёркнутым.
+            if (!inDir(track.path, dir)) return track
+            if (gone) return Boolean(track.missing) === gone.has(track.path) ? track : { ...track, missing: gone.has(track.path) }
+            return track.missing ? track : { ...track, missing: true }
           })
         const have = new Set(kept.map((track) => pathKey(track.path)))
         for (const snapshot of snapshots) {
           const key = pathKey(snapshot.path)
-          if (have.has(key)) continue
+          if (have.has(key) || state.removed.includes(key)) continue
           have.add(key)
           kept.push(toVm(snapshot))
         }
@@ -532,14 +643,16 @@ export const useEditor = create<EditorState>((set, get) => ({
         const rootDir = rootKey(dir, pathKey)
         const alive = new Set(kept.flatMap((track) => dirsOf(track.path, state.folders, pathKey)))
         const closed = state.closed.filter((item) => !insideDir(item, rootDir) || alive.has(item))
-        return { tracks: kept, selected: next, anchor, focus, closed }
+        return { tracks: kept, selected: next, anchor, focus, closed, ...rebaseHistory(state, reread) }
       })
       }
     } catch (error) {
-      if (epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить папку' })
+      if (!quiet && epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить папку' })
     } finally {
-      dirLoadEnd(set, loadingKeys)
-      endLoad(set, epoch)
+      if (!quiet) {
+        dirLoadEnd(set, loadingKeys)
+        endLoad(set, epoch)
+      }
     }
   },
 
@@ -599,7 +712,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   requestClear: () => {
-    if (get().loading && getPrefs().confirmClearLoad) {
+    // Несохранённые правки спрашиваем всегда, даже с «не показывать больше» (аудит P2).
+    if (dirtyFolders(get()).size > 0 || (get().loading && getPrefs().confirmClearLoad)) {
       set({ clearAsk: true })
       return
     }
@@ -643,6 +757,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       resetOnly: null,
       saveOnly: null,
       clearAsk: false,
+      removeAsk: null,
       loading: false
     })
   },
@@ -650,6 +765,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   setGrouped: (on) => {
     set((state) => {
       if (state.grouped === on) return {}
+      // Все файлы в одной группе в обоих видах: состав не меняется, история отмены сохраняется (аудит P6).
+      const groups = new Set(state.tracks.map((track) => groupOf(track.path, state.folders, pathKey)))
+      if (state.folders.length <= 1 && groups.size <= 1) {
+        const only = [...groups][0] ?? WORKSPACE
+        const root = state.folders.find((folder) => rootKey(folder, pathKey) === only)
+        resetTypingBurst()
+        return { grouped: on, active: on ? only : WORKSPACE, ...(on ? { sourceDir: root ?? null } : {}) }
+      }
       const baked = state.tracks.map((track) => bake(track, bulkOf(state, groupFor(state, track.path))))
       // Ничего не изменилось: оставляем прежний массив, чтобы не сбрасывать кэши счётчиков и сортировку.
       const tracks = baked.every((track, index) => track === state.tracks[index]) ? state.tracks : baked
@@ -658,12 +781,17 @@ export const useEditor = create<EditorState>((set, get) => ({
       const active = on && path ? groupFor(next, path) : WORKSPACE
       const root = on ? state.folders.find((folder) => rootKey(folder, pathKey) === active) : undefined
       resetTypingBurst()
+      // Имя-шаблон переносится, история отмены раскладывается по новым группам.
+      const names = { fileMask: state.fileMask, fileDir: state.fileDir, fileClean: state.fileClean, fileAll: state.fileAll, fileApplied: state.fileApplied, fileTargets: state.fileTargets }
+      const history = regroupHistory(state, { ...next, ...emptyBulk(), ...names, active, parked: {} })
+      const parked = Object.fromEntries([...history].filter(([group]) => group !== active).map(([group, undo]) => [group, { ...emptyBulk(), undo }]))
       return {
         tracks,
         grouped: on,
         active,
-        parked: {},
+        parked,
         ...emptyBulk(),
+        undo: history.get(active) ?? [],
         fileMask: state.fileMask,
         fileDir: state.fileDir,
         fileClean: state.fileClean,
@@ -730,51 +858,29 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   dismissCloseFolder: () => set({ closeFolderAsk: null }),
 
+  confirmRemove: () => {
+    const paths = get().removeAsk
+    if (!paths) return
+    set({ removeAsk: null })
+    removeNow(paths)
+  },
+
+  dismissRemove: () => set({ removeAsk: null }),
+
   remove: (path) => {
-    set((state) => {
-      const order = viewOrder(state)
-      const index = order.indexOf(path)
-      const tracks = state.tracks.filter((track) => track.path !== path)
-      const listOrder = order.filter((item) => item !== path)
-      let selected = state.selected.filter((item) => item !== path)
-      if (!selected.length && listOrder.length) {
-        const next = listOrder[Math.min(Math.max(index, 0), listOrder.length - 1)]
-        selected = next ? [next] : []
-      }
-      const focus = state.focus && selected.includes(state.focus) ? state.focus : (selected[0] ?? null)
-      return {
-        tracks,
-        selected,
-        listOrder,
-        anchor: focus,
-        focus,
-        fileNumbers: withoutNumbers(state.fileNumbers, new Set([path])),
-        writeErrors: state.writeErrors.filter((item) => item.path !== path)
-      }
-    })
+    if (hasUnsaved(get(), [path])) set({ removeAsk: [path] })
+    else removeNow([path])
   },
 
   removeSelected: () => {
     const state = get()
-    if (!state.selected.length) return
-    const order = viewOrder(state)
     // Файлы из свёрнутых папок остаются выделенными, но невидимы: их не убираем.
-    const shown = new Set(order)
-    const drop = new Set(state.selected.filter((path) => shown.has(path)))
-    if (!drop.size) return
-    const tracks = state.tracks.filter((track) => !drop.has(track.path))
-    const listOrder = order.filter((path) => !drop.has(path))
-    const firstGone = order.findIndex((path) => drop.has(path))
-    const next = listOrder[Math.min(Math.max(firstGone, 0), listOrder.length - 1)] ?? null
-    set({
-      tracks,
-      listOrder,
-      selected: next ? [next] : [],
-      anchor: next,
-      focus: next,
-      fileNumbers: withoutNumbers(state.fileNumbers, drop),
-      writeErrors: state.writeErrors.filter((item) => !drop.has(item.path))
-    })
+    const shown = new Set(viewOrder(state))
+    const paths = state.selected.filter((path) => shown.has(path))
+    if (!paths.length) return
+    // Правки удалённого файла отменой не вернуть, поэтому спрашиваем (аудит P3).
+    if (hasUnsaved(state, paths)) set({ removeAsk: paths })
+    else removeNow(paths)
   },
 
   select: (path, mode) => {
@@ -1129,7 +1235,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   confirmReset: () => {
     const only = get().resetOnly
     if (only) set((state) => revertOnly(state, only))
-    else get().reset()
+    else {
+      // «Сбросить» отменяется через Ctrl+Z (аудит P7).
+      const { undo } = pushUndo(get())
+      get().reset()
+      set({ undo, redo: [] })
+    }
     set({ resetAsk: false, resetOnly: null })
   },
 
@@ -1179,7 +1290,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const plan = planState(state)
     const only = state.saveOnly ? new Set(state.saveOnly) : null
     const tracks = only ? state.tracks.filter((track) => only.has(track.path)) : state.tracks
-    const jobs = buildJobs(tracks.map(planOf), plan)
+    const jobs = buildJobs(tracks.filter((track) => !track.missing).map(planOf), plan)
     if (!jobs.length) {
       const elsewhere = [...dirtyFolders(get())].some((group) => group !== get().active)
       showToast({ kind: 'ok', text: elsewhere ? 'Изменения есть в другой папке' : 'Нет изменений' })
@@ -1253,7 +1364,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const plan = planState(state)
     const skip = new Set(state.saveExcluded)
     const only = state.saveOnly ? new Set(state.saveOnly) : null
-    const jobs = buildJobs(state.tracks.map(planOf), plan).filter((job) => !skip.has(job.path) && (!only || only.has(job.path)))
+    const jobs = buildJobs(state.tracks.filter((track) => !track.missing).map(planOf), plan).filter((job) => !skip.has(job.path) && (!only || only.has(job.path)))
     if (state.saveExcluded.length) set({ saveExcluded: [] })
     if (state.saveOnly) set({ saveOnly: null })
     if (!jobs.length) {
@@ -1267,7 +1378,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const ready = [...planned.ready, ...planned.swaps]
     writeEpoch += 1
-    set({ saving: true, writeState: 'run', writeErrors: [], savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], progress: { current: 0, total: ready.length, path: '' } })
+    set({ saving: true, writeState: 'run', liveFailures: [], writeErrors: [], savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], progress: { current: 0, total: ready.length, path: '' } })
     let stopProgress: (() => void) | undefined
     try {
       const sentTracks = new Map<string, TrackVm>(state.tracks.map((track) => [track.path, track]))
@@ -1282,7 +1393,15 @@ export const useEditor = create<EditorState>((set, get) => ({
         ),
         PROGRESS_STORE_MS
       )
-      const stopListening = window.musicTagEditor.onProgress((event) => frame.push(event))
+      const stopListening = window.musicTagEditor.onProgress((event) => {
+        // ошибки не прореживаются по кадрам, иначе часть потерялась бы
+        const failed = event.failed
+        if (failed) {
+          set((current) => ({
+            liveFailures: [...current.liveFailures.filter((item) => item.path !== failed.path), { path: failed.path, error: failed.error ?? 'Ошибка записи' }]
+          }))
+        } else frame.push(event)
+      })
       stopProgress = () => {
         stopListening()
         frame.cancel()
@@ -1336,6 +1455,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         const anchor = current.anchor ? remap(current.anchor) : null
         const fileNumbers: Record<string, string> = {}
         for (const [path, value] of Object.entries(current.fileNumbers)) fileNumbers[remap(path)] = value
+        // Незаписанные файлы сохраняют свой номер: после переименования остальных порядок списка мог измениться.
+        for (const result of results) {
+          const number = plan.fileName?.numbers?.[result.path]
+          if (!result.ok && number) fileNumbers[remap(result.path)] = number
+        }
         const renamed = results.filter((item) => byPath.get(item.path)?.targetPath && (item.ok || item.savedPath === byPath.get(item.path)?.targetPath))
         const fileApplied = [...new Set([...current.fileApplied.map(remap), ...renamed.map((item) => remap(item.path))])]
         return {
@@ -1350,8 +1474,8 @@ export const useEditor = create<EditorState>((set, get) => ({
           filePast: current.filePast.map(remap),
           fileFuture: current.fileFuture.map(remap),
           anchor: anchor && selected.includes(anchor) ? anchor : (selected[0] ?? null),
-          undo: current.undo.map((snap) => remapSnap(snap, moved)),
-          redo: current.redo.map((snap) => remapSnap(snap, moved))
+          undo: current.undo.map((snap) => markApplied(remapSnap(snap, moved), current, renamed.map((item) => remap(item.path)))),
+          redo: current.redo.map((snap) => markApplied(remapSnap(snap, moved), current, renamed.map((item) => remap(item.path))))
         }
       })
       const entries = historyFromJobs(ready.filter((job) => ok.has(job.path)))
@@ -1373,11 +1497,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       const elsewhere = [...dirtyFolders(get())].some((group) => group !== get().active)
       const done = elsewhere ? 'Сохранено. В других папках остались изменения' : 'Сохранено'
-      showToast(
-        failed.length
-          ? { kind: 'err', text: 'Часть файлов не сохранена' }
-          : { kind: 'ok', text: cancelled ? getPack().writeCancelled(ok.size, results.length) : done }
-      )
+      if (!failed.length) showToast({ kind: 'ok', text: cancelled ? getPack().writeCancelled(ok.size, results.length) : done })
     } catch (error) {
       showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось сохранить' })
     } finally {
@@ -1448,21 +1568,27 @@ export const useEditor = create<EditorState>((set, get) => ({
     })
   },
 
-  rhythmSaved: (path, bpm, key) => {
+  rhythmSaved: (path, written) => {
     writeEpoch += 1
-    get().noteRhythm(path, bpm, key)
     // то же округление, что при записи: в тег уходит целое
-    const saved = { beatsPerMinute: String(Math.round(Math.round(bpm * 10) / 10)), initialKey: key.trim() }
-    set((state) => ({
-      tracks: state.tracks.map((track) => {
+    const saved: Partial<Pick<TrackTags, 'beatsPerMinute' | 'initialKey'>> = {
+      ...(written.bpm !== undefined ? { beatsPerMinute: String(Math.round(Math.round(written.bpm * 10) / 10)) } : {}),
+      ...(written.initialKey !== undefined ? { initialKey: written.initialKey.trim() } : {})
+    }
+    set((state) => {
+      const reread: Reread[] = []
+      const tracks = state.tracks.map((track) => {
         if (track.path !== path) return track
         const draft = { ...track.draft }
-        for (const field of ['beatsPerMinute', 'initialKey'] as const) {
-          if (draft[field] === track.original[field]) draft[field] = saved[field]
+        for (const field of Object.keys(saved) as (keyof typeof saved)[]) {
+          if (draft[field] === track.original[field]) draft[field] = saved[field]!
         }
-        return { ...track, original: { ...track.original, ...saved }, draft }
+        const next = { ...track, original: { ...track.original, ...saved }, draft }
+        reread.push({ from: track, to: next })
+        return next
       })
-    }))
+      return { tracks, ...rebaseHistory(state, reread) }
+    })
   },
 
   requestPlay: (path) => {
@@ -1523,6 +1649,7 @@ function syncGrouped(): void {
 }
 
 subscribeSideView(syncGrouped)
+setSettingsErrorHandler(() => useEditor.getState().notify({ kind: 'err', text: 'Не удалось сохранить настройку' }))
 useEditor.subscribe((state, prev) => {
   if (prev.saving && !state.saving) syncGrouped()
 })
@@ -1556,3 +1683,29 @@ useEditor.subscribe((state, prev) => {
   useEditor.setState({ filePast: next.past, fileFuture: next.future })
   fileNavLock = false
 })
+
+function removeNow(paths: readonly string[]): void {
+  useEditor.setState((state) => {
+    const order = viewOrder(state)
+    const drop = new Set(paths)
+    const tracks = state.tracks.filter((track) => !drop.has(track.path))
+    const listOrder = order.filter((path) => !drop.has(path))
+    const firstGone = order.findIndex((path) => drop.has(path))
+    let selected = state.selected.filter((path) => !drop.has(path))
+    if (!selected.length && listOrder.length) {
+      const next = listOrder[Math.min(Math.max(firstGone, 0), listOrder.length - 1)]
+      selected = next ? [next] : []
+    }
+    const focus = state.focus && selected.includes(state.focus) ? state.focus : (selected[0] ?? null)
+    return {
+      tracks,
+      removed: [...state.removed, ...paths.map(pathKey)],
+      selected,
+      listOrder,
+      anchor: focus,
+      focus,
+      fileNumbers: withoutNumbers(state.fileNumbers, drop),
+      writeErrors: state.writeErrors.filter((item) => !drop.has(item.path))
+    }
+  })
+}

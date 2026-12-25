@@ -1,4 +1,4 @@
-import type { WriteJob, WriteResult } from '@shared/types'
+import type { ProgressEvent, WriteJob, WriteResult } from '@shared/types'
 import { recoverParked } from './run-jobs'
 import type { WriteControl } from './write-control'
 
@@ -34,6 +34,7 @@ export function runWriteSession(
     const results: WriteResult[] = []
     const parked = new Map<string, string>()
     let started = false
+    let last = { current: 0, total: jobs.length }
     let settled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let unsubscribe: (() => void) | undefined
@@ -70,10 +71,15 @@ export function runWriteSession(
       arm()
       if (message.type === 'progress') {
         started = true
+        last = { current: message.current, total: message.total }
         onProgress(message)
       } else if (message.type === 'paused') clearTimeout(timer) // пауза — не зависание
       else if (message.type === 'parked') parked.set(message.path, message.temp)
-      else if (message.type === 'result') results.push(message.result)
+      else if (message.type === 'result') {
+        results.push(message.result)
+        const { ok, code, path } = message.result
+        if (!ok && code !== 'cancelled') onProgress({ ...last, path, failed: message.result } as ProgressEvent)
+      }
       else if (message.type === 'done') finish()
     })
     child.once('exit', () => finish('Процесс записи остановился'))

@@ -1,4 +1,4 @@
-// Свёрнутые и вложенные папки (docs/sidebar-audit.md, пункты 1–3).
+// Свёрнутые и вложенные папки.
 export {}
 Object.assign(globalThis, { window: { addEventListener: () => undefined, matchMedia: () => ({ matches: false }) } })
 const { useEditor, dirtyTreeDirs } = await import('../src/renderer/src/features/editor/model/store')

@@ -114,7 +114,7 @@ export function makeEnvelope(sound: PlayerSound): Envelope {
 
 function playableOrder(): string[] {
   const state = useEditor.getState()
-  const known = new Set(state.tracks.filter((track) => !track.error).map((track) => track.path))
+  const known = new Set(state.tracks.filter((track) => !track.error && !track.missing).map((track) => track.path))
   const listed = state.listOrder.filter((path) => known.has(path))
   if (listed.length === known.size && known.size) return listed
   return [...known]

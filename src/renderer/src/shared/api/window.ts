@@ -2,7 +2,7 @@ import type { LocaleId } from '@shared/i18n'
 import type { LanguagePack } from '@shared/language-pack'
 import type { ReleaseInfo } from '@shared/update'
 import type { StoredRhythm } from '@shared/analysis'
-import type { AppSettings, AppSettingsSnapshot, CoverArt, HistoryMap, MenuCommand, NativeShortcuts, ProgressEvent, TrackSnapshot, WriteJob, WriteState, WriteResult } from '@shared/types'
+import type { AppSettings, AppSettingsSnapshot, CoverArt, HistoryMap, MenuCommand, NativeShortcuts, ProgressEvent, RenameKind, RenameResult, TrackSnapshot, WriteJob, WriteState, WriteResult } from '@shared/types'
 
 export interface MusicApi {
   platform: NodeJS.Platform
@@ -13,8 +13,13 @@ export interface MusicApi {
   pickFolder: () => Promise<string | null>
   // stream: true — треки приходят только пачками через onTrackBatch, итоговый массив пустой.
   // Ответ может прийти раньше последних пачек, поэтому конец потока приходит отдельно (onTrackEnd с тем же id).
+  takeTruncated: (id: string) => Promise<boolean>
   readTags: (paths: string[], options?: { stream?: boolean; id?: string }) => Promise<TrackSnapshot[]>
   cancelRead: () => void
+  renamePath: (path: string, name: string, kind: RenameKind) => Promise<RenameResult>
+  missingPaths: (paths: string[]) => Promise<string[]>
+  watchDirs: (deep: string[], shallow: string[]) => void
+  onDirsChanged: (callback: (dir: string) => void) => () => void
   readDetails: (paths: string[]) => Promise<TrackSnapshot[]>
   readRhythm: (path: string) => Promise<StoredRhythm>
   readCovers: (paths: string[]) => Promise<{ path: string; cover: CoverArt | null }[]>

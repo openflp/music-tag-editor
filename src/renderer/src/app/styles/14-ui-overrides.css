@@ -224,9 +224,6 @@
 
 /* ── Меню и выпадающие списки: стекло ── */
 
-[data-slot="toast"],
-.side-status { border-color: var(--hairline-strong); }
-
 /* Тост и статус-бар: более прозрачное стекло и светлая кромка. */
 
 /* Непросвечивающая подложка: полупрозрачное стекло иначе показывает текст тоста под ним. */
@@ -614,3 +611,8 @@ kbd {
   height: calc(var(--btn-h) - 2px);
   line-height: calc(var(--btn-h) - 2px);
 }
+
+.prop-row .row-save { display: inline-grid; width: 22px; height: 22px; margin-left: 2px; vertical-align: top; opacity: 0; pointer-events: none; }
+.prop-row:hover .row-save,
+.prop-row:focus-within .row-save,
+.prop-row.active .row-save { opacity: 1; pointer-events: auto; }

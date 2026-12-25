@@ -150,13 +150,17 @@ function assertOptionalString(value: unknown, label: string, max = 4000): void {
 export function assertRhythmWrite(value: unknown): RhythmWrite {
   if (!value || typeof value !== 'object') throw new InputError('Некорректный темп')
   const item = value as RhythmWrite
-  if (typeof item.bpm !== 'number' || !Number.isFinite(item.bpm) || item.bpm <= 0 || item.bpm > 400) {
-    throw new InputError('Некорректный темп')
+  const next: RhythmWrite = {}
+  if (item.bpm !== undefined) {
+    if (typeof item.bpm !== 'number' || !Number.isFinite(item.bpm) || item.bpm <= 0 || item.bpm > 400) throw new InputError('Некорректный темп')
+    next.bpm = Math.round(item.bpm * 10) / 10
   }
-  if (typeof item.initialKey !== 'string' || !/^[\dA-Za-z#b♯♭m ]{1,32}$/.test(item.initialKey.trim())) {
-    throw new InputError('Некорректная тональность')
+  if (item.initialKey !== undefined) {
+    if (typeof item.initialKey !== 'string' || !/^[\dA-Za-z#b♯♭m ]{1,32}$/.test(item.initialKey.trim())) throw new InputError('Некорректная тональность')
+    next.initialKey = item.initialKey.trim()
   }
-  return { bpm: Math.round(item.bpm * 10) / 10, initialKey: item.initialKey.trim() }
+  if (next.bpm === undefined && next.initialKey === undefined) throw new InputError('Нечего записывать')
+  return next
 }
 
 export function assertWriteJob(value: unknown): WriteJob {

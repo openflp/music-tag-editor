@@ -1,5 +1,6 @@
 // Чистые функции над состоянием редактора: массовые правки, группы папок, undo/redo, порядок выбора, подписи шагов истории.
 import { fieldLabels } from '@shared/field-labels'
+import { sameNamePlan } from './history-sync'
 import { EXTRA_FIELDS } from '@shared/extra-tags'
 import type { CoverArt, TrackSnapshot, TrackTags } from '@shared/types'
 import { APPLY_FIELDS, emptyTags } from '@shared/types'
@@ -254,11 +255,12 @@ export function pushFieldUndo(state: EditorState, field: string): { undo: UndoSn
 }
 
 export function applySnap(state: EditorState, snap: UndoSnap): Pick<EditorState, 'applyAll' | 'applyValues' | 'applyCover' | 'sharedCover' | 'tracks' | 'fileMask' | 'fileDir' | 'fileClean' | 'fileAll' | 'fileNumbers' | 'fileNumberSeed' | 'fileApplied' | 'fileTargets'> {
-  const sameName = (snap.fileMask ?? state.fileMask) === state.fileMask && (snap.fileDir ?? state.fileDir) === state.fileDir && String(snap.fileClean ?? state.fileClean) === String(state.fileClean)
+  const sameName = sameNamePlan(snap, state)
   const fileClean = snap.fileClean ?? state.fileClean
   return {
     fileClean,
-    fileApplied: sameName ? state.fileApplied : [],
+    // тот же шаблон: текущий список полнее; другой: берём тот, что был у шага
+    fileApplied: sameName ? state.fileApplied : (snap.fileApplied ?? []),
     applyAll: snap.applyAll,
     applyValues: snap.applyValues,
     applyCover: snap.applyCover,
@@ -287,7 +289,8 @@ export function remapSnap(snap: UndoSnap, moved: Map<string, string>): UndoSnap 
   const fileNumbers: Record<string, string> = {}
   for (const [path, value] of Object.entries(snap.fileNumbers ?? {})) fileNumbers[moved.get(path) ?? path] = value
   const fileTargets = snap.fileTargets && snap.fileTargets.map((path) => moved.get(path) ?? path)
-  return { ...snap, drafts, covers, fileNumbers, fileTargets }
+  const fileApplied = snap.fileApplied?.map((path) => moved.get(path) ?? path)
+  return { ...snap, drafts, covers, fileNumbers, fileTargets, fileApplied }
 }
 
 export function currentTrackPath(state: EditorState): string | null {
@@ -456,6 +459,8 @@ export function historyEntries(state: EditorState, locale = getLocale()): { undo
   return entries
 }
 
+let snapSeq = 0
+
 export function takeSnap(state: EditorState): UndoSnap {
   const drafts: UndoSnap['drafts'] = {}
   const covers: UndoSnap['covers'] = {}
@@ -464,6 +469,7 @@ export function takeSnap(state: EditorState): UndoSnap {
     covers[track.path] = track.draftCover
   }
   return {
+    seq: ++snapSeq,
     drafts,
     covers,
     applyAll: { ...state.applyAll },
@@ -476,6 +482,129 @@ export function takeSnap(state: EditorState): UndoSnap {
     fileAll: state.fileAll,
     fileNumbers: { ...state.fileNumbers },
     fileNumberSeed: state.fileNumberSeed,
-    fileTargets: state.fileTargets
+    fileTargets: state.fileTargets,
+    fileApplied: state.fileApplied
   }
+}
+
+/** Идёт запись или открыто окно подтверждения: состав и правки менять нельзя (аудит P1, P9). */
+export function isLocked(state: EditorState): boolean {
+  return state.saving || state.savePreview !== null || state.savePreviewProgress !== null
+}
+
+/** Все пути состояния после переименования файла или папки: правки, выбор и история остаются на месте. */
+export function renamed(state: EditorState, kind: 'track' | 'folder', from: string, to: string): Partial<EditorState> {
+  const trim = (value: string): string => value.replace(/[\\/]+$/, '')
+  const source = trim(from)
+  const move = (path: string): string => {
+    if (kind === 'track') return path === from ? to : path
+    return inDir(path, source) ? to + path.slice(source.length) : path
+  }
+  const oldKey = pathKey(source)
+  const moveKey = (key: string): string =>
+    key === oldKey || (kind === 'folder' && key.startsWith(`${oldKey}/`)) ? pathKey(to) + key.slice(oldKey.length) : key
+  const moved = new Map<string, string>()
+  const tracks = state.tracks.map((track) => {
+    const path = move(track.path)
+    if (path === track.path) return track
+    moved.set(track.path, path)
+    return { ...track, path }
+  })
+  const bulk = <T extends Bulk>(value: T): T => ({
+    ...value,
+    fileNumbers: Object.fromEntries(Object.entries(value.fileNumbers).map(([path, number]) => [move(path), number])),
+    fileApplied: value.fileApplied.map(move),
+    fileTargets: value.fileTargets && value.fileTargets.map(move),
+    undo: value.undo.map((snap) => remapSnap(snap, moved)),
+    redo: value.redo.map((snap) => remapSnap(snap, moved))
+  })
+  const own = bulk(state)
+  return {
+    tracks,
+    fileNumbers: own.fileNumbers,
+    fileApplied: own.fileApplied,
+    fileTargets: own.fileTargets,
+    undo: own.undo,
+    redo: own.redo,
+    parked: Object.fromEntries(Object.entries(state.parked).map(([key, value]) => [moveKey(key), bulk(value)])),
+    selected: state.selected.map(move),
+    focus: state.focus && move(state.focus),
+    anchor: state.anchor && move(state.anchor),
+    listOrder: state.listOrder.map(move),
+    filePast: state.filePast.map(move),
+    fileFuture: state.fileFuture.map(move),
+    writeErrors: state.writeErrors.map((item) => ({ ...item, path: move(item.path) })),
+    nowPlaying: state.nowPlaying && move(state.nowPlaying),
+    folders: state.folders.map(move),
+    closed: state.closed.map(moveKey),
+    removed: state.removed.map(moveKey),
+    active: moveKey(state.active),
+    sourceDir: state.sourceDir && move(state.sourceDir)
+  }
+}
+
+// Поля шаблона имени в снимке. Без них applySnap оставляет текущие значения.
+const NAME_KEYS = ['fileMask', 'fileDir', 'fileClean', 'fileAll', 'fileNumbers', 'fileNumberSeed', 'fileTargets'] as const
+
+/** Переводит шаг истории в черновики: значения «ко всем» запечены, поэтому шаг не зависит от состава группы. */
+function flattenSnap(snap: UndoSnap, tracks: readonly TrackVm[], keepNames: boolean): UndoSnap {
+  const drafts: UndoSnap['drafts'] = {}
+  const covers: UndoSnap['covers'] = {}
+  for (const track of tracks) {
+    const draft = snap.drafts[track.path]
+    if (!draft) continue
+    const baked = bake({ ...track, draft, draftCover: snap.covers[track.path] ?? null }, snap as unknown as Bulk)
+    drafts[track.path] = baked.draft
+    covers[track.path] = baked.draftCover
+  }
+  const next: UndoSnap = { ...snap, drafts, covers, applyAll: applyOff(), applyValues: emptyTags(), applyCover: false, sharedCover: null }
+  if (!keepNames) {
+    for (const key of NAME_KEYS) delete (next as Partial<UndoSnap>)[key]
+    delete next.fileApplied
+  }
+  return next
+}
+
+/** Меняет ли шаг что-нибудь по сравнению с состоянием, идущим следом за ним. */
+function snapChanges(snap: UndoSnap, after: UndoSnap): boolean {
+  for (const [path, draft] of Object.entries(snap.drafts)) {
+    if (snap.covers[path] !== after.covers[path]) return true
+    const other = after.drafts[path]
+    if (!other || (Object.keys(draft) as (keyof TrackTags)[]).some((key) => draft[key] !== other[key])) return true
+  }
+  return NAME_KEYS.some((key) => snap[key] !== undefined && JSON.stringify(snap[key]) !== JSON.stringify(after[key]))
+}
+
+/**
+ * История отмены при новом разбиении на группы (аудит P6). Шаги всех прежних групп сливаются по порядку
+ * и раскладываются по новым; шаги, не касающиеся файлов группы, отбрасываются. Повтор не переносится.
+ */
+export function regroupHistory(before: EditorState, after: EditorState): Map<string, UndoSnap[]> {
+  const old = new Set([before.active, ...Object.keys(before.parked)])
+  const steps = [...old]
+    .flatMap((group) => bulkOf(before, group).undo.map((snap) => ({ snap, group })))
+    .sort((a, b) => (a.snap.seq ?? 0) - (b.snap.seq ?? 0))
+  const members = new Map<string, TrackVm[]>()
+  for (const track of after.tracks) {
+    const group = groupFor(after, track.path)
+    const list = members.get(group)
+    if (list) list.push(track)
+    else members.set(group, [track])
+  }
+  const result = new Map<string, UndoSnap[]>()
+  for (const [group, tracks] of members) {
+    // Шаблон имени переезжает только из активной группы в новую активную.
+    const flat = steps.map(({ snap, group: from }) => flattenSnap(snap, tracks, from === before.active && group === after.active))
+    let next = takeSnap({ ...after, active: group, ...(group === after.active ? {} : emptyBulk()) })
+    const kept: UndoSnap[] = []
+    for (let index = flat.length - 1; index >= 0; index--) {
+      const snap = flat[index]!
+      if (!Object.keys(snap.drafts).length || !snapChanges(snap, next)) continue
+      kept.unshift(snap)
+      // Следующее состояние для более раннего шага: этот снимок поверх уже известного.
+      next = { ...next, ...snap, drafts: { ...next.drafts, ...snap.drafts }, covers: { ...next.covers, ...snap.covers } }
+    }
+    if (kept.length) result.set(group, kept.slice(-30))
+  }
+  return result
 }

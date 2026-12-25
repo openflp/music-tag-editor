@@ -41,7 +41,7 @@ export function fileKind(name: string, directory: boolean): FileKind {
   return 'other'
 }
 
-export function takeDrop(files: FileList | File[]): OsDrop {
+export function takeDrop(files: FileList | File[], directories: ReadonlySet<string> = new Set()): OsDrop {
   const library: string[] = []
   const images: File[] = []
   const texts: File[] = []
@@ -51,9 +51,9 @@ export function takeDrop(files: FileList | File[]): OsDrop {
   const api = window.musicTagEditor
   for (const file of Array.from(files)) {
     const path = api?.getPathForFile(file) ?? ''
-    const kind = fileKind(file.name, false)
-    const folder = !extensionOf(file.name)
-    if (kind === 'audio' || kind === 'folder' || folder) {
+    const kind = fileKind(file.name, directories.has(file.name))
+    // без расширения считаем папкой, даже если система не сообщила тип
+    if (kind === 'audio' || kind === 'folder' || !extensionOf(file.name)) {
       if (path) library.push(path)
       else missedPath += 1
       continue

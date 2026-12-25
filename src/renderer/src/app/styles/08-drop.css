@@ -136,6 +136,12 @@
   pointer-events: auto;
 }
 
+/* Заголовок окна остаётся свободным: за него окно можно перетаскивать во время записи. */
+.drag-overlay.write-overlay {
+  top: 34px;
+  -webkit-app-region: no-drag;
+}
+
 .write-overlay .drag-card {
   width: min(360px, calc(100vw - 32px));
   pointer-events: auto;
@@ -156,6 +162,24 @@
   background: var(--accent);
   /* ширина, а не scaleX: масштаб сплющил бы скругление конца */
   transition: width 200ms var(--ease-std);
+}
+
+.write-failures {
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: left;
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.write-failures ul {
+  max-height: 30vh;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .write-actions {
@@ -276,3 +300,36 @@
 }
 
 .icon-check:hover { background: var(--line); }
+
+/* ── Боковая панель: файла нет на диске и переименование в строке. ── */
+.track-row.missing :is(.track-title, .track-sub) { text-decoration: line-through; opacity: 0.55; }
+.rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+.menu-key { margin-left: auto; padding-left: 16px; color: var(--faint); }
+
+/* ── Ошибки записи в toast. ── */
+.write-errors { flex: 1; min-width: 0; user-select: text; }
+.write-errors-row { display: flex; align-items: center; gap: 8px; }
+.write-errors-row > b { flex: 1; min-width: 0; font-weight: 500; }
+.write-errors-toggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.write-errors ul { max-height: 40vh; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.write-errors li { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
+.write-errors li > span { flex: 1; min-width: 0; }
+
+/* Поле имени в строке: одна рамка, без перетаскивания строки и без кнопок папки поверх текста. */
+.rename-input { height: 22px; padding: 0 6px; border-radius: var(--r-sm); background: var(--card); line-height: 20px; }
+.rename-input,
+.rename-input:focus,
+.rename-input:focus-visible { outline: none; box-shadow: none; }
+.track-row:has(.rename-input) { -webkit-user-drag: none; cursor: default; }
+.folder-toggle:has(.rename-input) { flex: 1; min-width: 0; padding-right: 4px; }
+.folder-row:has(.rename-input) .folder-actions { display: none; }

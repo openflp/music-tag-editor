@@ -6,10 +6,11 @@ import { WORKSPACE, buildRows, type FolderSegment } from '@/features/editor/lib/
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
-import { ChevronRightIcon, CloseIcon, CopyIcon, FolderIcon } from '@/shared/ui/icons'
+import { ChevronRightIcon, CloseIcon, CopyIcon, FolderIcon, PencilIcon } from '@/shared/ui/icons'
 import { useI18n } from '@/shared/i18n'
 import { Row, indentOf } from './list-model'
 import { guideStyle } from './TrackRow'
+import { RenameInput, focusRenameInput } from './RenameInput'
 
 // Атрибуты, по которым onContextMenu списка находит папку под курсором (меню общее на весь список, см. ниже).
 function folderAttrs(row: Extract<Row, { kind: 'folder' }>, part: FolderSegment, open: boolean, closable: boolean): Record<string, string> {
@@ -62,15 +63,21 @@ export function FolderMenuContent({ target }: { target: FolderTarget | null }) {
   const toggle = useEditor((state) => state.toggleFolder)
   const close = useEditor((state) => state.requestCloseFolder)
   const { pack } = useI18n()
+  const setRenaming = useEditor((state) => state.setRenaming)
   if (!target) return null
   return (
-    <ContextMenuContent>
+    <ContextMenuContent onCloseAutoFocus={focusRenameInput}>
       <ContextMenuItem onSelect={() => toggle(target.toggleDir)}>
         <ChevronRightIcon />
         {target.open ? pack.collapseFolder : pack.expandFolder}
       </ContextMenuItem>
       {target.path ? (
         <>
+          <ContextMenuItem onSelect={() => setRenaming(target.path)}>
+            <PencilIcon />
+            {pack.rename}
+            <span className="menu-key">F2</span>
+          </ContextMenuItem>
           <ContextMenuItem onSelect={() => void openFolderPath(target.path)}>
             <FolderIcon />
             {pack.folderInExplorer}
@@ -106,7 +113,8 @@ export function FolderRow({
   entering,
   loading,
   stuck,
-  item
+  item,
+  renaming
 }: {
   row: Extract<Row, { kind: 'folder' }>
   dirty: boolean
@@ -120,6 +128,7 @@ export function FolderRow({
   stuck?: (toggleToo: boolean) => void
   /** Место папки в дереве. У прикреплённой копии не задано: она скрыта от вспомогательных технологий. */
   item?: { level: number; pos: number; size: number; tabIndex: number }
+  renaming?: string | null
 }) {
   const toggle = useEditor((state) => state.toggleFolder)
   const close = useEditor((state) => state.requestCloseFolder)
@@ -130,6 +139,7 @@ export function FolderRow({
     paddingLeft: indentOf(row.depth),
     '--folder-actions-w': `${buttons ? buttons * 24 + (buttons - 1) * 2 + 6 : 0}px`
   } as CSSProperties
+  const edited = renaming ? row.segments.find((part) => part.path === renaming) : undefined
   const motionClass = leaving ? ' track-out' : entering ? ' track-in' : ''
   return (
     <li
@@ -142,6 +152,14 @@ export function FolderRow({
     >
       <div className="track-clip">
         <div className="folder-row" style={style} {...folderAttrs(row, row.segments.at(-1)!, row.open, closable)}>
+          {edited ? (
+            <div className="folder-toggle" data-open={row.open}>
+              <span className="folder-lead">
+                <ChevronRightIcon className="folder-chev" />
+              </span>
+              <RenameInput kind="folder" path={edited.path} name={edited.name} />
+            </div>
+          ) : (
           <button type="button" className="folder-toggle" aria-expanded={row.open}
             data-loading={loading ? '' : undefined}
             tabIndex={stuck ? -1 : item?.tabIndex}
@@ -171,6 +189,7 @@ export function FolderRow({
               ))}
             </FadeText>
           </button>
+          )}
           {buttons ? (
             <div className="folder-actions">
               {row.root ? tools : null}

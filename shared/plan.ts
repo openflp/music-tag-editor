@@ -32,11 +32,20 @@ export interface WriteChange {
 // Операторы раскрываются во всех строковых тегах, включая дополнительные.
 const TEXT_FIELDS = ['title', 'artist', 'album', 'albumArtist', 'genre', 'comment', 'lyrics', ...EXTRA_FIELDS] as const
 
-const usesNumber = (tags: TrackTags): boolean =>
-  TEXT_FIELDS.some((field) => {
+// Операторы раскрываются только в том, что задал пользователь: в изменённых полях и в полях «для всех».
+// «%title%», уже лежащий в теге файла, — это текст, а не команда.
+function userSet(tags: TrackTags, field: (typeof TEXT_FIELDS)[number], original: TrackTags, state: PlanState): boolean {
+  if ((APPLY_FIELDS as readonly string[]).includes(field) && state.applyAll[field as (typeof APPLY_FIELDS)[number]]) return true
+  return !sameValue(tags[field] ?? null, original[field] ?? null)
+}
+
+const usesNumber = (track: PlanTrack, state: PlanState): boolean => {
+  const tags = overlayTags(track, state)
+  return TEXT_FIELDS.some((field) => {
     const value = tags[field]
-    return typeof value === 'string' && value.includes('%') && hasNumberToken(value)
+    return typeof value === 'string' && value.includes('%') && hasNumberToken(value) && userSet(tags, field, track.original, state)
   })
+}
 
 export function numberingActive(tracks: PlanTrack[], state: PlanState): boolean {
   if (hasFixed(state.fileName?.fixed)) return true
@@ -44,7 +53,7 @@ export function numberingActive(tracks: PlanTrack[], state: PlanState): boolean 
   for (const field of APPLY_FIELDS) {
     if (state.applyAll[field] && hasNumberToken(String(state.applyValues[field] ?? ''))) return true
   }
-  return tracks.some((track) => !track.error && usesNumber(track.draft))
+  return tracks.some((track) => !track.error && usesNumber(track, state))
 }
 
 function hasFixed(fixed: Record<string, string> | undefined): boolean {
@@ -53,7 +62,7 @@ function hasFixed(fixed: Record<string, string> | undefined): boolean {
 
 /** Есть ли %n% в тегах, которые получит файл: в своих или в применённых «для всех». */
 function needsNumber(track: PlanTrack, state: PlanState): boolean {
-  return hasNumberToken(state.fileName?.directory ?? '') || usesNumber(overlayTags(track, state))
+  return hasNumberToken(state.fileName?.directory ?? '') || usesNumber(track, state)
 }
 
 /** Поля «для всех», в которых стоит %n%: у каждого файла из них получается своё значение. */
@@ -121,11 +130,13 @@ export function shownText(value: string, tags: TrackTags, sourcePath: string, nu
   return expanded || value.trim()
 }
 
-function stampTags(tags: TrackTags, sourcePath: string, number: string | undefined, tokens?: Record<string, string>, off?: readonly string[], keepTrack = false): TrackTags {
+function stampTags(track: PlanTrack, state: PlanState, tags: TrackTags, number: string | undefined, keepTrack: boolean): TrackTags {
+  const { tokens, off } = state.fileName ?? {}
+  const sourcePath = track.path
   const next = { ...tags }
   for (const field of TEXT_FIELDS) {
     const value = next[field]
-    if (typeof value !== 'string' || !value.includes('%')) continue
+    if (typeof value !== 'string' || !value.includes('%') || !userSet(tags, field, track.original, state)) continue
     const expanded = expandOperators(value, tags, sourcePath, number, tokens, false, off)
     if (expanded !== value) next[field] = expanded
   }
@@ -144,20 +155,21 @@ function namePlan(state: PlanState): FileNamePlan | undefined {
 
 export function shownTrackTitle(track: PlanTrack, state: PlanState): string {
   const tags = overlayTags(track, state)
-  const title = shownText(tags.title, tags, track.path, state.fileName?.numbers?.[track.path], state.fileName?.tokens, state.fileName?.off)
+  const title = userSet(tags, 'title', track.original, state) ? shownText(tags.title, tags, track.path, state.fileName?.numbers?.[track.path], state.fileName?.tokens, state.fileName?.off) : tags.title.trim()
   if (title) return title
   return fileName(resolveTarget(track.path, writtenTags(track, state), namePlan(state)) ?? track.path)
 }
 
 export function shownTrackArtist(track: PlanTrack, state: PlanState): string {
   const tags = overlayTags(track, state)
+  if (!userSet(tags, 'artist', track.original, state)) return tags.artist.trim()
   return shownText(tags.artist, tags, track.path, state.fileName?.numbers?.[track.path], state.fileName?.tokens, state.fileName?.off)
 }
 
 export function writtenTags(track: PlanTrack, state: PlanState): TrackTags {
   const tags = overlayTags(track, state)
   // у уже переименованного файла номер дорожки записан: правку пользователя не перетираем
-  return stampTags(tags, track.path, state.fileName?.numbers?.[track.path], state.fileName?.tokens, state.fileName?.off, state.fileName?.done?.includes(track.path))
+  return stampTags(track, state, tags, state.fileName?.numbers?.[track.path], state.fileName?.done?.includes(track.path) === true)
 }
 
 export interface PreviewWords {

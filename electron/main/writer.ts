@@ -30,8 +30,9 @@ async function run(jobs: WriteJob[]): Promise<void> {
 // Чтение тегов — в этом же процессе, что и запись: синхронный taglib не блокирует main/окно.
 async function runRead(inputs: string[], limit: number): Promise<void> {
   try {
-    await readTracks(inputs, (tracks) => emit({ type: 'batch', tracks }), { lite: true, limit })
-    emit({ type: 'done' })
+    let truncated = false
+    await readTracks(inputs, (tracks) => emit({ type: 'batch', tracks }), { lite: true, limit, onTruncated: () => { truncated = true } })
+    emit({ type: 'done', truncated })
   } catch (error) {
     emit({ type: 'error', message: error instanceof Error ? error.message : 'Не удалось прочитать файлы' })
   }

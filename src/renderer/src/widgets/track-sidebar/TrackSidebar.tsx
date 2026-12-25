@@ -6,7 +6,6 @@ import { buildRows, hiddenBy, type TreeRow } from '@/features/editor/lib/folders
 import { useSideView } from '@/features/editor/lib/side-view'
 import { recentKey } from '@/features/editor/lib/recent-folders'
 import { ariaChord, formatChord, usePrefs, useShortcut } from '@/features/settings/prefs'
-import { SidebarStatus } from '@/widgets/save-bar/SaveBar'
 import { TrackPreview } from './TrackPreview'
 import { openNewPicker } from '@/widgets/chrome/new-picker'
 import { DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
@@ -56,6 +55,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
   const setHideBroken = useEditor((state) => state.setHideBroken)
   const focus = useEditor((state) => state.focus)
   const saving = useEditor((state) => state.saving)
+  const renaming = useEditor((state) => state.renaming)
   const [refreshing, setRefreshing] = useState(false)
   const reloadToken = useRef(0)
   // путь строки, на которой открыто контекстное меню (ref — для обработчика, state — для рендера)
@@ -210,8 +210,8 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     const el = listRef.current
     if (el) {
       metrics.current.view = el.clientHeight
-      // .list-pane:has(.side-status.on) увеличивает padding-bottom списка (64/160px). Меняется content-box,
-      // ResizeObserver срабатывает и сюда приходит новое значение; в горячем пути (scroll) этого чтения нет.
+      // padding списка может меняться: ResizeObserver срабатывает и сюда приходит новое значение;
+      // в горячем пути (scroll) этого чтения нет.
       const style = getComputedStyle(el)
       const tail = Number.parseFloat(style.paddingBottom)
       metrics.current.tail = Number.isFinite(tail) ? tail : LIST_TAIL
@@ -425,6 +425,23 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     event.preventDefault()
     event.stopPropagation()
   }
+
+  // F2 переименовывает папку под фокусом клавиатуры, иначе выбранный файл.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'F2' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || collapsed) return
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return
+      const state = useEditor.getState()
+      const folder = document.activeElement?.closest('.folder-row')?.getAttribute('data-folder-path')
+      const track = state.tracks.find((item) => item.path === state.focus)
+      const path = folder || (track && !track.missing ? track.path : null)
+      if (!path) return
+      event.preventDefault()
+      state.setRenaming(path)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [collapsed])
 
   const reload = () => {
     if (refreshing || saving) return
@@ -661,6 +678,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
               leaving={leaving}
               entering={motion.entered.has(row.id)}
               loading={row.root && loadingDirs.includes(row.dir)}
+              renaming={renaming}
               item={{ level: row.depth + 1, pos: positions?.get(row.id)?.pos ?? 1, size: positions?.get(row.id)?.size ?? 1, tabIndex: row.id === tabRow ? 0 : -1 }}
             />
           ) : (
@@ -679,6 +697,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
               depth={row.depth}
               lit={litOf(row.id)}
               onPick={pick}
+              editing={renaming === row.track.path}
             />
           )
         )}
@@ -702,7 +721,6 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       ) : null}
       </div>
       </div>
-      <SidebarStatus />
       {showPreview ? <TrackPreview listRef={listRef} planFor={planFor} /> : null}
       </div>
     </aside>

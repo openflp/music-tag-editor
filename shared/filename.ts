@@ -119,14 +119,17 @@ export function expandOperators(value: string, tags: TrackTags, sourcePath: stri
   return replaceTokens(value, (name) => resolve(name, []))
 }
 
+export const LIST_ORDER_SEED = 1
+
 export function shuffleNumbers(paths: string[], seed: number, options?: { start?: number; width?: number }): Record<string, string> {
   const list = [...paths]
   let state = seed >>> 0 || 1
+  // исходное значение seed — номера по порядку списка; случайный порядок только после «перемешать»
   const next = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
   }
-  for (let index = list.length - 1; index > 0; index -= 1) {
+  for (let index = seed === LIST_ORDER_SEED ? 0 : list.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(next() * (index + 1))
     const item = list[index]
     list[index] = list[swap]

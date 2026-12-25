@@ -4,13 +4,13 @@ import { useEditor, type TrackVm } from '@/features/editor/model/store'
 import { displayKey, formatDetune } from '@shared/analysis'
 import { camelotOf } from '@shared/key'
 import type { Pack } from '@shared/i18n'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { ToolbarActions } from './toolbar-actions'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Section, useSections } from './sections'
 import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { currentTrackPath } from '@/features/editor/model/helpers'
-import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon } from '@/shared/ui/icons'
+import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon, RefreshIcon, SaveIcon } from '@/shared/ui/icons'
 import { useAudioAnalysis } from '@/features/analysis/use-audio-analysis'
 import { getPack, menuLocaleOf, useI18n } from '@/shared/i18n'
 
@@ -396,6 +396,22 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   const { expandAll, collapseAll, toggle } = sectionState
   const rowPending = isPending(row)
   const bpmRowPicked = single && row?.id === 'rhythm:BPM'
+  const rhythmReady = single && analysis.result !== null && !analysis.loading && !analysis.saving
+  const noCamelot = !analysis.result?.camelot
+  const writeItems = [
+    { label: pack.rhythmPartBpm, Icon: SaveIcon, disabled: !rhythmReady, run: () => void analysis.save('bpm') },
+    { label: pack.rhythmPartKey, Icon: SaveIcon, disabled: !rhythmReady, run: () => void analysis.save('key') },
+    { label: pack.rhythmPartCamelot, Icon: SaveIcon, disabled: !rhythmReady || noCamelot, run: () => void analysis.save('camelot') },
+    { label: pack.rhythmPartAll, Icon: SaveIcon, disabled: !rhythmReady, run: () => void analysis.save('all') }
+  ]
+  const writeAction = { label: pack.rhythmWrite, Icon: SaveIcon, disabled: !rhythmReady, run: () => {}, items: writeItems }
+  const rescanAction = { label: pack.rhythmRescan, Icon: RefreshIcon, disabled: !single || analysis.loading || analysis.saving, run: analysis.rescan }
+  const rowSaves: Record<string, { label: string; disabled: boolean; run: () => void }> = {
+    'rhythm:BPM': { ...writeItems[0], label: pack.rhythmSaveBpm },
+    [`rhythm:${pack.infoKey}`]: { ...writeItems[1], label: pack.rhythmSaveKey },
+    'rhythm:Camelot': { ...writeItems[2], label: pack.rhythmSaveCamelot }
+  }
+  const rowSave = (id: string) => rowSaves[id] ?? null
   const copyText = (value: string) => {
     void navigator.clipboard.writeText(value).catch(() => notify({ kind: 'err', text: pack.copyFail }))
   }
@@ -424,7 +440,9 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
           { label: pack.copyAll, Icon: CopyIcon, disabled: !text, hot: true, run: copyAll },
           { label: pack.export, Icon: DownloadIcon, disabled: !text, hot: true, run: exportInfo },
           { label: pack.expandAll, Icon: ChevronDownIcon, run: expandAll },
-          { label: pack.collapseAll, Icon: ChevronRightIcon, run: collapseAll }
+          { label: pack.collapseAll, Icon: ChevronRightIcon, run: collapseAll },
+          writeAction,
+          rescanAction
         ]}
       />
       <ContextMenu onOpenChange={(open) => { if (!open) setRowKey(null) }}>
@@ -458,6 +476,11 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                               <b>
                                 {pending ? <span className="info-spinner" role="status" aria-label={pack.reading} /> : item.value || '—'}
                                 {ready ? <CopyButton text={item.copy} label={pack.copyItem(item.label)} /> : null}
+                                {ready && single && rowSave(item.id) ? (
+                                  <button type="button" className="icon-btn row-save" aria-label={rowSave(item.id)!.label} title={rowSave(item.id)!.label} disabled={rowSave(item.id)!.disabled} onClick={rowSave(item.id)!.run}>
+                                    <SaveIcon />
+                                  </button>
+                                ) : null}
                               </b>
                             </div>
                           )
@@ -498,6 +521,29 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
             {pack.openFile}
           </ContextMenuItem>
           {/* темп из анализа бывает в 2 раза меньше/больше настоящего (92.5 вместо 185): правка по строке BPM */}
+          {single ? (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuSub>
+                <ContextMenuSubTrigger disabled={writeAction.disabled}>
+                  <SaveIcon />
+                  {writeAction.label}
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent>
+                  {writeItems.map(({ label, Icon, disabled, run }) => (
+                    <ContextMenuItem key={label} disabled={disabled} onSelect={run}>
+                      <Icon />
+                      {label}
+                    </ContextMenuItem>
+                  ))}
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+              <ContextMenuItem disabled={rescanAction.disabled} onSelect={rescanAction.run}>
+                <RefreshIcon />
+                {rescanAction.label}
+              </ContextMenuItem>
+            </>
+          ) : null}
           {bpmRowPicked ? (
             <>
               <ContextMenuSeparator />

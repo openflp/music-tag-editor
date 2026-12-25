@@ -163,6 +163,10 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   useEffect(() => {
     loadedPathRef.current = currentPath
   }, [currentPath])
+  const unplayable = useEditor((state) => {
+    const track = currentPath ? trackAt(state.tracks, currentPath) : undefined
+    return Boolean(track?.error || track?.missing)
+  })
   const durationMs = useEditor((state) => (currentPath ? trackAt(state.tracks, currentPath)?.tech.durationMs || 0 : 0))
   const saving = useEditor((state) => state.saving)
   const select = useEditor((state) => state.select)
@@ -254,7 +258,9 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       }
       if (sound.path !== currentPath) {
         envelopeRef.current?.cut(0)
-        sound.load(currentPath)
+        // P18: битый или отсутствующий файл не загружаем — иначе ошибка воспроизведения
+        if (unplayable) sound.unload()
+        else sound.load(currentPath)
       }
     }
 
@@ -284,7 +290,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       if (!queued) return
       swapLock.current = false
     }
-  }, [currentPath])
+  }, [currentPath, unplayable])
 
   useEffect(() => {
     setOutput(volume / 100, muted)

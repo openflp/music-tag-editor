@@ -158,9 +158,10 @@ export interface TrackSnapshot {
 
 export type TagPatch = Partial<TrackTags>
 
+/** Записывается только то, что выбрал пользователь. */
 export interface RhythmWrite {
-  bpm: number
-  initialKey: string
+  bpm?: number
+  initialKey?: string
 }
 
 export interface WriteJob {
@@ -186,6 +187,8 @@ export interface ProgressEvent {
   current: number
   total: number
   path: string
+  /** Файл не записался: приходит сразу, не дожидаясь конца пакета. */
+  failed?: WriteResult
 }
 
 export type HistoryMap = Record<HistoryField, string[]>
@@ -288,11 +291,19 @@ export const REPOSITORY_URL = 'https://github.com/openflp/music-tag-editor'
 export const RELEASES_URL = 'https://github.com/openflp/music-tag-editor/releases'
 export const ISSUES_URL = 'https://github.com/openflp/music-tag-editor/issues/new'
 
+export type RenameKind = 'track' | 'folder'
+export type RenameResult = { ok: true; path: string } | { ok: false; error: string }
+
 export const IPC = {
+  renamePath: 'fs:rename',
+  watchDirs: 'fs:watch',
+  dirsChanged: 'fs:changed',
+  missingPaths: 'fs:missing',
   openFiles: 'files:open',
   openFolder: 'files:open-folder',
   pickFolder: 'files:pick-folder',
   readTags: 'tags:read',
+  takeTruncated: 'tags:truncated',
   cancelRead: 'tags:cancel',
   readDetails: 'tags:details',
   readRhythm: 'tags:rhythm',

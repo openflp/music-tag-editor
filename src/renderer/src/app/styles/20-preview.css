@@ -35,6 +35,14 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
   .fld:has(.chevron) input[data-fade-l][data-fade-r] { --ir: 0px; }
 }
 
+/* Поля операторов и шаблонов выгрузки: заливка и кольцо фокуса на самом input,
+   поэтому маска обрезала бы кольцо по краю поля. */
+.st-op input.st-input[data-fade-l][data-fade-r] {
+  -webkit-mask-image: none;
+  mask-image: none;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
 /* ════════════════════════════════════════════════════════════════
    ПРЕДПРОСМОТР ФАЙЛА
    Карточка при наведении на строку списка (появляется с задержкой).

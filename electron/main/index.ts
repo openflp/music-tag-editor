@@ -19,12 +19,14 @@ import { restoreWindow } from '../services/window-state'
 import { createQueue, runWriteSession, WriterNotStarted } from '../services/write-session'
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
 import { runJobs } from '../services/run-jobs'
+import { createFolderWatch } from '../services/watch'
+import { renameEntry } from '../services/rename'
 import { createWriteControl, type WriteControl } from '../services/write-control'
 import { saveFolderCovers } from '../services/export-files'
 import { exportZip } from '../services/zip-export'
 import { buildCsv, buildM3u, buildTxt } from '@shared/export-lists'
 import { fetchVersions } from '../services/updates'
-import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
+import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertStringPath, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -415,6 +417,18 @@ function installCsp(): void {
   })
 }
 
+// Без окна процесс бесполезен и держит блокировку второго экземпляра: показываем причину и выходим.
+function failStartup(error: unknown): void {
+  console.error('Window failed', error)
+  dialog.showErrorBox('Music Tag Editor', error instanceof Error ? (error.stack ?? error.message) : String(error))
+  win?.destroy()
+  app.exit(1)
+}
+
+function openWindow(): void {
+  createWindow().catch(failStartup)
+}
+
 async function createWindow(): Promise<void> {
   allowClose = false
   const appSettings = readAppSettings()
@@ -543,11 +557,17 @@ async function createWindow(): Promise<void> {
         crashDialog = false
       })
   })
-  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
-  else void win.loadFile(join(here, '../renderer/index.html'))
+  const loading = process.env.ELECTRON_RENDERER_URL ? win.loadURL(process.env.ELECTRON_RENDERER_URL) : win.loadFile(join(here, '../renderer/index.html'))
+  loading.catch((error: { code?: string }) => {
+    // ERR_ABORTED — загрузку прервала перезагрузка, это не сбой.
+    if (error.code !== 'ERR_ABORTED') failStartup(error)
+  })
 }
 
 const writes = createQueue()
+const folderWatch = createFolderWatch((dir) => {
+  if (win && !win.isDestroyed()) win.webContents.send(IPC.dirsChanged, dir)
+})
 /** Идущие и ждущие очереди записи тегов. */
 const writeControls = new Set<WriteControl>()
 
@@ -575,7 +595,12 @@ async function writeAll(jobs: WriteJob[], control: WriteControl): Promise<WriteR
     if (!(error instanceof WriterNotStarted)) throw error
     console.error('Utility writer unavailable, writing in main', error)
     const results: WriteResult[] = []
-    await runJobs(jobs, (event) => win?.webContents.send(IPC.progress, event), (result) => results.push(result), undefined, () => control.gate())
+    await runJobs(jobs, (event) => win?.webContents.send(IPC.progress, event), (result) => {
+      results.push(result)
+      if (!result.ok && result.code !== 'cancelled') {
+        win?.webContents.send(IPC.progress, { current: results.length, total: jobs.length, path: result.path, failed: result })
+      }
+    }, undefined, () => control.gate())
     return results
   }
 }
@@ -602,7 +627,7 @@ function cancelTagReads(): void {
 
 // Читаем теги в отдельном процессе (как запись): taglib синхронный и на тысячах файлов
 // иначе вешает main — а с ним окно и перетаскивание.
-function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot[]) => void, onCovers?: (items: CoverItem[]) => void): Promise<void> {
+function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot[]) => void, onCovers?: (items: CoverItem[]) => void, onTruncated?: () => void): Promise<void> {
   const workerPath = join(here, 'writer.js')
   return new Promise((resolve, reject) => {
     let child: UtilityProcess | undefined
@@ -633,11 +658,14 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
       return
     }
     readers.add(entry)
-    child.on('message', (message: { type?: string; tracks?: TrackSnapshot[]; items?: CoverItem[]; message?: string }) => {
+    child.on('message', (message: { type?: string; tracks?: TrackSnapshot[]; items?: CoverItem[]; message?: string; truncated?: boolean }) => {
       if (cancelled) return
       if (message?.type === 'batch' && Array.isArray(message.tracks)) onBatch(message.tracks)
       else if (message?.type === 'covers' && Array.isArray(message.items)) onCovers?.(message.items)
-      else if (message?.type === 'done') finish()
+      else if (message?.type === 'done') {
+        if (message.truncated) onTruncated?.()
+        finish()
+      }
       else if (message?.type === 'error') finish(new Error(message.message || 'Не удалось прочитать файлы'))
     })
     child.once('exit', () => {
@@ -648,7 +676,10 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
   })
 }
 
-async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => void): Promise<void> {
+// id чтений, упёршихся в лимит файлов; renderer забирает признак после ответа readTags
+const truncatedReads = new Set<string>()
+
+async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => void, onTruncated: () => void): Promise<void> {
   const epoch = readEpoch
   const cancelled = () => epoch !== readEpoch
   let started = false
@@ -657,7 +688,7 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
       if (cancelled()) return
       started = true
       onBatch(tracks)
-    })
+    }, undefined, onTruncated)
   } catch (error) {
     if (cancelled() || error instanceof ReadCancelled) return
     // уже что-то отдали — повторять нельзя, иначе пойдут дубли
@@ -665,7 +696,7 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
     console.error('Utility reader unavailable, reading in main', error)
     await readTracks(inputs, (tracks) => {
       if (!cancelled()) onBatch(tracks)
-    }, { lite: true, cancelled, limit: readFileLimit() })
+    }, { lite: true, cancelled, limit: readFileLimit(), onTruncated })
   }
 }
 
@@ -708,6 +739,28 @@ async function existingAudioFile(payload: unknown): Promise<string> {
 }
 
 function registerIpc(): void {
+  ipcMain.handle(IPC.renamePath, async (_event, payload: unknown, name: unknown, kind: unknown) => {
+    const from = assertStringPath(payload)
+    const next = assertStringPath(name)
+    // в очереди записи: переименование не должно попасть в середину записи тегов
+    return writes.run(async () => {
+      folderWatch.release(from)
+      const result = await renameEntry(from, next, kind === 'folder' ? 'folder' : 'track')
+      if (!result.ok) folderWatch.restore()
+      return result
+    })
+  })
+
+  ipcMain.handle(IPC.missingPaths, async (_event, payload: unknown) => {
+    const paths = assertPathList(payload, MAX_FILES_CAP)
+    const found = await Promise.all(paths.map((path) => stat(path).then(() => null, (error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? path : null))))
+    return found.filter((path) => path !== null)
+  })
+
+  ipcMain.on(IPC.watchDirs, (_event, deep: unknown, shallow: unknown) => {
+    folderWatch.set(assertPathList(deep, MAX_FILES_CAP), assertPathList(shallow, MAX_FILES_CAP))
+  })
+
   ipcMain.handle(IPC.openFiles, async () => {
     const result = await dialog.showOpenDialog(win!, {
       title: L().dialogOpenFiles,
@@ -759,12 +812,16 @@ function registerIpc(): void {
         return
       }
       for (const track of tracks) collected.push(track)
+    }, () => {
+      if (streamId) truncatedReads.add(streamId)
     })
     // Ответ invoke может прийти в окно раньше последних пачек (это разные каналы). Конец потока отправляется
     // тем же каналом, что и пачки, поэтому приходит строго после них: по нему renderer понимает, что дождался всех.
     if (stream && !event.sender.isDestroyed()) event.sender.send(IPC.trackEnd, streamId)
     return collected
   })
+
+  ipcMain.handle(IPC.takeTruncated, (_event, id: unknown) => typeof id === 'string' && truncatedReads.delete(id))
 
   // полные обложки по требованию: для миниатюр видимых строк и для показа выбранного трека
   ipcMain.handle(IPC.readCovers, async (_event, payload: unknown): Promise<CoverItem[]> => {
@@ -1077,9 +1134,9 @@ if (!gotLock) {
     registerIpc()
     applyLiveSettings(readAppSettings())
     void detectElevated()
-    createWindow()
+    openWindow()
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      if (BrowserWindow.getAllWindows().length === 0) openWindow()
     })
   })
   app.on('before-quit', () => {

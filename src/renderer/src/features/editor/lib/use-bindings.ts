@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { currentTrackPath } from '@/features/editor/model/helpers'
+import { currentTrackPath, isLocked } from '@/features/editor/model/helpers'
 import type { MenuCommand, ProgressEvent } from '@shared/types'
 import { getAppSettings, setAppSetting } from '@/features/settings/app-settings'
 import { resetZoom, stepZoom } from '@/features/settings/zoom'
@@ -15,8 +15,10 @@ const WHILE_SAVING: ReadonlySet<string> = new Set(['zoomIn', 'zoomOut', 'zoomRes
 
 export function runMenuCommand(command: MenuCommand): void {
   const state = useEditor.getState()
-  // Пока идёт запись, экран занят оверлеем: работают только вид окна и выход.
-  if (state.saving && !WHILE_SAVING.has(command)) return
+  // Пока идёт запись или открыто окно подтверждения, работают только вид окна и выход.
+  if (isLocked(state) && !WHILE_SAVING.has(command)) return
+  // пока набирают имя, команды меню не уводят выделение и не убирают файл
+  if (state.renaming && ['prev', 'next', 'fileBack', 'fileForward', 'remove'].includes(command)) return
   switch (command) {
     case 'open':
       void state.openDialog()
@@ -188,7 +190,7 @@ export function useEditorBindings(): void {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (useEditor.getState().saving) {
+      if (isLocked(useEditor.getState())) {
         const command = appShortcut(event)
         if (command) {
           event.preventDefault()

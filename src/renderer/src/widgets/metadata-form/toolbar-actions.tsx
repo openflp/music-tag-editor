@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { isLinux } from '@/shared/lib/platform'
 import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { createPortal } from 'react-dom'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { CopyIcon, FileIcon, FolderOutIcon, MoreIcon, TrashIcon } from '@/shared/ui/icons'
 import { copyTracks } from '@/features/editor/lib/copy'
@@ -21,6 +21,8 @@ export interface ToolbarAction {
   destructive?: boolean
   /** Кнопка прямо в toolbar; остальные действия — остальные — в меню «…» */
   hot?: boolean
+  /** Пункт меню «…» с подменю выбора; run у такого пункта не вызывается */
+  items?: ToolbarAction[]
   /** Копирование возвращает true при успехе: тогда кнопка в toolbar показывает галочку */
   run: () => void | Promise<boolean>
 }
@@ -160,7 +162,22 @@ export function ToolbarActions({ actions }: { actions: ToolbarAction[] }) {
           </DropdownMenuTrigger>
         </Hint>
         <DropdownMenuContent align="start" sideOffset={4}>
-          {menu.map(({ label, Icon, disabled, run }) => (
+          {menu.map(({ label, Icon, disabled, run, items }) => items ? (
+            <DropdownMenuSub key={label}>
+              <DropdownMenuSubTrigger disabled={disabled}>
+                <Icon />
+                {label}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {items.map((item) => (
+                  <DropdownMenuItem key={item.label} disabled={item.disabled} onSelect={item.run}>
+                    <item.Icon />
+                    {item.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
             <DropdownMenuItem key={label} disabled={disabled} onSelect={run}>
               <Icon />
               {label}

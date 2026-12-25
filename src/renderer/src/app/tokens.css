@@ -290,6 +290,7 @@
   --bg: #ffffff;
   --panel: #eef0f5;
   --card: #f6f7fa;
+  --settings-search-bg: var(--settings-field-bg); /* в светлой теме поиск того же цвета, что остальные поля настроек */
   --pop: #ffffff;
   --hover-solid: #e8ebf2;
   --card-hover: #eef0f5;    /* темнее карточки: белый --pop здесь выглядел бы засветом */

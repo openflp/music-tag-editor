@@ -112,6 +112,7 @@ export function MetadataForm() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector('[role="dialog"][data-state="open"]')) return
+      if (event.target instanceof Element && event.target.closest('.rename-input')) return
       const jump = SHEET_TABS.find((id) => shortcutMatches(TAB_SHORTCUT[id], event))
       if (jump) {
         event.preventDefault()

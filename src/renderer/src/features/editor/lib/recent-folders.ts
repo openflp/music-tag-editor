@@ -97,6 +97,26 @@ export function removeRecent(list: readonly RecentFolder[], path: string, sensit
   return list.filter((item) => folderKey(item.path, sensitive) !== key || (item.pinned && !force))
 }
 
+/** Папку переименовали: её запись и записи вложенных папок переезжают на новый путь, порядок и закрепление сохраняются. */
+export function moveRecent(list: readonly RecentFolder[], from: string, to: string, sensitive = false): RecentFolder[] {
+  const source = folderKey(from, sensitive)
+  const oldLength = trimTail(from, sensitive).length
+  const target = trimTail(to, sensitive)
+  const seen = new Set<string>()
+  const moved: RecentFolder[] = []
+  for (const item of list) {
+    const key = folderKey(item.path, sensitive)
+    const inside = key === source || key.startsWith(`${source}/`) || (!sensitive && key.startsWith(`${source}\\`))
+    const path = inside ? target + trimTail(item.path, sensitive).slice(oldLength) : item.path
+    const nextKey = folderKey(path, sensitive)
+    // под новым именем в списке могла остаться старая запись
+    if (seen.has(nextKey)) continue
+    seen.add(nextKey)
+    moved.push(inside ? { ...item, path, name: folderTitle(path, sensitive) } : item)
+  }
+  return arrangeRecent(moved)
+}
+
 function sameOrder(left: readonly RecentFolder[], right: readonly RecentFolder[]): boolean {
   return left.length === right.length && left.every((item, index) => item.path === right[index]?.path && item.name === right[index]?.name && Boolean(item.pinned) === Boolean(right[index]?.pinned))
 }
@@ -157,6 +177,10 @@ if (typeof window !== 'undefined') {
 
 export function rememberFolder(path: string): void {
   commit(pushRecent(current, path, sensitivePaths()))
+}
+
+export function renameRecentFolder(from: string, to: string): void {
+  commit(moveRecent(current, from, to, sensitivePaths()))
 }
 
 export function pinFolder(path: string, pinned: boolean): void {

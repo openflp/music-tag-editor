@@ -96,6 +96,11 @@
   pointer-events: none;
 }
 
+/* Знак приложения по теме: data-theme ставит shared/lib/theme.ts. */
+.empty-mark img.mark-light,
+:root[data-theme='light'] .empty-mark img.mark-dark { display: none; }
+:root[data-theme='light'] .empty-mark img.mark-light { display: block; }
+
 /* ════════════════════════════════════════════════════════════════
    НЕДАВНИЕ ПАПКИ (пустое состояние)
    Структура:

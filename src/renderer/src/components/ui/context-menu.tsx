@@ -1,6 +1,6 @@
 import * as React from "react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
-import { CheckIcon } from "@/shared/ui/icons"
+import { CheckIcon, ChevronRightIcon } from "@/shared/ui/icons"
 
 function ContextMenu({
   ...props
@@ -29,6 +29,29 @@ function ContextMenuItem({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
   return <ContextMenuPrimitive.Item data-slot="context-menu-item" data-variant={variant} {...props} />
+}
+
+// Подменю берёт слоты подменю dropdown: стили и z-index у них общие.
+const ContextMenuSub = ContextMenuPrimitive.Sub
+
+function ContextMenuSubTrigger({
+  children,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
+  return (
+    <ContextMenuPrimitive.SubTrigger data-slot="dropdown-menu-sub-trigger" className="flex items-center outline-hidden select-none" {...props}>
+      {children}
+      <ChevronRightIcon className="ml-auto" />
+    </ContextMenuPrimitive.SubTrigger>
+  )
+}
+
+function ContextMenuSubContent(props: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  return (
+    <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.SubContent data-slot="dropdown-menu-sub-content" sideOffset={4} alignOffset={-6} collisionPadding={8} {...props} />
+    </ContextMenuPrimitive.Portal>
+  )
 }
 
 function ContextMenuCheckboxItem({
@@ -90,5 +113,8 @@ export {
   ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger
 }

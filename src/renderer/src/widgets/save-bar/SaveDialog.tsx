@@ -3,7 +3,7 @@ import { fill } from '@shared/i18n'
 import { Input } from '@/components/ui/input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useEditor } from '@/features/editor/model/store'
+import { useEditor, dirtyFolders } from '@/features/editor/model/store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
@@ -394,6 +394,10 @@ export function SaveDialogs() {
   const dismissReload = useEditor((state) => state.dismissReload)
   const confirmClear = useEditor((state) => state.confirmClear)
   const dismissClear = useEditor((state) => state.dismissClear)
+  const removeAsk = useEditor((state) => state.removeAsk)
+  const confirmRemove = useEditor((state) => state.confirmRemove)
+  const dismissRemove = useEditor((state) => state.dismissRemove)
+  const clearDirty = useEditor((state) => state.clearAsk && dirtyFolders(state).size > 0)
   const [skipClearAsk, setSkipClearAsk] = useState(false)
   const closeFolderAsk = useEditor((state) => state.closeFolderAsk)
   const confirmCloseFolder = useEditor((state) => state.confirmCloseFolder)
@@ -413,6 +417,23 @@ export function SaveDialogs() {
             <button type="button" className="btn danger" onClick={confirmCloseFolder}>
               <CloseIcon aria-hidden="true" />
               <span>{pack.closeFolder}</span>
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={removeAsk !== null} onOpenChange={(open) => { if (!open) dismissRemove() }}>
+        <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
+          <DialogHeader>
+            <DialogTitle>{pack.askRemoveTitle}</DialogTitle>
+            <DialogDescription>{pack.askRemoveBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" className="btn" onClick={dismissRemove} autoFocus>
+              <span>{pack.cancel}</span>
+            </button>
+            <button type="button" className="btn danger" onClick={confirmRemove}>
+              <TrashIcon aria-hidden="true" />
+              <span>{pack.askRemoveConfirm}</span>
             </button>
           </DialogFooter>
         </DialogContent>
@@ -445,13 +466,15 @@ export function SaveDialogs() {
         <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
           <DialogHeader>
             <DialogTitle>{pack.askClearTitle}</DialogTitle>
-            <DialogDescription>{pack.askClearBody}</DialogDescription>
+            <DialogDescription>{clearDirty ? pack.askClearDirtyBody : pack.askClearBody}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <label className="ask-skip">
-              <input type="checkbox" checked={skipClearAsk} onChange={(event) => setSkipClearAsk(event.target.checked)} />
-              <span>{pack.askClearSkip}</span>
-            </label>
+            {!clearDirty && (
+              <label className="ask-skip">
+                <input type="checkbox" checked={skipClearAsk} onChange={(event) => setSkipClearAsk(event.target.checked)} />
+                <span>{pack.askClearSkip}</span>
+              </label>
+            )}
             <button
               type="button"
               className="btn"

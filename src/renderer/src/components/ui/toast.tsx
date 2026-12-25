@@ -156,7 +156,22 @@ function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager()
   const { pack } = useI18n()
 
-  return toasts.map((toastItem) => (
+  return toasts.map((toastItem) => {
+    // свой состав вместо заголовка и текста (список ошибок записи)
+    const custom = (toastItem.data as { render?: () => React.ReactNode } | undefined)?.render
+    if (custom) {
+      return (
+        <Toast key={toastItem.id} toast={toastItem}>
+          <ToastContent>
+            {custom()}
+            <div className="toast-tools">
+              <ToastClose />
+            </div>
+          </ToastContent>
+        </Toast>
+      )
+    }
+    return (
     <Toast key={toastItem.id} toast={toastItem}>
       <ToastContent>
         <ToastIcon type={toastItem.type} />
@@ -189,7 +204,8 @@ function ToastList() {
         )}
       </ToastContent>
     </Toast>
-  ))
+    )
+  })
 }
 
 function Toaster({

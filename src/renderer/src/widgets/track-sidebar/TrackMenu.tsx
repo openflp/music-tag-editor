@@ -1,9 +1,10 @@
 // Контекстное меню строки файла.
+import { focusRenameInput } from './RenameInput'
 import { isLinux } from '@/shared/lib/platform'
 import { copyTracks } from '@/features/editor/lib/copy'
 import { useEditor } from '@/features/editor/model/store'
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
-import { CopyIcon, FileIcon, FolderOutIcon, PauseIcon, PlayIcon, TrashIcon } from '@/shared/ui/icons'
+import { CopyIcon, FileIcon, FolderOutIcon, PauseIcon, PlayIcon, TrashIcon, PencilIcon } from '@/shared/ui/icons'
 import { useI18n } from '@/shared/i18n'
 import { MenuChord } from './ToolMenu'
 
@@ -17,11 +18,12 @@ export function TrackMenuContent({ path, group, broken }: { path: string | null;
   const openFile = useEditor((state) => state.openFile)
   const requestPlay = useEditor((state) => state.requestPlay)
   const nowPlaying = useEditor((state) => state.nowPlaying)
+  const setRenaming = useEditor((state) => state.setRenaming)
   const { pack } = useI18n()
   if (!path) return null
   const playing = nowPlaying === path
   return (
-    <ContextMenuContent>
+    <ContextMenuContent onCloseAutoFocus={focusRenameInput}>
       <ContextMenuItem disabled={broken} onSelect={() => requestPlay(path)}>
         {playing ? <PauseIcon /> : <PlayIcon />}
         {playing ? pack.pause : pack.play}
@@ -48,6 +50,11 @@ export function TrackMenuContent({ path, group, broken }: { path: string | null;
         <CopyIcon />
         {group ? pack.copyPaths : pack.copyPath}
         <MenuChord id="copyPath" menu="context" />
+      </ContextMenuItem>
+      <ContextMenuItem disabled={group} onSelect={() => setRenaming(path)}>
+        <PencilIcon />
+        {pack.rename}
+        <span className="menu-key">F2</span>
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" onSelect={() => (group ? removeSelected() : remove(path))}>

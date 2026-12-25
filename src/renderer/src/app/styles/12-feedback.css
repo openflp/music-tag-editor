@@ -176,62 +176,6 @@
    Панель статуса, копирование, прогресс, список ошибок.
    ════════════════════════════════════════════════════════════════ */
 
-.side-status {
-  position: absolute;
-  z-index: 6;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 0;
-  padding: 8px 8px 8px 12px;
-  min-width: 0;
-  border: 1px solid var(--line);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  opacity: 0;
-  transform: translateY(12px);
-  transition: transform 0.24s var(--ease-panel), opacity 0.2s ease;
-  pointer-events: none;
-  border-radius: var(--r-card);
-  background: var(--status-bg);
-}
-
-.side-status.on {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-.side-status-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 28px;
-}
-
-.side-status-row .fade-text {
-  min-width: 0;
-  flex: 1 1 auto;
-  color: var(--text);
-}
-
-.side-status-actions {
-  display: flex;
-  align-items: center;
-  flex: none;
-  margin-left: auto;
-}
-
-.side-status-actions .icon-btn {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-btn-sm);
-}
-
 .copy-swap { position: relative; }
 
 .copy-swap-icon {
@@ -271,63 +215,10 @@
 /* В toolbar значок копирования того же цвета, что и соседние кнопки. */
 [data-toolbar-hot] .copy-swap-icon.copy { color: inherit; }
 
-.side-status-toggle svg {
-  transition: transform 0.2s ease;
-}
-
-.side-status-toggle.on svg {
-  transform: rotate(180deg);
-}
-
-.side-status-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 240ms var(--ease-panel);
-}
-
-.side-status.expanded .side-status-panel { grid-template-rows: 1fr; }
-
-.side-status-panel > div { overflow: hidden; }
-
 .status-scroll {
   position: relative;
   margin-top: 8px;
 }
-
-.side-status .error-list {
-  margin-top: 0;
-  padding: 0 4px 2px 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  max-height: 132px;
-  overflow: auto;
-  scrollbar-width: none;
-}
-
-.side-status .error-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
-
-.side-status .error-list li {
-  width: max-content;
-  min-width: 100%;
-  justify-content: flex-start;
-}
-
-.side-status .error-list li > span:last-of-type {
-  flex: none;
-  white-space: nowrap;
-}
-
-.side-status .error-list .btn {
-  --btn-h: 24px;
-  height: 24px;
-  padding: 0 8px;
-  font-size: var(--fs-sm);
-}
-
-.list-pane:has(.side-status.on) .track-list { padding-bottom: 64px; }
-
-.list-pane:has(.side-status.on.expanded) .track-list { padding-bottom: 160px; }
 
 .status p { margin: 0; }
 

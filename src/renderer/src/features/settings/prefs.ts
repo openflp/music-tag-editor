@@ -204,7 +204,8 @@ function persist(next: Prefs, native = true): void {
     /* storage can be unavailable */
   }
   listeners.forEach((listener) => listener())
-  if (!native) return
+  // в тестах (node) окна нет
+  if (!native || typeof window === 'undefined') return
   void window.musicTagEditor?.setShortcuts(nativeShortcuts())
 }
 

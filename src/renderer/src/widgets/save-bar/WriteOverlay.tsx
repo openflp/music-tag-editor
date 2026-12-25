@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useEditor } from '@/features/editor/model/store'
 import { DownloadIcon } from '@/shared/ui/icons'
-import { useI18n } from '@/shared/i18n'
+import { tr, useI18n } from '@/shared/i18n'
+import { baseName } from '@/entities/track/lib'
 import { useSaveState } from './save-state'
 
 // Быстрая запись не должна мигать на весь экран: окно появляется не сразу, а появившись, остаётся хотя бы на MIN_SHOWN_MS.
@@ -15,6 +16,7 @@ export function WriteOverlay() {
   const { saving, progress } = useSaveState()
   const writeState = useEditor((state) => state.writeState)
   const setWriteState = useEditor((state) => state.setWriteState)
+  const failures = useEditor((state) => state.liveFailures)
   // диалог «идёт запись, закрыть?» должен быть виден
   const closeAsk = useEditor((state) => state.closeAsk)
   const [open, setOpen] = useState(false)
@@ -67,6 +69,18 @@ export function WriteOverlay() {
         <div className="write-progress" role="progressbar" aria-label={pack.writeProgress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={written}>
           <div style={{ width: `${ratio * 100}%` }} />
         </div>
+        {failures.length > 0 && (
+          <div className="write-failures" role="alert">
+            <b>{failures.length === 1 ? pack.writeOneFail : pack.writeManyFail(failures.length)}</b>
+            <ul>
+              {failures.map((item) => (
+                <li key={item.path}>
+                  {baseName(item.path)} — {tr(item.error)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="write-actions">
           <button ref={toggleRef} type="button" className="btn primary" disabled={stopping || finished} onClick={() => setWriteState(paused ? 'run' : 'pause')}>
             {paused ? pack.writeResume : pack.writePause}

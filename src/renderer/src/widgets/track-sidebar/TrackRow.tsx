@@ -1,7 +1,8 @@
 // Строка файла в списке и дереве.
 import { memo, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
 import { CoverImg } from '@/entities/track/cover-thumb'
-import { formatBadge } from '@/entities/track/lib'
+import { baseName, formatBadge } from '@/entities/track/lib'
+import { RenameInput } from './RenameInput'
 import { editorPlan, type TrackVm } from '@/features/editor/model/store'
 import { FadeText } from '@/shared/ui/fade-text'
 import { CoverIcon } from '@/shared/ui/icons'
@@ -24,6 +25,7 @@ type RowProps = {
   showFormat: boolean
   depth: number
   onPick: (path: string, event: ReactMouseEvent) => void
+  editing: boolean
   // колонка активной направляющей, которую рисует эта строка, или -1
   lit: number
 }
@@ -38,7 +40,7 @@ export function guideStyle(depth: number, lit: number): CSSProperties {
 // Строка списка вынесена в memo: при скролле окно сдвигается на одну строку, и раньше
 // перерисовывались все ~50 видимых строк (с FadeText, shownTrackTitle, trackDirty).
 // Теперь — только вошедшие в окно.
-export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, level, showFormat, depth, lit, onPick }: RowProps) {
+export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, entering, tabIndex, pos, size, level, showFormat, depth, lit, onPick, editing }: RowProps) {
   const { pack } = useI18n()
   const view = planOf(track)
   const title = shownTrackTitle(view, plan)
@@ -57,6 +59,18 @@ export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, e
       inert={leaving ? true : undefined}
     >
       <div className="track-clip" style={{ paddingLeft: indentOf(depth) }}>
+        {editing ? (
+          <div className="track-row selected" data-path={track.path}>
+            {cover ? (
+              <CoverImg cover={cover} className="thumb" iconSize={16} />
+            ) : (
+              <span className="thumb" aria-hidden="true">
+                <CoverIcon size={16} />
+              </span>
+            )}
+            <RenameInput kind="track" path={track.path} name={baseName(track.path)} />
+          </div>
+        ) : (
         <button
           type="button"
           role={level ? 'treeitem' : 'option'}
@@ -69,7 +83,7 @@ export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, e
           data-selected={active ? 'true' : 'false'}
           draggable
           data-path={track.path}
-          className={active ? 'track-row selected' : 'track-row'}
+          className={`track-row${active ? ' selected' : ''}${track.missing ? ' missing' : ''}`}
           onClick={(event) => onPick(track.path, event)}
         >
           {cover ? (
@@ -94,7 +108,7 @@ export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, e
               <FadeText>{title}</FadeText>
             </span>
             <span className={track.error ? 'track-sub error' : 'track-sub'}>
-              <FadeText>{(track.error ? tr(track.error) : '') || artist || pack.noArtist}</FadeText>
+              <FadeText>{track.missing ? tr('Нет на диске') : (track.error ? tr(track.error) : '') || artist || pack.noArtist}</FadeText>
             </span>
           </span>
           <span className={showFormat ? 'track-badge on' : 'track-badge'}>
@@ -103,6 +117,7 @@ export const TrackRow = memo(function TrackRow({ track, plan, active, leaving, e
             </span>
           </span>
         </button>
+        )}
       </div>
     </li>
   )

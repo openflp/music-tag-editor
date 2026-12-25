@@ -1,3 +1,4 @@
+import type { RhythmWrite } from '@shared/types'
 import type { WriteState } from '@shared/types'
 import type { NameClean } from '@shared/filename'
 // Типы состояния редактора: строка списка (TrackVm), снимок отмены, уведомление и интерфейс стора.
@@ -11,6 +12,8 @@ export interface TrackVm {
   path: string
   format: string
   error?: string
+  /** Файла больше нет на диске: строка зачёркнута и не записывается. */
+  missing?: boolean
   original: TrackTags
   draft: TrackTags
   originalCover: CoverArt | null
@@ -21,6 +24,8 @@ export interface TrackVm {
 }
 
 export interface UndoSnap {
+  /** Порядок создания: нужен, чтобы слить истории папок при смене вида. */
+  seq?: number
   drafts: Record<string, TrackTags>
   covers: Record<string, CoverArt | null>
   applyAll: PlanState['applyAll']
@@ -34,6 +39,8 @@ export interface UndoSnap {
   fileNumbers: Record<string, string>
   fileNumberSeed: number
   fileTargets?: string[] | null
+  /** Файлы, уже переименованные по шаблону этого шага. */
+  fileApplied?: readonly string[]
 }
 
 export interface Toast {
@@ -117,6 +124,18 @@ export interface EditorState {
   closeAsk: boolean
   reloadAsk: boolean
   clearAsk: boolean
+  removeAsk: string[] | null
+  /** Убранные из списка пути: слежение за папкой не должно возвращать их. */
+  removed: readonly string[]
+  /** Путь файла или папки, имя которых сейчас редактируется в панели. */
+  renaming: string | null
+  setRenaming: (path: string | null) => void
+  renamePath: (kind: 'track' | 'folder', path: string, name: string) => Promise<void>
+  checkLoose: () => Promise<void>
+  /** Ошибки идущей записи, по мере поступления. */
+  liveFailures: { path: string; error: string }[]
+  confirmRemove: () => void
+  dismissRemove: () => void
   addPaths: (paths: string[]) => Promise<void>
   openDialog: () => Promise<void>
   openFolder: () => Promise<void>
@@ -124,7 +143,7 @@ export interface EditorState {
   refresh: (only?: readonly TrackVm[]) => Promise<void>
   rescan: () => Promise<void>
   loadDetails: (paths: string[]) => Promise<void>
-  refreshSource: () => Promise<void>
+  refreshSource: (only?: readonly string[], quiet?: boolean) => Promise<void>
   revealSource: () => Promise<void>
   openSource: () => Promise<void>
   revealCurrent: () => Promise<void>
@@ -183,6 +202,6 @@ export interface EditorState {
   toggleClean: (id: NameClean) => void
   noteRhythm: (path: string, bpm: number, key: string) => void
   /** Темп и тональность записаны в файл: обновить и значения тегов в редакторе. */
-  rhythmSaved: (path: string, bpm: number, key: string) => void
+  rhythmSaved: (path: string, written: RhythmWrite) => void
   requestPlay: (path: string) => void
 }

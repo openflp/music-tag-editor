@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { coverFromFile, languagePackFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode, type TextDropField } from '@/features/editor/lib/drop'
-import { isFolderDrop, rememberFolder } from '@/features/editor/lib/recent-folders'
+import { isFolderDrop } from '@/features/editor/lib/recent-folders'
 import { useEditorBindings } from '@/features/editor/lib/use-bindings'
-import { useEditor } from '@/features/editor/model/store'
+import { useEditor, rememberOpened } from '@/features/editor/model/store'
+import { isLocked } from '@/features/editor/model/helpers'
 import { MetadataForm } from '@/widgets/metadata-form/MetadataForm'
 import { Player } from '@/widgets/player/Player'
 import { TrackHeader, SaveDialogs, WriteOverlay } from '@/widgets/save-bar/SaveBar'
 import { Toaster } from '@/components/ui/toast'
+import { useWriteErrorsToast } from '@/widgets/save-bar/WriteErrorsToast'
+import { useFolderWatch } from '@/features/editor/lib/use-folder-watch'
 import { TrackSidebar } from '@/widgets/track-sidebar/TrackSidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useQuickPick } from '@/widgets/chrome/quick-pick'
@@ -69,6 +72,8 @@ function prefersReducedMotion(): boolean {
  * диалоги и командная палитра. Здесь же обрабатывается перетаскивание файлов в окно.
  */
 export function App() {
+  useFolderWatch()
+  useWriteErrorsToast()
   useEditorBindings()
   const loading = useEditor((state) => state.loading)
   const hasTracks = useEditor((state) => state.tracks.length > 0)
@@ -205,6 +210,11 @@ export function App() {
       const target = event.target
       const row = target instanceof Element ? target.closest('.track-row') : null
       if (!(row instanceof HTMLElement)) return
+      // выделение текста мышью в поле имени не должно уносить файл
+      if (row.querySelector('.rename-input')) {
+        event.preventDefault()
+        return
+      }
       const path = row.dataset.path
       if (!path) return
       event.preventDefault()
@@ -216,6 +226,13 @@ export function App() {
     }
     const onDragOver = (event: DragEvent) => {
       if (selfDrag) return
+      // во время записи перетаскивание не принимается и зона сброса не показывается
+      if (isLocked(useEditor.getState())) {
+        event.preventDefault()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
+        hide()
+        return
+      }
       const info = dropInfo(event.dataTransfer, event.clientY)
       // Перетаскивание не является файловым (текст в поле ввода, выделение в нём и т. п.):
       // обработка остаётся за браузером.
@@ -249,10 +266,21 @@ export function App() {
       // половину окна учитываем только для одних текстовых файлов: при смешанном сбросе зон на экране нет
       const { mode } = dropInfo(event.dataTransfer, event.clientY)
       hide()
-      void handleDrop(files, mode === 'lyrics' ? 'lyrics' : 'comment')
+      if (isLocked(useEditor.getState())) {
+        hide()
+        return
+      }
+      // Папки узнаём по самой системе, а не по имени: «Vol.1» и «Dr. Dre» тоже папки (аудит P5).
+      // Читать items можно только синхронно, внутри обработчика.
+      const folders = new Set<string>()
+      for (const item of Array.from(event.dataTransfer?.items ?? [])) {
+        const entry = item.webkitGetAsEntry?.()
+        if (entry?.isDirectory) folders.add(entry.name)
+      }
+      void handleDrop(files, mode === 'lyrics' ? 'lyrics' : 'comment', folders)
     }
-    const handleDrop = async (files: FileList, field: TextDropField) => {
-      const dropped = takeDrop(files)
+    const handleDrop = async (files: FileList, field: TextDropField, directories: ReadonlySet<string>) => {
+      const dropped = takeDrop(files, directories)
       const notify = (text: string) => useEditor.getState().notify({ kind: 'err', text })
       const hasOpenTrack = () => {
         const state = useEditor.getState()
@@ -263,10 +291,11 @@ export function App() {
       const before = useEditor.getState().tracks.length
       if (dropped.library.length) {
         const folders = dropped.library.filter((item) => isFolderDrop(item))
-        for (let index = folders.length - 1; index >= 0; index -= 1) rememberFolder(folders[index] ?? '')
         await useEditor.getState().addPaths(dropped.library)
+        rememberOpened(folders)
       }
-      const gainedOk = useEditor.getState().tracks.slice(before).some((track) => !track.error)
+      const gained = useEditor.getState().tracks.slice(before).filter((track) => !track.error).map((track) => track.path)
+      const gainedOk = gained.length > 0
       // То же, что кнопка «Загрузить пакет» в настройках: сохранить пакет и сразу выбрать его язык.
       const packFile = dropped.packs[0]
       if (packFile) {
@@ -280,6 +309,8 @@ export function App() {
       const image = dropped.images[0]
       const text = dropped.texts[0]
       if (image || text) {
+        // P35: картинка или текст, брошенные вместе с треками, идут добавленным, а не прежнему выделению
+        if (gainedOk) useEditor.setState({ selected: gained, anchor: gained[0], focus: gained[0] })
         if (!hasOpenTrack()) notify(MSG.pickTrack)
         else {
           if (image) {

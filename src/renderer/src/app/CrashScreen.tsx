@@ -92,6 +92,8 @@ function installCrashHooks(): void {
   host.__mteCrash = true
   window.addEventListener('error', (event) => {
     if (event.target && event.target !== window) return
+    // Браузер откладывает часть замеров на следующий кадр: это предупреждение, а не сбой
+    if (!event.error && event.message?.startsWith('ResizeObserver loop')) return
     remember(event.error ?? event.message)
   })
   window.addEventListener('unhandledrejection', (event) => {

@@ -1,4 +1,4 @@
-import { copyFile, access, link, lstat, mkdir, open, realpath, rename, symlink, unlink, constants, stat } from 'node:fs/promises'
+import { copyFile, access, link, lstat, mkdir, open, readdir, realpath, rename, symlink, unlink, constants, stat } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, basename, join, extname, resolve } from 'node:path'
@@ -249,8 +249,8 @@ function applyPatch(file: TagFile, job: WriteJob): void {
   if (patch.lyrics !== undefined) tag.lyrics = patch.lyrics
   writeExtra(tag, patch)
   if (job.rhythm) {
-    tag.beatsPerMinute = Math.round(job.rhythm.bpm)
-    tag.initialKey = job.rhythm.initialKey
+    if (job.rhythm.bpm !== undefined) tag.beatsPerMinute = Math.round(job.rhythm.bpm)
+    if (job.rhythm.initialKey !== undefined) tag.initialKey = job.rhythm.initialKey
   }
   if (job.cover === null) replaceCover(tag, null)
   if (job.cover) {
@@ -267,6 +267,21 @@ async function flushToDisk(filePath: string): Promise<void> {
     await handle.sync()
   } finally {
     await handle.close()
+  }
+}
+
+const STALE_TEMP = /^\.mte-[0-9a-f]{16}\.tmp$/
+const STALE_MS = 60 * 60 * 1000
+const sweptDirs = new Set<string>()
+
+/** Временные файлы оборванных записей. swap-* и backup-* не трогаются: в них может быть единственная копия. */
+export async function removeStaleTemps(dir: string, now = Date.now()): Promise<void> {
+  for (const name of await readdir(dir).catch(() => [] as string[])) {
+    if (!STALE_TEMP.test(name)) continue
+    const path = join(dir, name)
+    // ctime, а не mtime: копия может унаследовать время изменения исходного файла
+    const info = await lstat(path).catch(() => null)
+    if (info?.isFile() && now - info.ctimeMs > STALE_MS) await unlink(path).catch(() => undefined)
   }
 }
 
@@ -291,7 +306,7 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
  * Ставит файл под новое имя, ничего не перезаписывая, даже если оно появилось только что.
  * link атомарен; там, где жёстких ссылок нет (FAT, exFAT, часть сетевых дисков), — копия с запретом перезаписи.
  */
-export async function placeNew(tempPath: string, targetPath: string, hardLink = link): Promise<void> {
+export async function placeNew(tempPath: string, targetPath: string, hardLink = link, flush = flushToDisk): Promise<void> {
   try {
     await hardLink(tempPath, targetPath)
   } catch (error) {
@@ -299,6 +314,13 @@ export async function placeNew(tempPath: string, targetPath: string, hardLink = 
     await copyFile(tempPath, targetPath, constants.COPYFILE_EXCL).catch((copyError: NodeJS.ErrnoException) => {
       throw copyError.code === 'EEXIST' ? new InputError('Файл с таким именем уже есть') : copyError
     })
+    // оригинал удаляется следом: копия сначала должна оказаться на диске, а не только в кэше
+    try {
+      await flush(targetPath)
+    } catch (flushError) {
+      await unlink(targetPath).catch(() => undefined)
+      throw flushError
+    }
   }
   await unlink(tempPath).catch(() => undefined)
 }
@@ -421,6 +443,10 @@ export async function writeTrack(job: WriteJob, { copy = false, type = '' } = {}
     }
     // папка из операторов может ещё не существовать
     if (moved) await mkdir(dirname(dest), { recursive: true })
+    if (!sweptDirs.has(dirname(dest))) {
+      sweptDirs.add(dirname(dest))
+      await removeStaleTemps(dirname(dest))
+    }
     await copyFile(job.path, tempPath)
     const file = File.createFromPath(tempPath, type || mimeFor(job.path))
     try {
@@ -448,6 +474,10 @@ export async function writeTrack(job: WriteJob, { copy = false, type = '' } = {}
     return dest !== job.path ? { path: job.path, savedPath: dest, ok: true } : { path: job.path, ok: true }
   } catch (error) {
     await unlink(tempPath).catch(() => undefined)
+    // Windows отвечает EPERM и на «только для чтения», и на занятый файл: различаем по атрибуту
+    if ((error as NodeJS.ErrnoException).code === 'EPERM' && (await stat(job.path).then((info) => (info.mode & 0o200) === 0, () => false))) {
+      return { path: job.path, ok: false, code: 'readonly', error: 'Нет прав на запись' }
+    }
     return resultFromError(job.path, error)
   }
 }

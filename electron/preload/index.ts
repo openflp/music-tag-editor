@@ -15,6 +15,8 @@ import {
   type MenuCommand,
   type NativeShortcuts,
   type ProgressEvent,
+  type RenameKind,
+  type RenameResult,
   type TrackSnapshot,
   type WriteJob, type WriteState,
   type WriteResult
@@ -24,6 +26,16 @@ const api = {
   platform: process.platform,
   // Язык из установщика (null, если не выбран): renderer берёт его, пока пользователь сам не переключил язык.
   installLocale: launchLocale(),
+  renamePath: (path: string, name: string, kind: RenameKind): Promise<RenameResult> => ipcRenderer.invoke(IPC.renamePath, path, name, kind),
+  missingPaths: (paths: string[]): Promise<string[]> => ipcRenderer.invoke(IPC.missingPaths, paths),
+  watchDirs: (deep: string[], shallow: string[]): void => {
+    ipcRenderer.send(IPC.watchDirs, deep, shallow)
+  },
+  onDirsChanged: (callback: (dir: string) => void): (() => void) => {
+    const listener = (_event: unknown, dir: string) => callback(dir)
+    ipcRenderer.on(IPC.dirsChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.dirsChanged, listener)
+  },
   openFiles: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFiles),
   openFolder: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFolder),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(IPC.pickFolder),
@@ -31,6 +43,7 @@ const api = {
   cancelRead: (): void => {
     ipcRenderer.send(IPC.cancelRead)
   },
+  takeTruncated: (id: string): Promise<boolean> => ipcRenderer.invoke(IPC.takeTruncated, id),
   readDetails: (paths: string[]): Promise<TrackSnapshot[]> => ipcRenderer.invoke(IPC.readDetails, paths),
   readRhythm: (path: string): Promise<StoredRhythm> => ipcRenderer.invoke(IPC.readRhythm, path),
   readCovers: (paths: string[]): Promise<{ path: string; cover: CoverArt | null }[]> => ipcRenderer.invoke(IPC.readCovers, paths),

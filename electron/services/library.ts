@@ -16,6 +16,8 @@ export interface ReadOptions {
   lite?: boolean
   cancelled?: () => boolean
   limit?: number
+  /** Вызывается, если из-за лимита прочитаны не все файлы */
+  onTruncated?: () => void
 }
 
 function breathe(): Promise<void> {
@@ -78,12 +80,20 @@ export async function readTracks(
     await breathe()
   }
 
-  const stop = () => snapshots.length >= cap || options.cancelled?.() === true
+  let truncated = false
+  const full = () => {
+    if (snapshots.length < cap) return false
+    if (!truncated) options.onTruncated?.()
+    truncated = true
+    return true
+  }
+  // обход не обрывается на самом лимите: нужно узнать, остались ли ещё файлы
+  const stop = () => truncated || options.cancelled?.() === true
 
   const pushFile = async (filePath: string) => {
     if (stop()) return
     const key = process.platform === 'linux' ? filePath : filePath.toLowerCase()
-    if (seen.has(key) || snapshots.length >= cap) return
+    if (seen.has(key) || full()) return
     seen.add(key)
     const snapshot = readTrack(filePath, lite)
     snapshots.push(snapshot)
@@ -105,7 +115,7 @@ export async function readTracks(
       if (!info.isFile()) continue
       if (!isAudioPath(resolved)) {
         const key = process.platform === 'linux' ? resolved : resolved.toLowerCase()
-        if (seen.has(key)) continue
+        if (seen.has(key) || full()) continue
         seen.add(key)
         const snapshot = {
           path: resolved,

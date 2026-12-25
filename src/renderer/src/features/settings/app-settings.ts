@@ -41,7 +41,24 @@ export async function loadAppSettings(): Promise<void> {
 
 export function setAppSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]): void {
   touched = true
+  const previous = current.settings[key]
   current = { ...current, settings: { ...current.settings, [key]: value } }
   emit()
-  void window.musicTagEditor?.setAppSettings({ [key]: value })
+  window.musicTagEditor?.setAppSettings({ [key]: value }).catch(async (error: unknown) => {
+    console.error('Settings not saved', error)
+    // Показываем то, что действует на самом деле: запись не удалась.
+    try {
+      current = await window.musicTagEditor!.getAppSettings()
+    } catch {
+      current = { ...current, settings: { ...current.settings, [key]: previous } }
+    }
+    emit()
+    onSaveError()
+  })
+}
+
+let onSaveError: () => void = () => undefined
+
+export function setSettingsErrorHandler(handler: () => void): void {
+  onSaveError = handler
 }

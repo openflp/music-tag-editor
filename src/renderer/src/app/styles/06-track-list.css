@@ -154,7 +154,8 @@
     transform 260ms var(--ease-panel) 70ms,
     filter 160ms var(--ease-std) 70ms;
 }
-.folder-toggle[aria-expanded="true"] .folder-chev { rotate: 90deg; }
+.folder-toggle[aria-expanded="true"] .folder-chev,
+.folder-toggle[data-open="true"] .folder-chev { rotate: 90deg; }
 .folder-name { flex: 0 1 auto; min-width: 0; font-weight: 600; }
 /* Начало строки папки: шеврон и индикатор чтения перетекают друг в друга той же заменой значков, что «обновить ↔ стоп».
    Пока курсор над строкой или она в фокусе, виден шеврон. */
