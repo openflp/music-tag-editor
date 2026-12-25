@@ -36,7 +36,7 @@
 .zoom-bubble button {
   height: var(--h-ctl);
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
   background: transparent;
   color: inherit;
   font: inherit;

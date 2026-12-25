@@ -63,7 +63,15 @@ const TOAST_MS = 3200
 
 const UPDATE_TOAST_MS = 10000
 
+const ERROR_TOAST_MS = 6000
+
 let errorToast: { text: string; id: string } | null = null
+
+/** Называет файлы, из-за которых остановлена вся запись. */
+function sameNameText(blocked: readonly { path: string }[]): string {
+  const names = blocked.slice(0, 3).map((job) => job.path.split(/[\\/]/).pop()).join(', ')
+  return `${tr('Несколько файлов получают одно имя')}: ${names}${blocked.length > 3 ? '…' : ''}`
+}
 
 function showToast(item: Toast): void {
   const pack = getPack()
@@ -85,12 +93,12 @@ function showToast(item: Toast): void {
     return
   }
   if (item.kind === 'err') {
-    // Ошибку нельзя пропустить: она висит, пока её не закроют крестиком. Повтор того же текста
+    // Ошибка висит дольше обычного уведомления: её надо успеть прочитать. Повтор того же текста
     // заменяет прежнее уведомление, иначе одинаковые ошибки копились бы стопкой.
     if (errorToast && errorToast.text === description) pushToast.close(errorToast.id)
     errorToast = {
       text: description,
-      id: pushToast.add({ title: pack.failed, description, type: 'error', priority: 'high', timeout: 0 })
+      id: pushToast.add({ title: pack.failed, description, type: 'error', priority: 'high', timeout: ERROR_TOAST_MS })
     }
     return
   }
@@ -194,6 +202,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   saving: false,
   progress: null,
   writeErrors: [],
+  writeState: 'run',
   saveSpread: false,
   sourceDir: null,
   folders: [],
@@ -369,8 +378,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     const paths = await window.musicTagEditor.openFolder()
     const dir = paths[0]
     if (!dir) return
-    rememberFolder(dir)
     await get().addPaths(paths)
+    // после загрузки: список недавних не перестраивается на глазах перед открытием
+    rememberFolder(dir)
   },
 
   openRecentFolder: async (path) => {
@@ -1160,6 +1170,8 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   requestSave: async (scope) => {
     if (get().saving || !window.musicTagEditor) return
+    // Окно записи уже открыто: повторный вызов вернул бы пропущенные файлы и потерял выбранную область.
+    if (get().savePreview || get().savePreviewProgress !== null) return
     // «Для всех»: план считается по копии состояния. Сами правки переносит saveAll, поэтому «Отмена» ничего не меняет.
     const spread = scope === 'all'
     set({ saveOnly: scope === 'current' ? get().selected : null, saveSpread: spread })
@@ -1169,11 +1181,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     const tracks = only ? state.tracks.filter((track) => only.has(track.path)) : state.tracks
     const jobs = buildJobs(tracks.map(planOf), plan)
     if (!jobs.length) {
-      showToast({ kind: 'ok', text: 'Нет изменений' })
+      const elsewhere = [...dirtyFolders(get())].some((group) => group !== get().active)
+      showToast({ kind: 'ok', text: elsewhere ? 'Изменения есть в другой папке' : 'Нет изменений' })
       return
     }
-    if (orderWrites(jobs, plan.fileName?.platform).blocked.length) {
-      showToast({ kind: 'err', text: 'Несколько файлов получают одно имя' })
+    const { blocked } = orderWrites(jobs, plan.fileName?.platform)
+    if (blocked.length) {
+      showToast({ kind: 'err', text: sameNameText(blocked) })
       return
     }
     if (jobs.length > 1 && getPrefs().confirmWrite) {
@@ -1224,6 +1238,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!savePreview.length && state.savePreviewProgress === null) get().dismissSave()
   },
 
+  revertFromSave: (paths) => {
+    const state = get()
+    // «Для всех» берёт значения из выбранных файлов во время записи: откат изменил бы то, что показано у остальных.
+    if (!state.savePreview || state.saving || state.saveSpread || !hasEdits(state, paths)) return
+    set((current) => revertOnly(current, paths))
+    for (const path of paths) get().excludeFromSave(path)
+  },
+
   saveAll: async () => {
     if (get().saving || !window.musicTagEditor) return
     if (get().saveSpread) set((current) => ({ ...spreadEdits(current), saveSpread: false }))
@@ -1240,12 +1262,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
     const planned = orderWrites(jobs, plan.fileName?.platform)
     if (planned.blocked.length) {
-      showToast({ kind: 'err', text: 'Несколько файлов получают одно имя' })
+      showToast({ kind: 'err', text: sameNameText(planned.blocked) })
       return
     }
     const ready = [...planned.ready, ...planned.swaps]
     writeEpoch += 1
-    set({ saving: true, writeErrors: [], savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], progress: { current: 0, total: ready.length, path: '' } })
+    set({ saving: true, writeState: 'run', writeErrors: [], savePreview: null, savePreviewProgress: null, saveTotal: null, saveExcluded: [], progress: { current: 0, total: ready.length, path: '' } })
     let stopProgress: (() => void) | undefined
     try {
       const sentTracks = new Map<string, TrackVm>(state.tracks.map((track) => [track.path, track]))
@@ -1265,7 +1287,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         stopListening()
         frame.cancel()
       }
-      const results = await window.musicTagEditor.writeTags(withCovers.send)
+      // отменить могли ещё на подготовке, до передачи в main
+      const before = get().writeState
+      const results: WriteResult[] = before === 'stop'
+        ? ready.map((job) => ({ path: job.path, ok: false, code: 'cancelled' }))
+        : await window.musicTagEditor.writeTags(withCovers.send, before)
       if (results.length !== ready.length) throw new Error('Запись вернула неполный результат')
       const byPath = new Map(ready.map((job) => [job.path, job]))
       const byResult = new Map(results.map((item) => [item.path, item]))
@@ -1336,7 +1362,8 @@ export const useEditor = create<EditorState>((set, get) => ({
           /* файлы уже записаны: подсказки не повод сообщать об ошибке */
         }
       }
-      const failed = results.filter((item) => !item.ok)
+      const failed = results.filter((item) => !item.ok && item.code !== 'cancelled')
+      const cancelled = results.some((item) => item.code === 'cancelled')
       set({
         writeErrors: failed.map((item) => ({
           path: moved.get(item.path) ?? item.path,
@@ -1346,13 +1373,24 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       const elsewhere = [...dirtyFolders(get())].some((group) => group !== get().active)
       const done = elsewhere ? 'Сохранено. В других папках остались изменения' : 'Сохранено'
-      showToast(failed.length ? { kind: 'err', text: 'Часть файлов не сохранена' } : { kind: 'ok', text: done })
+      showToast(
+        failed.length
+          ? { kind: 'err', text: 'Часть файлов не сохранена' }
+          : { kind: 'ok', text: cancelled ? getPack().writeCancelled(ok.size, results.length) : done }
+      )
     } catch (error) {
       showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось сохранить' })
     } finally {
       stopProgress?.()
       set({ saving: false, progress: null })
     }
+  },
+
+  setWriteState: (next) => {
+    const state = get()
+    if (!state.saving || state.writeState === 'stop') return
+    set({ writeState: next })
+    void window.musicTagEditor?.writeControl(next)
   },
 
   saveCopy: async (path) => {

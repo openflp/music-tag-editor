@@ -11,8 +11,12 @@ import { copyAllPaths, copySourceDir, copyTracks } from './copy'
 import { perFrame } from './per-frame'
 import { useEditor } from '../model/store'
 
+const WHILE_SAVING: ReadonlySet<string> = new Set(['zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'alwaysOnTop', 'quit'])
+
 export function runMenuCommand(command: MenuCommand): void {
   const state = useEditor.getState()
+  // Пока идёт запись, экран занят оверлеем: работают только вид окна и выход.
+  if (state.saving && !WHILE_SAVING.has(command)) return
   switch (command) {
     case 'open':
       void state.openDialog()
@@ -170,7 +174,11 @@ export function useEditorBindings(): void {
       progressFrame.cancel()
     }
     const stopClose = api.onCloseQuery(() => useEditor.getState().requestClose())
-    const stopMenu = api.onMenu((command) => runMenuCommand(command))
+    const stopMenu = api.onMenu((command) => {
+      // Ctrl+S приходит из системного меню и под открытым окном (настройки, вопросы): там он не действует.
+      if (command === 'save' && document.querySelector('[data-slot="dialog-content"][data-state="open"]')) return
+      runMenuCommand(command)
+    })
     return () => {
       stopProgress()
       stopClose()
@@ -180,6 +188,14 @@ export function useEditorBindings(): void {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (useEditor.getState().saving) {
+        const command = appShortcut(event)
+        if (command) {
+          event.preventDefault()
+          if (!event.repeat) runMenuCommand(command)
+        }
+        return
+      }
       if (shortcutMatches('redoAlt', event)) {
         event.preventDefault()
         useEditor.getState().redoOnce()

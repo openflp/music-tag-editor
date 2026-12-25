@@ -148,12 +148,12 @@ Download the build for your system from the [Releases](https://github.com/openfl
 | System  | Package                                        |
 | ------- | ---------------------------------------------- |
 | Windows | NSIS installer (`.exe`), x64                   |
-| macOS   | Disk image (`.dmg`), x64                       |
+| macOS   | Disk image (`.dmg`), x64 and arm64             |
 | Linux   | `AppImage` and Debian package (`.deb`), x64    |
 
 Notes:
 
-- Builds are not code signed. Windows SmartScreen may show a warning, and macOS asks for confirmation on the first launch (open the app from the context menu and choose Open).
+- Builds are not signed with a developer certificate (macOS builds are ad-hoc signed). Windows SmartScreen may show a warning, and macOS blocks the first launch (allow it in System Settings → Privacy & Security → Open Anyway).
 - AppImage: make the file executable (`chmod +x <file>.AppImage`) and run it.
 - Debian and Ubuntu: `sudo apt install ./<file>.deb`.
 

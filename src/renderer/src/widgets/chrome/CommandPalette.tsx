@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
 import { CoverImg } from '@/entities/track/cover-thumb'
 import { Command, CommandDialog, CommandInput, CommandList } from '@/components/ui/command'
+import { Kbd } from '@/components/ui/kbd'
 import { ShortcutKeys } from '@/components/ui/kbd'
 import { FadeText } from '@/shared/ui/fade-text'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
@@ -374,6 +375,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }
 
   const onCommandKey = (event: React.KeyboardEvent) => {
+    // Tab переключает вкладки вперёд, Shift+Tab — назад; фокус остаётся в поиске.
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      stepTab(event.shiftKey ? -1 : 1)
+      return
+    }
     if (!hits && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     if (NAV_KEYS.has(event.key)) revealRef.current = true
     const page = Math.max(1, Math.floor((geomRef.current.view || 320) / ROW) - 1)
@@ -430,23 +437,29 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     >
       <Command ref={commandRef} tabIndex={-1} shouldFilter={false} onKeyDown={pick ? onPickKey : onCommandKey}>
         {pick ? null : (
-        <CommandInput
-          value={query}
-          onValueChange={setQuery}
-          placeholder={pack.searchLong}
-          aria-label={pack.searchLong}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-            const input = event.currentTarget
-            const start = input.selectionStart ?? 0
-            const end = input.selectionEnd ?? 0
-            if (start !== end) return
-            if (event.key === 'ArrowLeft' && start !== 0) return
-            if (event.key === 'ArrowRight' && start !== input.value.length) return
-            event.preventDefault()
-            stepTab(event.key === 'ArrowLeft' ? -1 : 1)
-          }}
-        />
+        <div className="cmd-search">
+          <CommandInput
+            value={query}
+            onValueChange={setQuery}
+            placeholder={pack.searchLong}
+            aria-label={pack.searchLong}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              const input = event.currentTarget
+              const start = input.selectionStart ?? 0
+              const end = input.selectionEnd ?? 0
+              if (start !== end) return
+              if (event.key === 'ArrowLeft' && start !== 0) return
+              if (event.key === 'ArrowRight' && start !== input.value.length) return
+              event.preventDefault()
+              stepTab(event.key === 'ArrowLeft' ? -1 : 1)
+            }}
+          />
+          <span className="cmd-search-hint">
+            <Kbd>Tab</Kbd>
+            <span>{pack.tabHint}</span>
+          </span>
+        </div>
         )}
         {pick ? (
           pick.title || pick.back ? (

@@ -26,8 +26,25 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # File writing, renaming and name case differ between systems, so the tests also run on Windows and macOS.
+  test-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   package:
-    needs: check
+    needs: [check, test-os]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -37,10 +54,10 @@ jobs:
         include:
           - os: windows-latest
             args: --win nsis --x64
-          # macOS runs on an Intel runner: hosted arm64 runners (macos-latest) previously did not pick up jobs.
-          # The build is unsigned (CSC_IDENTITY_AUTO_DISCOVERY=false), so macOS asks for confirmation on first launch.
+          # Both macOS architectures are built here (arm64 is cross-built). macOS runs on an Intel runner: hosted arm64 runners (macos-latest) previously did not pick up jobs.
+          # The build is only ad-hoc signed (mac.identity in electron-builder.yml), so macOS asks for confirmation on first launch.
           - os: macos-15-intel
-            args: --mac dmg --x64
+            args: --mac dmg --x64 --arm64
           - os: ubuntu-latest
             args: --linux AppImage deb --x64
     steps:
@@ -55,6 +72,15 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Verify macOS apps
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for pair in mac:x86_64 mac-arm64:arm64; do
+            app="release/${pair%:*}/Music Tag Editor.app"
+            codesign --verify --deep --strict "$app"
+            lipo -archs "$app/Contents/MacOS/Music Tag Editor" | grep -qx "${pair#*:}"
+          done
       - name: Collect installers
         shell: bash
         run: |

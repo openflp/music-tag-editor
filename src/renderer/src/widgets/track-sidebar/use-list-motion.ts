@@ -36,11 +36,11 @@ export function useListMotion({ view, closed, visible, paths, loading, listRef }
     const id = window.setTimeout(() => {
       setMotion((current) => {
         if (!current.entered.size && !current.exits.length) return current
-        return { ...current, entered: new Set(), exits: [], above: 0, defer: false }
+        return { ...current, entered: new Set(), exits: [], above: 0, defer: false, fill: false }
       })
     }, wait)
     return () => window.clearTimeout(id)
-  }, [motion.generation, motion.defer])
+  }, [motion.generation, motion.defer, motion.entered])
 
   if (!motion.ready) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -63,16 +63,17 @@ export function useListMotion({ view, closed, visible, paths, loading, listRef }
     setShownView(view)
     setMotion({ ...motion, paths, entered: NO_PATHS, exits: [], above: 0, defer: false })
   } else if (motion.paths !== paths && (loading || paths.length - motion.paths.length > BULK_ROWS)) {
-    // Догрузка: не строим множества на все пути и не анимируем тысячи строк.
+    // Догрузка: множество строим только для строк на экране и не анимируем тысячи остальных.
     // generation не растим — иначе эффект прокрутки срабатывает на каждую пачку.
     setMotion({
       ready: true,
       generation: motion.generation,
       paths,
-      entered: NO_PATHS,
+      entered: arrivedInView(motion, paths, listRef.current),
       exits: [],
       above: 0,
-      defer: false
+      defer: false,
+      fill: true
     })
   } else if (!samePaths(motion.paths, paths)) {
     if (sameFiles(motion.paths, paths)) {
@@ -119,6 +120,19 @@ export function useListMotion({ view, closed, visible, paths, loading, listRef }
   }
 
   return motion
+}
+
+// Новые строки в видимой части списка. Уже проявляющиеся остаются в наборе, чтобы следующая пачка не обрывала анимацию.
+function arrivedInView(motion: ListMotion, paths: readonly string[], list: HTMLElement | null): ReadonlySet<string> {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return NO_PATHS
+  const { first, last } = viewportRows(list)
+  // у ещё не измеренного списка берём первый экран
+  const shown = paths.slice(first, last > first ? last + 1 : BULK_ROWS)
+  const fresh = new Set(shown)
+  for (const path of motion.paths) {
+    if (!motion.entered.has(path)) fresh.delete(path)
+  }
+  return fresh.size ? fresh : NO_PATHS
 }
 
 /** Сдвигает прокрутку, когда строки выше экрана удалены. Вызывать после эффекта, который задаёт высоту холста. */

@@ -1,8 +1,7 @@
-// Многострочное поле с нашим ползунком и нашей ручкой растягивания вместо системных.
+// Многострочное поле с нашим ползунком и растягиванием за нижнюю границу вместо системной ручки.
 import { useRef, type ComponentProps, type PointerEvent, type RefObject } from 'react'
 import { Textarea } from '@/components/ui/textarea'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
-import { ResizeIcon } from '@/shared/ui/icons'
 
 const MIN_HEIGHT = 32
 
@@ -21,7 +20,7 @@ export function ScrollTextarea(props: Omit<ComponentProps<'textarea'>, 'ref' | '
 
   return (
     // watch={value}: при вводе размер поля не меняется, ползунок надо пересчитать по тексту
-    <AxisScroll className="scroll-area" watch={props.value}>
+    <AxisScroll className="scroll-area" watch={props.value} shade>
       {(body) => {
         const ref = body as unknown as RefObject<HTMLTextAreaElement | null>
         return (
@@ -38,7 +37,6 @@ export function ScrollTextarea(props: Omit<ComponentProps<'textarea'>, 'ref' | '
               onPointerUp={stop}
               onLostPointerCapture={stop}
             >
-              <ResizeIcon />
             </span>
           </>
         )

@@ -1,13 +1,12 @@
 import { dirname, join, parse, relative, resolve } from 'node:path'
 import { execFile } from 'node:child_process'
-import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, utilityProcess, type UtilityProcess } from 'electron'
 import { packFor, type LocaleId } from '@shared/i18n'
 import { parseLanguagePack } from '@shared/language-pack'
-import { IPC, MAX_COVER_BYTES, MAX_FILES_CAP, REPOSITORY_URL, type AppSettings, type CoverArt, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult } from '@shared/types'
+import { IPC, MAX_COVER_BYTES, MAX_FILES_CAP, REPOSITORY_URL, type AppSettings, type CoverArt, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult, type WriteState } from '@shared/types'
 import { readStoredRhythm } from '../services/rhythm'
 import { WINDOW_COLORS, TITLEBAR_OVERLAY_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from '@shared/titlebar'
 import { installMediaProtocol, registerMediaScheme } from './media'
@@ -20,9 +19,9 @@ import { restoreWindow } from '../services/window-state'
 import { createQueue, runWriteSession, WriterNotStarted } from '../services/write-session'
 import { coverKey, readCoverOnly, readTrack, writeTrack } from '../services/tag-io'
 import { runJobs } from '../services/run-jobs'
+import { createWriteControl, type WriteControl } from '../services/write-control'
 import { saveFolderCovers } from '../services/export-files'
 import { exportZip } from '../services/zip-export'
-import { CONVERT_FORMATS, convertFiles } from '../services/convert'
 import { buildCsv, buildM3u, buildTxt } from '@shared/export-lists'
 import { fetchVersions } from '../services/updates'
 import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
@@ -133,19 +132,6 @@ function launchPathsFrom(argv: string[], cwd: string): string[] {
 }
 
 let launchPaths: string[] = launchPathsFrom(process.argv, process.cwd())
-
-// Только в разработке: main-поток держит окно (перетаскивание, кнопки). Если он занят дольше ~100 мс,
-// в консоль выводится задержка, чтобы по времени совпадения найти тяжёлый вызов (загрузка, обложки, запись).
-function watchMainThread(): void {
-  if (app.isPackaged) return
-  const histogram = monitorEventLoopDelay({ resolution: 20 })
-  histogram.enable()
-  setInterval(() => {
-    const worst = Math.round(histogram.max / 1e6)
-    histogram.reset()
-    if (worst >= 100) console.warn(`[main] поток был занят ${worst} мс: окно не двигалось и не отвечало`)
-  }, 2000).unref()
-}
 
 // Renderer сообщает о готовности первым вызовом IPC.launchPaths; до этого и во время перезагрузки пути копятся.
 let rendererReady = false
@@ -562,25 +548,34 @@ async function createWindow(): Promise<void> {
 }
 
 const writes = createQueue()
+/** Идущие и ждущие очереди записи тегов. */
+const writeControls = new Set<WriteControl>()
 
-function writeWithUtility(jobs: WriteJob[]): Promise<WriteResult[]> {
+const writeState = (value: unknown): WriteState => (value === 'pause' || value === 'stop' ? value : 'run')
+
+/** Окно закрывают или перезагружают: продолжить паузу будет некому, остаток отменяется. */
+function dropPausedWrites(): void {
+  for (const control of writeControls) if (control.state() === 'pause') control.set('stop')
+}
+
+function writeWithUtility(jobs: WriteJob[], control: WriteControl): Promise<WriteResult[]> {
   let child: UtilityProcess
   try {
     child = utilityProcess.fork(join(here, 'writer.js'), [], { serviceName: 'tag-writer', stdio: 'pipe' })
   } catch (error) {
     return Promise.reject(new WriterNotStarted(error instanceof Error ? error.message : 'fork failed'))
   }
-  return runWriteSession(child, jobs, ({ current, total, path }) => win?.webContents.send(IPC.progress, { current, total, path }))
+  return runWriteSession(child, jobs, ({ current, total, path }) => win?.webContents.send(IPC.progress, { current, total, path }), undefined, control)
 }
 
-async function writeAll(jobs: WriteJob[]): Promise<WriteResult[]> {
+async function writeAll(jobs: WriteJob[], control: WriteControl): Promise<WriteResult[]> {
   try {
-    return await writeWithUtility(jobs)
+    return await writeWithUtility(jobs, control)
   } catch (error) {
     if (!(error instanceof WriterNotStarted)) throw error
     console.error('Utility writer unavailable, writing in main', error)
     const results: WriteResult[] = []
-    await runJobs(jobs, (event) => win?.webContents.send(IPC.progress, event), (result) => results.push(result))
+    await runJobs(jobs, (event) => win?.webContents.send(IPC.progress, event), (result) => results.push(result), undefined, () => control.gate())
     return results
   }
 }
@@ -811,9 +806,19 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.readRhythm, async (_event, payload: unknown) => readStoredRhythm(assertAudioFilePath(payload)))
 
-  ipcMain.handle(IPC.writeTags, async (_event, payload: unknown) => {
+  ipcMain.handle(IPC.writeTags, async (_event, payload: unknown, state: unknown) => {
     const { jobs, rejected } = assertWriteJobs(payload)
-    return writes.run(async () => [...(jobs.length ? await writeAll(jobs) : []), ...rejected])
+    const control = createWriteControl(writeState(state))
+    writeControls.add(control)
+    try {
+      return await writes.run(async () => [...(jobs.length ? await writeAll(jobs, control) : []), ...rejected])
+    } finally {
+      writeControls.delete(control)
+    }
+  })
+
+  ipcMain.handle(IPC.writeControl, (_event, state: unknown) => {
+    for (const control of writeControls) control.set(writeState(state))
   })
 
   ipcMain.handle(IPC.openCover, async () => {
@@ -876,16 +881,6 @@ function registerIpc(): void {
     // в очереди записи: не читать файл, который сейчас переименовывается
     const paths = assertPathList(payload).map(assertAudioFilePath)
     return writes.run(() => saveFolderCovers(paths, readCoverOnly, ['cover', 'folder', 'front'].find((value) => value === name)))
-  })
-
-  ipcMain.handle(IPC.convert, async (_event, payload: unknown) => {
-    const item = (payload ?? {}) as { paths?: unknown; format?: unknown; bitrate?: unknown }
-    const paths = assertPathList(item.paths).map(assertAudioFilePath)
-    const format = CONVERT_FORMATS.find((value) => value === item.format)
-    const bitrate = [128, 192, 256, 320].find((value) => value === item.bitrate)
-    if (!format || !bitrate) throw new Error('Bad convert request')
-    // в очереди записи: не читать файл, который сейчас переименовывается
-    return writes.run(() => convertFiles(paths, format, bitrate))
   })
 
   ipcMain.handle(IPC.saveText, async (_event, payload: unknown) => {
@@ -986,6 +981,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.reloadWindow, (event) => {
+    dropPausedWrites()
     if (!event.sender.isDestroyed()) event.sender.reload()
   })
 
@@ -999,6 +995,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.closeConfirm, async (_event, payload: unknown) => {
     assertCloseConfirm(payload)
     // начатая запись заканчивается до выхода
+    dropPausedWrites()
     await writes.idle()
     allowClose = true
     if (pendingQuit) {
@@ -1066,11 +1063,12 @@ if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', (_event, argv, workingDirectory) => {
+    // Окна может ещё не быть (первый запуск не закончился): пути всё равно сохраняются до его готовности.
+    deliverPaths(launchPathsFrom(argv, workingDirectory))
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
-    deliverPaths(launchPathsFrom(argv, workingDirectory))
   })
   app.whenReady().then(() => {
     installCsp()
@@ -1079,7 +1077,6 @@ if (!gotLock) {
     registerIpc()
     applyLiveSettings(readAppSettings())
     void detectElevated()
-    watchMainThread()
     createWindow()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

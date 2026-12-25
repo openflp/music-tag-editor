@@ -1,3 +1,4 @@
+import { FadeText } from '@/shared/ui/fade-text'
 // Строки предпросмотра изменений в окне записи (разбор «было → стало» и подсветка).
 
 // Строка изменения вида «Поле: было → стало». Пустое значение (—, ∅, «пусто») = поля не было / его убрали.
@@ -27,7 +28,9 @@ export function SaveLine({ line, needle }: { line: string; needle: string }) {
     const sign = /^\+\s/.test(line) ? ' add' : /^[-−–]\s/.test(line) ? ' del' : ''
     return (
       <li className={`save-line${sign}`}>
-        <Marked text={line} needle={needle} />
+        <FadeText>
+          <Marked text={line} needle={needle} />
+        </FadeText>
       </li>
     )
   }
@@ -41,7 +44,9 @@ export function SaveLine({ line, needle }: { line: string; needle: string }) {
       <span className="diff-values">
         {diff.from ? (
           <del className="diff-old">
-            <Marked text={diff.from} needle={needle} />
+            <FadeText>
+              <Marked text={diff.from} needle={needle} />
+            </FadeText>
           </del>
         ) : null}
         {diff.from && diff.to ? (
@@ -51,7 +56,9 @@ export function SaveLine({ line, needle }: { line: string; needle: string }) {
         ) : null}
         {diff.to ? (
           <ins className="diff-new">
-            <Marked text={diff.to} needle={needle} />
+            <FadeText>
+              <Marked text={diff.to} needle={needle} />
+            </FadeText>
           </ins>
         ) : null}
       </span>

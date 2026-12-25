@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { BITRATES, COVER_NAMES, FORMATS, LISTS, PRESETS, setExportPrefs, useExportPrefs, type CoverName, type Template } from '@/features/settings/export-prefs'
+import { COVER_NAMES, LISTS, PRESETS, setExportPrefs, useExportPrefs, type CoverName, type Template } from '@/features/settings/export-prefs'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { useEditor } from '@/features/editor/model/store'
@@ -155,10 +155,6 @@ export function ExportPage() {
   const prefs = useExportPrefs()
   return (
     <section className="st-page">
-      <SettingsGroup title={pack.uiConverter}>
-        <ChoiceRow title={pack.uiDefaultFormat} value={prefs.format} items={FORMATS} label={upper} onChange={(format) => setExportPrefs({ format })} />
-        <ChoiceRow title={pack.uiBitrate} hint={pack.uiIgnoredForFLACAndWAV} value={String(prefs.bitrate)} items={BITRATES.map(String)} label={(item) => `${item} ${pack.uiKbps}`} onChange={(value) => setExportPrefs({ bitrate: Number(value) })} />
-      </SettingsGroup>
       <SettingsGroup title={pack.uiExportFiles}>
         <ChoiceRow title={pack.uiListFormat} value={prefs.listKind} items={LISTS} label={upper} onChange={(value) => setExportPrefs({ listKind: value as (typeof LISTS)[number] })} />
         <ChoiceRow title={pack.uiCoverFileName} value={prefs.coverName} items={COVER_NAMES} onChange={(value) => setExportPrefs({ coverName: value as CoverName })} />

@@ -4,31 +4,74 @@ import { Input } from '@/components/ui/input'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useEditor } from '@/features/editor/model/store'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
-import { fileOffsets, fileRange, readSaveMetrics } from './save-layout'
-import { ArrowRightIcon, CheckIcon, CloseIcon, CopyIcon, FolderOutIcon, MoreIcon, RestoreIcon, SearchIcon, TrashIcon, ReloadIcon } from '@/shared/ui/icons'
-import { fileWord, useI18n } from '@/shared/i18n'
+import { fileHeight, fileRange, offsetsOf, readSaveMetrics } from './save-layout'
+import { saveItems, type SaveItem } from './save-tree'
+import { editedPaths } from '@/features/editor/model/scope'
+import { recentKey } from '@/features/editor/lib/recent-folders'
+import { indentOf, ROW } from '@/widgets/track-sidebar/list-model'
+import { FadeText } from '@/shared/ui/fade-text'
+import { guideStyle } from '@/widgets/track-sidebar/TrackRow'
+import { ArrowRightIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, FolderOutIcon, MoreIcon, RestoreIcon, SearchIcon, TrashIcon, ReloadIcon, ViewListIcon, ViewTreeIcon } from '@/shared/ui/icons'
+import { fileWord, intlLocale, useI18n } from '@/shared/i18n'
 import { Marked, SaveLine } from './SaveDiff'
 import { cancelPendingSave, setPendingSave, usePendingSave } from './save-state'
 
 // Список превью виртуальный (как в сайдбаре): в DOM только файлы у видимой части плюс запас.
 const SAVE_OVERSCAN_PX = 240
 
-const SAVE_VIEW_GUESS = 360
+const SAVE_VIEW_GUESS = 560
 
 // Окно «Записать теги в N файлов»: превью изменений с поиском. Поиск только фильтрует показ,
 // записываются ВСЕ файлы из preview.
-// Меню «…» у файла в окне подтверждения: перейти к нему, показать в папке, скопировать путь или не записывать.
+// Вид списка в окне записи запоминается отдельно от боковой панели.
+const VIEW_KEY = 'save.view'
+
+type SaveView = 'tree' | 'list'
+
+function readView(): SaveView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'tree'
+  } catch {
+    return 'tree'
+  }
+}
+
+// Пара кнопок строки (файла или папки): отменить изменения и убрать из записи.
+function SaveActions({ revertLabel, skipLabel, canRevert, disabled, onRevert, onSkip }: {
+  revertLabel: string
+  skipLabel: string
+  canRevert: boolean
+  disabled: boolean
+  onRevert: () => void
+  onSkip: () => void
+}) {
+  return (
+    <>
+      <Hint label={revertLabel} side="top" align="end" pass>
+        <button type="button" className="icon-btn save-act" aria-label={revertLabel} disabled={disabled || !canRevert} onClick={onRevert}>
+          <RestoreIcon />
+        </button>
+      </Hint>
+      <Hint label={skipLabel} side="top" align="end" pass>
+        <button type="button" className="icon-btn save-act" aria-label={skipLabel} disabled={disabled} onClick={onSkip}>
+          <CloseIcon />
+        </button>
+      </Hint>
+    </>
+  )
+}
+
+// Меню «…» у файла в окне подтверждения: перейти к нему, показать в папке или скопировать путь.
 function SaveFileMenu({ path, disabled }: { path: string; disabled: boolean }) {
   const { pack } = useI18n()
   const select = useEditor((state) => state.select)
   const revealFile = useEditor((state) => state.revealFile)
   const notify = useEditor((state) => state.notify)
   const dismissSave = useEditor((state) => state.dismissSave)
-  const excludeFromSave = useEditor((state) => state.excludeFromSave)
   const copyPath = async () => {
     try {
       await window.musicTagEditor?.copyText(path)
@@ -41,7 +84,7 @@ function SaveFileMenu({ path, disabled }: { path: string; disabled: boolean }) {
     <DropdownMenu>
       <Hint label={pack.saveFileMenu} side="top" align="end" pass>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="icon-btn save-file-more" aria-label={pack.saveFileMenu} disabled={disabled}>
+          <button type="button" className="icon-btn save-act" aria-label={pack.saveFileMenu} disabled={disabled}>
             <MoreIcon />
           </button>
         </DropdownMenuTrigger>
@@ -65,13 +108,37 @@ function SaveFileMenu({ path, disabled }: { path: string; disabled: boolean }) {
           <CopyIcon />
           {pack.copyPath}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => excludeFromSave(path)}>
-          <TrashIcon />
-          {pack.saveSkip}
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+// Строка папки: разметка и стили те же, что в боковой панели.
+function SaveFolder({ item, first, disabled, canRevert, onToggle, onRevert, onSkip }: {
+  item: Extract<SaveItem<unknown>, { kind: 'folder' }>
+  first: '' | undefined
+  disabled: boolean
+  canRevert: boolean
+  onToggle: () => void
+  onRevert: () => void
+  onSkip: () => void
+}) {
+  const { pack } = useI18n()
+  return (
+    <div className="folder-row save-folder" data-first={first} style={{ ...guideStyle(item.depth, -1), paddingLeft: indentOf(item.depth) }}>
+      <button type="button" className="folder-toggle" aria-expanded={item.open} onClick={onToggle}>
+        <span className="folder-lead">
+          <ChevronRightIcon className="folder-chev" />
+        </span>
+        <FadeText className="folder-name">{item.name}</FadeText>
+      </button>
+      <span className="save-file-count">{item.paths.length}</span>
+      <div className="save-actions">
+        <SaveActions revertLabel={pack.saveRevertFolder} skipLabel={pack.saveSkipFolder} canRevert={canRevert} disabled={disabled} onRevert={onRevert} onSkip={onSkip} />
+        {/* Место кнопки меню файлов: кнопки папок и файлов стоят в одних колонках. */}
+        <span className="save-act-space" aria-hidden="true" />
+      </div>
+    </div>
   )
 }
 
@@ -99,8 +166,46 @@ function SaveDialog() {
     [preview, needle]
   )
   const total = shown?.length ?? 0
+  const [view, setView] = useState<SaveView>(readView)
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set())
+  const changeView = (next: SaveView) => {
+    setView(next)
+    try {
+      localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      /* хранилище недоступно: вид живёт до перезапуска */
+    }
+  }
+  const folders = useEditor((state) => state.folders)
+  const excludeFromSave = useEditor((state) => state.excludeFromSave)
+  const revertFromSave = useEditor((state) => state.revertFromSave)
+  const spread = useEditor((state) => state.saveSpread)
+  const tracks = useEditor((state) => state.tracks)
+  const revertable = useMemo(
+    () => (preview && !spread ? editedPaths(useEditor.getState(), preview.map((file) => file.path)) : new Set<string>()),
+    [preview, spread, tracks]
+  )
+  const items = useMemo(
+    () =>
+      saveItems(
+        shown ?? [],
+        // При поиске папки раскрыты: найденное не прячется.
+        view === 'tree' ? { folders, closed: needle ? new Set<string>() : closed, key: recentKey, workspace: pack.workspace, locale: intlLocale() } : null
+      ),
+    [shown, view, folders, closed, needle, pack]
+  )
+  const toggle = (dir: string) =>
+    setClosed((current) => {
+      const next = new Set(current)
+      if (!next.delete(dir)) next.add(dir)
+      return next
+    })
+  const skip = (paths: readonly string[]) => paths.forEach(excludeFromSave)
   const metrics = useMemo(() => readSaveMetrics(), [])
-  const layout = useMemo(() => fileOffsets((shown ?? []).map((file) => file.lines.length), metrics), [shown, metrics])
+  const layout = useMemo(
+    () => offsetsOf(items.map((item) => (item.kind === 'folder' ? ROW : fileHeight(item.file.lines.length, metrics)))),
+    [items, metrics]
+  )
   // Положение прокрутки округляется до строки: окно меняется не чаще, чем нужно.
   const [scroll, setScroll] = useState({ row: 0, view: SAVE_VIEW_GUESS })
   const range = useMemo(
@@ -134,12 +239,20 @@ function SaveDialog() {
   useLayoutEffect(() => {
     scrollRef.current?.current?.scrollTo({ top: 0 })
     setScroll((current) => (current.row === 0 ? current : { ...current, row: 0 }))
-  }, [needle, preview === null])
+  }, [needle, view, preview === null])
   const searchLabel = pack.searchFiles
+  // autoFocus не срабатывает на отключённой кнопке: после расчёта списка фокус ставится вручную, чтобы работал Enter.
+  const writeRef = useRef<HTMLButtonElement>(null)
+  const ready = Boolean(preview) && !loading && !previewing
+  useEffect(() => {
+    if (ready) writeRef.current?.focus()
+  }, [ready])
   const foundLabel = fill(pack.filesFound, total, count)
 
   useEffect(() => {
-    if (!preview) setQuery('')
+    if (preview) return
+    setQuery('')
+    setClosed(new Set())
   }, [preview])
 
   return (
@@ -156,7 +269,7 @@ function SaveDialog() {
         dismissSave()
       }}
     >
-      <DialogContent className="ask-dialog save-dialog" size="lg" closeLabel={pack.close} showCloseButton={!saving} data-no-track-nav="">
+      <DialogContent className="ask-dialog save-dialog" size="xl" closeLabel={pack.close} showCloseButton={!saving} data-no-track-nav="">
         <DialogHeader>
           <DialogTitle>
             {loading && expected === null ? pack.writeTags : pack.askSaveTitle(count, fileWord(count, pack))}
@@ -168,28 +281,42 @@ function SaveDialog() {
           <DialogDescription>{loading && expected === null ? '\u00A0' : pack.askSaveBody}</DialogDescription>
         </DialogHeader>
         <DialogBody className="save-body">
-          <div className="save-search">
-            <SearchIcon aria-hidden="true" />
-            <Input variant="bare"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={loading}
-            />
-            {needle ? (
-              <Hint label={foundLabel} align="end" pass>
-                <span className="save-search-count" aria-live="polite">
-                  {shown?.length ?? 0}/{count}
-                </span>
+          <div className="save-tools">
+            <div className="save-search">
+              <SearchIcon aria-hidden="true" />
+              <Input variant="bare"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={searchLabel}
+                aria-label={searchLabel}
+                spellCheck={false}
+                autoComplete="off"
+                disabled={loading}
+              />
+              {needle ? (
+                <Hint label={foundLabel} align="end" pass>
+                  <span className="save-search-count" aria-live="polite">
+                    {shown?.length ?? 0}/{count}
+                  </span>
+                </Hint>
+              ) : null}
+            </div>
+            <div className="view-switch" role="group" aria-label={pack.viewMode} data-view={view}>
+              <Hint label={pack.viewList} pass>
+                <button type="button" className="view-opt" aria-label={pack.viewList} aria-pressed={view === 'list'} onClick={() => changeView('list')}>
+                  <ViewListIcon />
+                </button>
               </Hint>
-            ) : null}
+              <Hint label={pack.viewTree} pass>
+                <button type="button" className="view-opt" aria-label={pack.viewTree} aria-pressed={view === 'tree'} onClick={() => changeView('tree')}>
+                  <ViewTreeIcon />
+                </button>
+              </Hint>
+            </div>
           </div>
           <div className="save-list">
-            <AxisScroll className="save-scroll" watch={`${count}:${needle}:${loading}`} extent={layout[layout.length - 1] ?? 0} shade>
+            <AxisScroll className="save-scroll" watch={`${count}:${needle}:${loading}:${view}:${items.length}`} extent={layout[layout.length - 1] ?? 0} shade>
               {(ref) => {
                 scrollRef.current = ref
                 return (
@@ -198,24 +325,38 @@ function SaveDialog() {
                   {needle && shown?.length === 0 ? <p className="save-empty">{pack.nothingFound}</p> : null}
                   <div ref={canvasRef} className="save-canvas">
                     <div ref={windowRef} className="save-window">
-                      {shown?.slice(range.start, range.end).map((file, index) => (
-                        <section key={file.path} className="save-file" data-first={range.start + index === 0 ? '' : undefined} aria-label={file.name}>
-                          <div className="save-file-head">
-                            <Hint label={<span>{file.name}</span>} side="top" align="start" pass>
-                              <b>
-                                <Marked text={file.name} needle={needle} />
-                              </b>
-                            </Hint>
-                            <span className="save-file-count">{file.lines.length}</span>
-                            <SaveFileMenu path={file.path} disabled={saving} />
-                          </div>
-                          <ul>
-                            {file.lines.map((line, lineIndex) => (
-                              <SaveLine key={`${lineIndex}-${line}`} line={line} needle={needle} />
-                            ))}
-                          </ul>
-                        </section>
-                      ))}
+                      {items.slice(range.start, range.end).map((item, index) => {
+                        const first = range.start + index === 0 ? '' : undefined
+                        if (item.kind === 'folder') return (
+                          <SaveFolder key={item.id} item={item} first={first} disabled={saving} canRevert={item.paths.some((path) => revertable.has(path))}
+                            onToggle={() => toggle(item.dir)} onRevert={() => revertFromSave(item.paths)} onSkip={() => skip(item.paths)} />
+                        )
+                        const { file } = item
+                        return (
+                          <section key={file.path} className="save-file" data-first={first} style={view === 'tree' ? { ...guideStyle(item.depth, -1), paddingLeft: `calc(${indentOf(item.depth)} + 32px)` } : undefined} aria-label={file.name}>
+                            <div className="save-file-head">
+                              <Hint label={<span>{file.name}</span>} side="top" align="start" pass>
+                                <b>
+                                  <FadeText>
+                                    <Marked text={file.name} needle={needle} />
+                                  </FadeText>
+                                </b>
+                              </Hint>
+                              <span className="save-file-count">{file.lines.length}</span>
+                              <div className="save-actions">
+                                <SaveActions revertLabel={pack.saveRevert} skipLabel={pack.saveSkip} canRevert={revertable.has(file.path)} disabled={saving}
+                                  onRevert={() => revertFromSave([file.path])} onSkip={() => excludeFromSave(file.path)} />
+                                <SaveFileMenu path={file.path} disabled={saving} />
+                              </div>
+                            </div>
+                            <ul>
+                              {file.lines.map((line, lineIndex) => (
+                                <SaveLine key={`${lineIndex}-${line}`} line={line} needle={needle} />
+                              ))}
+                            </ul>
+                          </section>
+                        )
+                      })}
                     </div>
                   </div>
                 </div>
@@ -228,7 +369,7 @@ function SaveDialog() {
           <button type="button" className="btn" onClick={dismissSave} disabled={saving}>
             <span>{pack.cancel}</span>
           </button>
-          <button type="button" className="btn primary" onClick={confirmSave} disabled={saving || loading || previewing} aria-busy={saving || undefined} autoFocus>
+          <button ref={writeRef} type="button" className="btn primary" onClick={confirmSave} disabled={saving || loading || previewing} aria-busy={saving || undefined} autoFocus>
             <CheckIcon aria-hidden="true" />
             <span>{saving ? pack.saving : pack.write}</span>
           </button>

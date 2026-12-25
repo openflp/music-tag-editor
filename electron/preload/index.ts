@@ -16,7 +16,7 @@ import {
   type NativeShortcuts,
   type ProgressEvent,
   type TrackSnapshot,
-  type WriteJob,
+  type WriteJob, type WriteState,
   type WriteResult
 } from '@shared/types'
 
@@ -44,7 +44,8 @@ const api = {
     ipcRenderer.on(IPC.trackEnd, listener)
     return () => ipcRenderer.removeListener(IPC.trackEnd, listener)
   },
-  writeTags: (jobs: WriteJob[]): Promise<WriteResult[]> => ipcRenderer.invoke(IPC.writeTags, jobs),
+  writeTags: (jobs: WriteJob[], state?: WriteState): Promise<WriteResult[]> => ipcRenderer.invoke(IPC.writeTags, jobs, state),
+  writeControl: (state: WriteState): Promise<void> => ipcRenderer.invoke(IPC.writeControl, state),
   getPathForFile: (file: File): string => {
     try {
       return webUtils.getPathForFile(file)
@@ -61,7 +62,6 @@ const api = {
   saveCover: (cover: CoverArt): Promise<boolean> => ipcRenderer.invoke(IPC.saveCover, cover),
   saveList: (kind: ListKind, rows: ListRow[]): Promise<boolean> => ipcRenderer.invoke(IPC.saveList, { kind, rows }),
   saveZip: (rows: ListRow[], options: { folders: boolean; images: boolean; playlist: boolean }): Promise<{ files: number; failed: number } | null> => ipcRenderer.invoke(IPC.saveZip, { rows, options }),
-  convert: (paths: string[], format: string, bitrate: number): Promise<{ done: number; failed: number; missing: boolean }> => ipcRenderer.invoke(IPC.convert, { paths, format, bitrate }),
   saveFolderCovers: (paths: string[], name?: string): Promise<{ saved: number; skipped: number }> => ipcRenderer.invoke(IPC.saveFolderCovers, paths, name),
   saveText: (file: { text: string; name: string }): Promise<boolean> => ipcRenderer.invoke(IPC.saveText, file),
   saveCopy: (job: WriteJob): Promise<WriteResult> => ipcRenderer.invoke(IPC.saveCopy, job),

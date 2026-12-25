@@ -92,3 +92,11 @@ export function displayKey(raw: string): string {
   if (!key) return text
   return `${key} ${scale}`
 }
+
+/** Файлы длиннее не анализируются: декодер разворачивает весь файл в памяти, а не только нужный отрезок. */
+export const ANALYSIS_MAX_SEC = 20 * 60
+
+/** AIFF и WMA редактируются, но декодеры Chromium их не читают. */
+export function isDecodable(filePath: string): boolean {
+  return !/\.(aiff?|wma)$/i.test(filePath)
+}

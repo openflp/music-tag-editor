@@ -179,6 +179,9 @@ export interface WriteResult {
   code?: 'locked' | 'readonly' | 'invalid' | 'cancelled' | 'unknown'
 }
 
+/** Команда идущей записи: продолжить, приостановить или отменить оставшиеся файлы. */
+export type WriteState = 'run' | 'pause' | 'stop'
+
 export interface ProgressEvent {
   current: number
   total: number
@@ -297,6 +300,7 @@ export const IPC = {
   trackBatch: 'tags:batch',
   trackEnd: 'tags:batch-end',
   writeTags: 'tags:write',
+  writeControl: 'tags:write-control',
   progress: 'tags:progress',
   openCover: 'cover:open',
   saveCover: 'cover:save',
@@ -304,7 +308,6 @@ export const IPC = {
   saveList: 'export:list',
   saveZip: 'export:zip',
   saveFolderCovers: 'export:folder-covers',
-  convert: 'export:convert',
   saveCopy: 'tags:save-copy',
   historyGet: 'history:get',
   historyPush: 'history:push',

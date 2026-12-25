@@ -5,7 +5,7 @@ import { useEditorBindings } from '@/features/editor/lib/use-bindings'
 import { useEditor } from '@/features/editor/model/store'
 import { MetadataForm } from '@/widgets/metadata-form/MetadataForm'
 import { Player } from '@/widgets/player/Player'
-import { TrackHeader, SaveDialogs } from '@/widgets/save-bar/SaveBar'
+import { TrackHeader, SaveDialogs, WriteOverlay } from '@/widgets/save-bar/SaveBar'
 import { Toaster } from '@/components/ui/toast'
 import { TrackSidebar } from '@/widgets/track-sidebar/TrackSidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -355,6 +355,7 @@ export function App() {
           </div>
         </div>
         <DragOverlay mode={dropMode} count={dropCount} />
+        <WriteOverlay />
         <EditMenu />
         <CommandPalette open={palette} onClose={() => setPalette(false)} />
       </div>

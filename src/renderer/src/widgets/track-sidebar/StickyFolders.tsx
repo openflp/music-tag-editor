@@ -60,11 +60,12 @@ export const StickyFolders = forwardRef<
   // сплошным), чтобы под родителем не оставался обрезанный текст. Нижнюю границу блока публикуем на .list-scroll
   // (--sticky-h): тень списка в «дереве» начинается ровно под ним (05-sidebar.css).
   const paintShifts = (list: readonly StickySlot[]) => {
+    // Сдвиг кратен физическому пикселю: дробный сдвиг даёт просветы и мыльный текст.
+    const snap = (value: number) => Math.round(value * window.devicePixelRatio) / window.devicePixelRatio
     for (let level = 0; level < list.length; level += 1) {
       const node = nodes.current[level]
       if (!node) continue
-      // Сдвиг кратен физическому пикселю: дробный сдвиг даёт просветы и мыльный текст.
-      const shift = Math.round(list[level]!.shift * window.devicePixelRatio) / window.devicePixelRatio
+      const shift = snap(list[level]!.shift)
       node.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : ''
       // Гаснет только содержимое строки: направляющие линии (li::before) остаются сплошными.
       const row = node.querySelector<HTMLElement>('.track-clip')
@@ -81,7 +82,7 @@ export const StickyFolders = forwardRef<
       shadeRuns.current = []
     }
     const last = list.length - 1
-    const value = `${last < 0 ? 0 : head() + last * ROW + ROW + list[last]!.shift}px`
+    const value = `${last < 0 ? 0 : head() + last * ROW + ROW + snap(list[last]!.shift)}px`
     if (host.style.getPropertyValue('--sticky-h') !== value) host.style.setProperty('--sticky-h', value)
   }
 

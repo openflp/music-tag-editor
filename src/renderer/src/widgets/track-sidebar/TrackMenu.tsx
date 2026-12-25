@@ -1,4 +1,5 @@
 // Контекстное меню строки файла.
+import { isLinux } from '@/shared/lib/platform'
 import { copyTracks } from '@/features/editor/lib/copy'
 import { useEditor } from '@/features/editor/model/store'
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
@@ -36,11 +37,13 @@ export function TrackMenuContent({ path, group, broken }: { path: string | null;
         {pack.openFile}
         <MenuChord id="openFile" menu="context" />
       </ContextMenuItem>
-      <ContextMenuItem onSelect={() => void copyTracks('files', path)}>
-        <CopyIcon />
-        {group ? pack.copyFiles : pack.copyFile}
-        <MenuChord id="copyFiles" menu="context" />
-      </ContextMenuItem>
+      {isLinux ? null : (
+        <ContextMenuItem onSelect={() => void copyTracks('files', path)}>
+          <CopyIcon />
+          {group ? pack.copyFiles : pack.copyFile}
+          <MenuChord id="copyFiles" menu="context" />
+        </ContextMenuItem>
+      )}
       <ContextMenuItem onSelect={() => void copyTracks('paths', path)}>
         <CopyIcon />
         {group ? pack.copyPaths : pack.copyPath}

@@ -2,7 +2,7 @@
    Кнопки обёрнуты подсказкой (.hint-host), поэтому селекторы потомков, а не прямых детей. */
 .toolbar-group { flex: none; align-items: center; }
 .toolbar-group .hint-host { display: flex; flex: none; }
-.track-head.with-toolbar .head-actions .toolbar-group .icon-btn { position: relative; z-index: 1; width: 28px; height: 20px; border-radius: var(--r-pill); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
+.track-head.with-toolbar .head-actions .toolbar-group .icon-btn { position: relative; z-index: 1; width: 28px; height: 20px; border-radius: var(--r-btn); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
 .track-head.with-toolbar .head-actions .toolbar-group .icon-btn:not(:disabled):is(:hover, :focus-visible) { color: var(--on-accent); box-shadow: none; outline: none; }
 .track-head.with-toolbar .head-actions .toolbar-group .icon-btn:not(:disabled):active { scale: 0.92; }
 /* Открытое меню («…» или история) остаётся заметным, когда курсор ушёл в само меню. */
@@ -11,7 +11,7 @@
 .toolbar-group .copy-swap:is(:hover, :focus-visible) .copy-swap-icon { color: var(--on-accent); }
 
 /* ── Группа кнопок шаблона («Экспорт»): «+», а у своего шаблона ещё сохранить, переименовать, удалить. ── */
-.toolbar-group .icon-btn.tpl-btn { position: relative; z-index: 1; width: 28px; height: 24px; border-radius: var(--r-pill); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), background-color 160ms var(--ease-std), scale 160ms var(--ease-panel); }
+.toolbar-group .icon-btn.tpl-btn { position: relative; z-index: 1; width: 28px; height: 24px; border-radius: var(--r-btn); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), background-color 160ms var(--ease-std), scale 160ms var(--ease-panel); }
 .toolbar-group .icon-btn.tpl-btn:not(:disabled):is(:hover, :focus-visible) { color: var(--on-accent); box-shadow: none; outline: none; }
 .toolbar-group .icon-btn.tpl-btn:disabled { opacity: 0.4; pointer-events: none; }
 .toolbar-group .icon-btn.tpl-btn.danger:is(*, :hover, :focus-visible) { background: var(--danger); color: var(--bg); }
@@ -33,3 +33,19 @@
 }
 
 .tpl-more > div { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+
+/* Пока своего шаблона нет, в группе только «+»: он выглядит как соседняя кнопка выбора папки (.info-pane .icon-btn).
+   У своего шаблона это группа со скруглением как у input и select. */
+.export-grid .toolbar-group {
+  border-radius: var(--r-btn-wrap);
+  transition: padding 260ms var(--ease-panel), background-color 260ms var(--ease-std);
+}
+.export-grid .toolbar-group::before { border-radius: var(--r-btn); }
+.export-grid .toolbar-group .icon-btn.tpl-btn {
+  border-radius: var(--r-btn);
+  transition: width 260ms var(--ease-panel), height 260ms var(--ease-panel), color 200ms var(--ease-std), background-color 160ms var(--ease-std), scale 160ms var(--ease-panel);
+}
+.export-grid .toolbar-group:has(> .tpl-more:not(.on)) { padding: 0; background: transparent; }
+.export-grid .toolbar-group:has(> .tpl-more:not(.on))::before { display: none; }
+.export-grid .toolbar-group:has(> .tpl-more:not(.on)) .icon-btn.tpl-btn { width: 22px; height: 22px; border-radius: var(--r-btn-sm); }
+.export-grid .toolbar-group:has(> .tpl-more:not(.on)) .icon-btn.tpl-btn:not(:disabled):is(:hover, :focus-visible) { background: var(--line); color: var(--text); }

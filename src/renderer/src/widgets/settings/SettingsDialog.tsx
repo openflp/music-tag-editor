@@ -12,6 +12,8 @@ import { setAppSetting, useAppSettings } from '@/features/settings/app-settings'
 import { PRESETS, useExportPrefs } from '@/features/settings/export-prefs'
 import {
   SHORTCUTS,
+  EDITABLE_SHORTCUTS,
+  isReservedChord,
   chordFromEvent,
   formatChord,
   resetShortcuts,
@@ -92,7 +94,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
 
   const typed = query.trim().toLowerCase()
   const needle = applied
-  const shortcutWords = SHORTCUTS.map((item) => `${String(pack[LABEL[item.id]])} ${shortcutOf(item.id)}`).join('\n')
+  const shortcutWords = EDITABLE_SHORTCUTS.map((item) => `${String(pack[LABEL[item.id]])} ${shortcutOf(item.id)}`).join('\n')
   const tokenWords = prefs.tokens.map((item) => `${item.name} ${item.value}`).join('\n')
   const templateWords = templates.map((item) => `${item.name}\n${item.mask}\n${item.directory}`).join('\n')
   const sections = useMemo(() => {
@@ -157,6 +159,11 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
       if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) return
       const chord = chordFromEvent(event)
       if (!chord) return
+      if (isReservedChord(chord)) {
+        setCapture(null)
+        notify({ kind: 'err', text: pack.settingsShortcutReserved })
+        return
+      }
       const others = shortcutConflicts(capture, chord)
       setCapture(null)
       if (others.length) {
@@ -167,7 +174,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [capture])
+  }, [capture, notify, pack])
 
   useEffect(() => {
     if (!open || capture) return

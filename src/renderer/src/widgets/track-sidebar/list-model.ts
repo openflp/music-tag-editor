@@ -74,6 +74,8 @@ export type ListMotion = {
   exits: ExitRow[]
   above: number
   defer: boolean
+  /** строки появляются при догрузке: только прозрачность и сдвиг, без раскрытия высоты */
+  fill?: boolean
 }
 
 export type TreePosition = { pos: number; size: number }

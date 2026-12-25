@@ -49,6 +49,47 @@ export const SHORTCUTS = [
 
 export type ShortcutId = (typeof SHORTCUTS)[number]['id']
 
+function sameChord(left: string, right: string): boolean {
+  if (left === right) return true
+  const pair = (chord: string) => {
+    if (chord === 'Ctrl++' || chord === 'Ctrl+=') return 'plus'
+    if (chord === 'Ctrl+Shift++' || chord === 'Ctrl+Shift+=') return 'plus-shift'
+    return ''
+  }
+  const kind = pair(left)
+  return kind !== '' && kind === pair(right)
+}
+
+/** Стандартные сочетания: их знают все, и переназначение ломает привычное поведение. В настройках не показываются. */
+const FIXED: ReadonlySet<ShortcutId> = new Set<ShortcutId>([
+  'new', 'open', 'save', 'undo', 'redo', 'redoAlt', 'selectAll', 'copyFiles', 'remove', 'quit', 'settings', 'refresh', 'reload',
+  'fullscreen', 'zoomIn', 'zoomOut', 'zoomReset', 'nextTab', 'prevTab', 'helpShortcuts', 'play', 'fileBack', 'fileForward'
+])
+
+export const EDITABLE_SHORTCUTS = SHORTCUTS.filter((item) => !FIXED.has(item.id))
+
+// Заняты стандартными командами и полями ввода, хотя и не все есть в списке выше.
+const SYSTEM_CHORDS = ['Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+F', 'Ctrl++', 'Ctrl+Shift+=', 'Ctrl+Shift++', 'Alt+F4']
+
+/** Это сочетание нельзя назначить своей команде. */
+export function isReservedChord(chord: string): boolean {
+  if (!chord) return false
+  // без Ctrl и Alt клавиша нужна для набора текста и навигации; исключение — F1–F12
+  if (!/(^|\+)(Ctrl|Alt)\+/.test(chord) && !/^(Shift\+)?F([1-9]|1[0-2])$/.test(chord)) return true
+  if (SYSTEM_CHORDS.includes(chord)) return true
+  return SHORTCUTS.some((item) => FIXED.has(item.id) && sameChord(item.def, chord))
+}
+
+/** Из сохранённых настроек убирает то, что раньше разрешалось переназначить, а теперь нет. */
+function allowedShortcuts(saved: Prefs['shortcuts']): Prefs['shortcuts'] {
+  return Object.fromEntries(
+    EDITABLE_SHORTCUTS.flatMap((item) => {
+      const chord = saved[item.id]
+      return typeof chord === 'string' && !isReservedChord(chord) ? [[item.id, chord]] : []
+    })
+  )
+}
+
 export interface CustomToken {
   id: string
   name: string
@@ -121,7 +162,7 @@ function read(): Prefs {
       tokens,
       builtinOff,
       checkUpdates: flag(parsed.checkUpdates, false),
-      shortcuts: parsed.shortcuts && typeof parsed.shortcuts === 'object' ? parsed.shortcuts : {},
+      shortcuts: parsed.shortcuts && typeof parsed.shortcuts === 'object' ? allowedShortcuts(parsed.shortcuts) : {},
       confirmWrite: flag(parsed.confirmWrite, true),
       confirmClose: flag(parsed.confirmClose, true),
       confirmReset: flag(parsed.confirmReset, true),
@@ -300,17 +341,6 @@ export function ariaChord(chord: string): string {
     .join('+')
 }
 
-function sameChord(left: string, right: string): boolean {
-  if (left === right) return true
-  const pair = (chord: string) => {
-    if (chord === 'Ctrl++' || chord === 'Ctrl+=') return 'plus'
-    if (chord === 'Ctrl+Shift++' || chord === 'Ctrl+Shift+=') return 'plus-shift'
-    return ''
-  }
-  const kind = pair(left)
-  return kind !== '' && kind === pair(right)
-}
-
 /** Другие команды, у которых уже стоит это сочетание (включая «+» и «=»). */
 export function shortcutConflicts(id: ShortcutId, chord: string): ShortcutId[] {
   if (!chord) return []
@@ -318,6 +348,7 @@ export function shortcutConflicts(id: ShortcutId, chord: string): ShortcutId[] {
 }
 
 export function setShortcut(id: ShortcutId, chord: string): void {
+  if (FIXED.has(id) || isReservedChord(chord)) return
   const shortcuts = { ...current.shortcuts }
   for (const item of SHORTCUTS) {
     if (item.id !== id && sameChord(shortcutOf(item.id), chord)) shortcuts[item.id] = ''

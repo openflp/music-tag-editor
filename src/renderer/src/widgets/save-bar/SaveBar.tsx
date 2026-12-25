@@ -3,5 +3,6 @@
 
 export { TrackTitle, TrackHeader } from './TrackHeader'
 export { SidebarStatus } from './SidebarStatus'
+export { WriteOverlay } from './WriteOverlay'
 export { useStartSave } from './save-state'
 export { SaveDialogs } from './SaveDialog'

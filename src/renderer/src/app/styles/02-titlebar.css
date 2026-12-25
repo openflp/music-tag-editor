@@ -291,7 +291,6 @@
   -webkit-app-region: drag;
 }
 
-
 /* ════════════════════════════════════════════════════════════════
    ЗАГОЛОВОК ОКНА: строка поиска
    Поле поиска в заголовке окна и связанные с ним элементы.
@@ -340,7 +339,7 @@
   -webkit-app-region: no-drag;
   cursor: pointer;
   transition: background-color var(--dur-1) ease;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
 }
 
 /* Наведение как у обычных кнопок (.icon-btn:hover → --line); открытое меню — как .icon-btn[data-state="open"]. */

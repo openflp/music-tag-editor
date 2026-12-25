@@ -131,6 +131,38 @@
   font-size: var(--fs-md);
 }
 
+/* ── Экран записи: тот же оверлей, но с кнопками, поэтому принимает клики. ── */
+.drag-overlay.write-overlay.on {
+  pointer-events: auto;
+}
+
+.write-overlay .drag-card {
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: auto;
+}
+
+.write-progress {
+  width: 100%;
+  height: 6px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--fill-3);
+}
+
+.write-progress > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  /* ширина, а не scaleX: масштаб сплющил бы скругление конца */
+  transition: width 200ms var(--ease-std);
+}
+
+.write-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .track-head {
   min-height: 56px;
   flex: none;

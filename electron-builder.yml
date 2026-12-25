@@ -35,6 +35,10 @@ mac:
   target:
     - dmg
   category: public.app-category.music
+  # Ad-hoc signature: Apple Silicon does not run unsigned code. Hardened Runtime is off because with an ad-hoc
+  # signature it blocks the Electron frameworks from loading.
+  identity: "-"
+  hardenedRuntime: false
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
 linux:
   icon: src/renderer/public/icon.png

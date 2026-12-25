@@ -109,7 +109,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
   }
   if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmReset, pack.settingsConfirmClear, pack.settingsConfirmClose]
   if (id === 'playback') return [pack.settingsPlayback, pack.settingsThrottle, pack.settingsSmooth, pack.settingsRememberVolume]
-  if (id === 'export') return ['Экспорт', 'Export', 'Конвертер', 'Converter', 'ZIP', 'Шаблоны', 'Templates', 'FFmpeg', 'M3U8', 'CSV', ...extra]
+  if (id === 'export') return ['Экспорт', 'Export', 'ZIP', 'Шаблоны', 'Templates', 'M3U8', 'CSV', ...extra]
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,

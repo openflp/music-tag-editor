@@ -211,6 +211,9 @@
 }
 .folder-actions .icon-btn { width: 24px; height: 24px; }
 .folder-actions > * {
+  /* Кнопки всегда на своём слое. Иначе при дробном масштабе (110%, 125%, 175%, в том числе системном) Chromium
+     выносит их на слой только на время анимации, а в конце округляет позицию заново — кнопки дёргаются. */
+  will-change: opacity, translate, scale;
   opacity: 0;
   translate: 8px 0;
   scale: 0.85;
@@ -334,6 +337,15 @@
 .track-list.bulk .track-item:not(.track-in):not(.track-out) {
   height: 30px;
   margin-bottom: 2px;
+}
+
+/* Догрузка папки: строки проявляются на своём месте, высота не анимируется, поэтому список не «дышит». */
+.track-list.filling :is(.track-item, .folder-item).track-in {
+  animation: track-fill 180ms var(--ease-std) backwards;
+}
+
+@keyframes track-fill {
+  from { opacity: 0; translate: 0 4px; }
 }
 
 @keyframes track-in {

@@ -572,7 +572,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       <ContextMenuTrigger asChild>
       <div
         ref={listRef}
-        className={`track-list${motion.defer && motion.entered.size ? ' defer-in' : ''}${loading || motion.entered.size > BULK_ROWS ? ' bulk' : ''}`}
+        className={`track-list${motion.defer && motion.entered.size ? ' defer-in' : ''}${loading || motion.entered.size > BULK_ROWS ? ' bulk' : ''}${motion.fill ? ' filling' : ''}`}
         onContextMenu={(event) => {
           const target = event.target
           const row = target instanceof Element ? target.closest('.track-row') : null

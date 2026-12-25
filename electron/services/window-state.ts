@@ -30,8 +30,16 @@ function overlap(a: WindowRect, b: WindowRect): number {
   return Math.max(0, width) * Math.max(0, height)
 }
 
+/** Окно можно ухватить мышью: видна заметная часть полосы заголовка. */
+function reachable(window: WindowRect, area: WindowRect): boolean {
+  const visible = Math.min(window.x + window.width, area.x + area.width) - Math.max(window.x, area.x)
+  return visible >= 120 && window.y >= area.y - 8 && window.y <= area.y + area.height - 40
+}
+
 /** Размер и место нового окна по сохранённым. areas — рабочие области мониторов, первой идёт основного. */
-export function restoreWindow(saved: SavedWindow | undefined, areas: readonly WindowRect[], limits: Limits): RestoredWindow {
+export function restoreWindow(stored: SavedWindow | undefined, areas: readonly WindowRect[], limits: Limits): RestoredWindow {
+  // файл настроек могли повредить или поправить руками: нечисловые размеры не дали бы создать окно
+  const saved = stored && [stored.x, stored.y, stored.width, stored.height].every(Number.isFinite) ? stored : undefined
   // монитор, на котором лежала бо́льшая часть окна; если его отключили, берём основной и окно центрируется
   let area = areas[0]
   let best = 0
@@ -53,6 +61,6 @@ export function restoreWindow(saved: SavedWindow | undefined, areas: readonly Wi
     if (!saved || best === 0) return { width, height, maximized }
     return { x: area.x + Math.max(0, Math.round((area.width - width) / 2)), y: area.y + Math.max(0, Math.round((area.height - height) / 2)), width, height, maximized }
   }
-  if (best === 0) return { width, height, maximized }
+  if (!reachable(usable, area)) return { width, height, maximized }
   return { x: usable.x, y: usable.y, width, height, maximized }
 }

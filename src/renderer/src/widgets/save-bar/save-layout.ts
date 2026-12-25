@@ -30,10 +30,13 @@ export function fileHeight(lines: number, metrics: SaveMetrics): number {
 
 /** offsets[i] — верх файла i; последний элемент — полная высота списка. */
 export function fileOffsets(lineCounts: readonly number[], metrics: SaveMetrics): Float64Array {
-  const offsets = new Float64Array(lineCounts.length + 1)
-  for (let index = 0; index < lineCounts.length; index += 1) {
-    offsets[index + 1] = offsets[index]! + fileHeight(lineCounts[index]!, metrics)
-  }
+  return offsetsOf(lineCounts.map((lines) => fileHeight(lines, metrics)))
+}
+
+/** То же для строк любой высоты (в дереве между файлами стоят строки папок). */
+export function offsetsOf(heights: readonly number[]): Float64Array {
+  const offsets = new Float64Array(heights.length + 1)
+  for (let index = 0; index < heights.length; index += 1) offsets[index + 1] = offsets[index]! + heights[index]!
   return offsets
 }
 

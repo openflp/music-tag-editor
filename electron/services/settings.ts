@@ -1,4 +1,6 @@
+import { copyFileSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { app } from 'electron'
 import { mergeHistoryList } from '@shared/history'
 import { UI_SCALES, DEFAULT_APP_SETTINGS, HISTORY_FIELDS, clampMaxFiles, emptyHistory, type AppSettings, type HistoryField, type HistoryMap } from '@shared/types'
@@ -23,15 +25,31 @@ interface StoreLike<T> {
 }
 
 const require = createRequire(import.meta.url)
-const Store = require('electron-store') as new (options?: { name?: string; cwd?: string; defaults?: Persisted }) => StoreLike<Persisted>
+const Store = require('electron-store') as new (options?: { name?: string; cwd?: string; defaults?: Persisted; clearInvalidConfig?: boolean }) => StoreLike<Persisted>
 
 let store: StoreLike<Persisted> | null = null
 
+// Повреждённый файл настроек сбрасывается, а не останавливает запуск; прежнее содержимое остаётся в копии .broken.
+function backupBrokenConfig(file: string): void {
+  try {
+    JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) return
+    try {
+      copyFileSync(file, `${file}.broken`)
+    } catch (copyError) {
+      console.error(copyError)
+    }
+  }
+}
+
 function getStore(): StoreLike<Persisted> {
   if (!store) {
+    backupBrokenConfig(join(app.getPath('userData'), 'music-tag-editor.json'))
     store = new Store({
       name: 'music-tag-editor',
       cwd: app.getPath('userData'),
+      clearInvalidConfig: true,
       defaults: { history: emptyHistory(), app: DEFAULT_APP_SETTINGS }
     })
   }

@@ -183,7 +183,7 @@
   margin: 0;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-item);
+  border-radius: var(--r-btn);
   background: transparent;
   color: var(--text-2);
   font-size: var(--fs-md);
@@ -226,7 +226,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-xs);
   background: var(--fill-2);
   color: var(--muted);
   font-size: var(--fs-xs);
@@ -540,7 +540,7 @@
   height: var(--st-ctl-h);
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-btn);
   background: var(--st-field);
   color: var(--text-2);
   font-size: var(--fs-sm);
@@ -618,7 +618,7 @@
   flex: none;
   height: 20px;
   padding: 0 8px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-xs);
   background: var(--ok-bg);
   color: var(--ok);
   font-size: var(--fs-sm);

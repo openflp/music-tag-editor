@@ -4,7 +4,8 @@ import { MAX_FILES, emptyTags, emptyTech, fileCap, type TrackSnapshot } from '@s
 import { readTrack } from './tag-io'
 import { isAudioPath } from './paths'
 
-const MAX_DEPTH = 6
+// Запас от зацикливания; обычные библиотеки до него не доходят.
+const MAX_DEPTH = 32
 const READ_BATCH = 48
 // первые файлы отдаём сразу по одному, чтобы список оживал мгновенно
 const FIRST_SINGLE = 4

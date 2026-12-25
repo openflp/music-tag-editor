@@ -53,7 +53,7 @@
   border: 1px solid var(--border);
   font-size: var(--fs-sm);
   color: var(--muted);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn-sm);
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -655,10 +655,6 @@
 .fld.export-select > span { min-width: 0; overflow: hidden; white-space: nowrap; }
 .fld.export-select > svg { flex: none; color: var(--muted); }
 
-.export-convert { transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease; }
-/* .st-actions button.export-convert: иначе правило подписей .st-actions button.btn > span (14-ui-overrides) растягивает обёртку до 26px,
-   и иконка уезжает вверх. */
-.st-actions button.export-convert > .state-swap { position: relative; display: block; flex: none; width: 16px; height: 16px; }
 .state-swap > span { position: absolute; inset: 0; opacity: 0; scale: 0.6; transition: opacity 0.2s ease, scale 0.2s ease; }
 .state-swap > span.on { opacity: 1; scale: 1; }
 
@@ -666,3 +662,9 @@
 .editor .export-grid .form-row,
 .export-grid .form-row { grid-template-columns: 140px minmax(0, 1fr); gap: 12px; margin: 0; padding: 6px var(--st-pad); font-size: var(--fs-sm); }
 .export-grid .form-row:hover { background: var(--st-card-hover); }
+
+.info-note {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--text-3);
+}

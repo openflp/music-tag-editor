@@ -19,39 +19,52 @@ interface ErrMessage {
   error: string
 }
 
+type Pending = { resolve: (result: unknown) => void; reject: (error: Error) => void }
+
 let worker: Worker | null = null
 let seq = 0
-let active = 0
+const pending = new Map<number, Pending>()
 
 // Режим экономии: WebAssembly essentia держит заметный объём памяти, пока жив worker, поэтому после
 // последней задачи worker останавливается. Следующий анализ создаст его заново.
 function releaseWorker(): void {
-  active -= 1
-  if (active > 0 || !isLowMemory() || !worker) return
+  if (pending.size > 0 || !isLowMemory() || !worker) return
   worker.terminate()
   worker = null
 }
 
+/** Упавший или не загрузившийся worker: ожидающие задачи отклоняются, следующая создаст новый. */
+function drop(failed: Worker): void {
+  if (worker !== failed) return
+  failed.terminate()
+  worker = null
+  const waiting = [...pending.values()]
+  pending.clear()
+  for (const task of waiting) task.reject(new Error('Analysis worker failed'))
+}
+
 function client(): Worker {
-  if (!worker) {
-    worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
-  }
-  return worker
+  if (worker) return worker
+  const next = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
+  next.addEventListener('message', (event: MessageEvent<OkMessage | ErrMessage>) => {
+    const task = pending.get(event.data.id)
+    if (!task) return
+    pending.delete(event.data.id)
+    releaseWorker()
+    if (event.data.ok) task.resolve(event.data.result)
+    else task.reject(new Error(event.data.error))
+  })
+  next.addEventListener('error', () => drop(next))
+  next.addEventListener('messageerror', () => drop(next))
+  worker = next
+  return next
 }
 
 function post<T>(samples: Float32Array, mode: 'full' | 'tuning'): Promise<T> {
   const id = ++seq
-  const current = client()
-  active += 1
   return new Promise((resolve, reject) => {
-    const onMessage = (event: MessageEvent<OkMessage | ErrMessage>) => {
-      if (event.data.id !== id) return
-      current.removeEventListener('message', onMessage)
-      releaseWorker()
-      if (event.data.ok) resolve(event.data.result as T)
-      else reject(new Error(event.data.error))
-    }
-    current.addEventListener('message', onMessage)
+    const current = client()
+    pending.set(id, { resolve: resolve as (result: unknown) => void, reject })
     current.postMessage({ id, samples, mode }, [samples.buffer])
   })
 }

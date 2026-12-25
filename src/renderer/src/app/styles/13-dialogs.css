@@ -233,7 +233,7 @@
   height: 30px;
   padding: 0 6px 0 10px;
   border: 0;
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-btn);
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-md);
@@ -409,7 +409,7 @@
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--r-panel);
+  border-radius: var(--r-btn);
   outline: none;
   box-shadow: none;
   background: transparent;
@@ -526,7 +526,7 @@
 .cover-dialog [data-slot="dialog-close"] {
   color: var(--white);
   background: var(--cover-btn);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
 }
 
 /* Раскладка (отступы, ширина, шапка/тело/футер) задаётся в dialog.tsx через size и
@@ -536,8 +536,7 @@
 
 .ask-dialog [data-slot="dialog-description"] { color: var(--muted); }
 
-/* Одна линия 1px над кнопками: сплошная (не полупрозрачная), только border-top футера.
-   Прежние линии у соседних блоков и тени футера отключены, чтобы разделитель не удваивался. */
+/* Над кнопками нет ни линии, ни тени: футер отделён только отступом. */
 .ask-dialog { --edge-surface: var(--surface); }
 
 /* Центрирование без translate: у окна с нечётной высотой translate(-50%) даёт дробное смещение, и 1px-линии
@@ -551,7 +550,6 @@
 
 .ask-dialog [data-slot="dialog-footer"] {
   border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
   box-shadow: none;
 }
 
@@ -566,16 +564,17 @@
   color: var(--muted);
 }
 
+/* Опасное действие: сплошная заливка без видимой обводки, как у .btn.primary. */
 .btn.danger {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger);
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  color: var(--on-danger);
   font-weight: 600;
 }
 
-.btn.danger:hover { background: var(--danger-bg-strong); }
+.btn.danger:hover { border-color: var(--danger-solid-hover); background: var(--danger-solid-hover); }
 
-.btn.danger:disabled:hover { background: var(--danger-bg); }
+.btn.danger:disabled:hover { border-color: var(--danger-solid); background: var(--danger-solid); }
 
 :root { --settings-control-w: 132px; }
 
@@ -625,4 +624,13 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
+}
+
+/* Подсказка про Tab в правой части строки поиска. */
+.cmd-search { position: relative; }
+.cmd-search [data-slot="command-input"] { padding-right: 290px; }
+.cmd-search-hint { position: absolute; top: 50%; right: 14px; display: flex; align-items: center; gap: 6px; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; }
+@media (max-width: 620px) {
+  .cmd-search [data-slot="command-input"] { padding-right: 56px; }
+  .cmd-search-hint > span:last-child { display: none; }
 }

@@ -202,10 +202,11 @@
 /* ── Поля ввода ── */
 
 .fld,
-.mask-token,
 .st-input,
-.st-key,
 .st-step { border-radius: var(--r-ctl); }
+
+.mask-token,
+.st-key { border-radius: var(--r-btn); }
 
 /* ── Блоки ── */
 
@@ -260,7 +261,7 @@
   bottom: 3px;
   left: 0;
   width: var(--ind-w, 0);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
   background: var(--accent);
   translate: var(--ind-x, 0) 0;
   opacity: 0;
@@ -324,7 +325,7 @@
   margin: 0;
   padding: 0 4px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
   background: transparent;
   color: var(--text);
   font: 600 var(--fs-sm)/22px var(--font);
@@ -541,20 +542,14 @@ kbd {
 /* ════════════════════════════════════════════════════════════════
    ПЛЕЕР: акцентная заливка
    Прогресс и громкость заливаются акцентным цветом.
-   Кнопки play, prev/next и ползунок остаются нейтральными.
+   Кнопки play и prev/next остаются нейтральными.
    ════════════════════════════════════════════════════════════════ */
 
-/* Кнопка play/stop всегда круглая; специфичность выше, чем у .icon-btn из темы, чтобы правило не переопределялось. */
-
-.player .player-play { border-radius: var(--r-pill); }
-
-/* Ползунок плеера также окрашен в акцентный цвет, в том числе при наведении. */
-
-.player-bar-thumb,
-.player-bar:hover .player-bar-thumb,
-.player-bar.hot .player-bar-thumb,
-.player-volume.hot .player-bar-thumb,
-.player-bar:has(input:focus-visible) .player-bar-thumb { background: var(--link); }
+/* Play: то же скругление, что у остальных кнопок плеера, фон акцентный. */
+.player .player-play,
+.player .player-play.on,
+.player .player-play:disabled:hover { background: var(--accent); color: var(--on-accent); }
+.player .player-play:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
 
 /* ════════════════════════════════════════════════════════════════
    КНОПКИ: иконка + текст, вертикальное центрирование

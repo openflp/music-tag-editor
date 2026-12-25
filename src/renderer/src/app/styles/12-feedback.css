@@ -279,46 +279,15 @@
   transform: rotate(180deg);
 }
 
-.side-status .status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--link);
-}
-
-.side-status.err .status-dot { background: var(--danger); }
-
-.side-progress-slot,
 .side-status-panel {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 240ms var(--ease-panel);
 }
 
-.side-progress-slot.on,
 .side-status.expanded .side-status-panel { grid-template-rows: 1fr; }
 
-.side-progress-slot > div,
 .side-status-panel > div { overflow: hidden; }
-
-.side-progress {
-  height: 4px;
-  margin: 8px 30px 2px 16px;
-  border-radius: var(--r-pill);
-  background: var(--track);
-  overflow: hidden;
-}
-
-.side-progress-fill {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--link);
-  transform: scaleX(0);
-  transform-origin: left center;
-  will-change: transform;
-}
 
 .status-scroll {
   position: relative;
@@ -362,14 +331,6 @@
 
 .status p { margin: 0; }
 
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--r-xs);
-  background: var(--link);
-  flex: none;
-}
-
 .status > span,
 .status-left .fade-text {
   min-width: 0;
@@ -407,11 +368,11 @@
 
 /* Вьюпорт shadcn/base-ui. Стопка, свайп и таймер живут в компоненте;
    здесь только место на экране. Полоса ниже синхронизирована с TOAST_MS (3.2 с)
-   и UPDATE_TOAST_MS (10 с) в сторе. У ошибок таймера нет: они закрываются только крестиком, полосы у них тоже нет. */
+   ERROR_TOAST_MS (6 с) и UPDATE_TOAST_MS (10 с) в сторе. */
 [data-slot="toast-viewport"] {
   position: fixed;
   right: 8px;
-  bottom: 8px;
+  bottom: var(--sp-2);
   left: auto;
   z-index: var(--z-toast);
   width: min(360px, calc(100% - 16px));
@@ -422,9 +383,10 @@
   transition: bottom 240ms var(--ease-panel);
 }
 
-/* Высота полосы приходит из Player (--player-band). Снизу — поле плеера и зазор, без константы 54px. */
+/* Зазор под тостом один и тот же (--sp-2): до края окна, а при открытом плеере — до его верхней кромки.
+   Кромка выше края окна на высоту полосы (--player-band из Player) и отступ редактора под ней. */
 body:has(.player:not(.player-off)) [data-slot="toast-viewport"] {
-  bottom: calc(var(--sp-2) + var(--player-band, var(--player-h)) + var(--sp-2));
+  bottom: calc(var(--editor-gap) + var(--player-band, var(--player-h)) + var(--sp-2));
 }
 
 /* Скрытый плеер: тост уезжает вниз за край окна. Открытый — только вверх на зазор и в прозрачность, не через полосу. */
@@ -563,6 +525,7 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
   pointer-events: none;
 }
 
+[data-slot="toast"][data-type="error"] [data-slot="toast-bar"] { animation-duration: 6s; }
 [data-slot="toast"][data-type="update"] [data-slot="toast-bar"] { animation-duration: 10s; }
 
 /* В стопке видна полоса только переднего тоста; в развёрнутом виде — у каждого. */

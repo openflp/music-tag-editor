@@ -2,8 +2,8 @@
 .split-btn { display: flex; flex: none; gap: 1px; }
 .split-btn .tool-btn:not(.accent) { background: var(--fill-1); }
 .split-btn .hint-host { display: flex; }
-.split-btn .split-main { border-radius: var(--r-sm) 0 0 var(--r-sm); }
-.split-btn .split-more { position: relative; justify-content: center; width: 24px; padding: 0; border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.split-btn .split-main { border-radius: var(--r-btn) 0 0 var(--r-btn); }
+.split-btn .split-more { position: relative; justify-content: center; width: 24px; padding: 0; border-radius: 0 var(--r-btn) var(--r-btn) 0; }
 /* Оптический центр: из-за скруглённого правого края ровно поставленный шеврон кажется сдвинутым вправо. */
 .split-btn .split-more svg { position: relative; left: -1px; }
 .split-btn .tool-btn:not(.accent):is(:hover:enabled, [data-state="open"]) { background: var(--fill-2); }

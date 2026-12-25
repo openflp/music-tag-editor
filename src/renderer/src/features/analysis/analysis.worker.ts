@@ -78,7 +78,10 @@ function wasmEngine(): Promise<Essentia> {
     engine = (async () => {
       if (EssentiaWASM.ready) await EssentiaWASM.ready
       return new Essentia(EssentiaWASM)
-    })()
+    })().catch((error: unknown) => {
+      engine = null // неудачная инициализация не кешируется
+      throw error
+    })
   }
   return engine
 }

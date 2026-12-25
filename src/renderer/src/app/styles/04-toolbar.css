@@ -100,7 +100,7 @@
   height: 28px;
   flex: none;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
   background: none;
   display: grid;
   place-items: center;

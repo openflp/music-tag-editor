@@ -462,6 +462,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                             </div>
                           )
                         })}
+                        {section.id === 'rhythm' && single && analysis.error ? <p className="info-note" role="status">{analysis.error}</p> : null}
                     </Section>
                   )
                 })}

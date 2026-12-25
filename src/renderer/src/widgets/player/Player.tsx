@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { isDecodable } from '@shared/analysis'
 import { coverSrc, formatDuration } from '@/entities/track/lib'
 import { trackAt, useEditor } from '@/features/editor/model/store'
 import { CoverIcon, PlayerPauseIcon as PauseIcon, PlayerPlayIcon as PlayIcon, RepeatIcon, RepeatOneIcon, ShuffleIcon, SkipNextIcon, SkipPrevIcon, VolumeIcon, VolumeOffIcon } from '@/shared/ui/icons'
@@ -15,6 +16,7 @@ const COMPACT_OUT = 480
 // Режим переключается, только когда ширина перестала меняться: пока панель открывается анимацией или её тянут,
 // плеер просто сжимается/растягивается, а перестройка в две строки (или обратно) проходит одним плавным переездом
 // в конце. Раньше режим щёлкал посреди движения, и переезд частей накладывался на продолжающееся сжатие.
+const STARTUP_MS = 1500
 const SETTLE_MS = 60
 const FLIP_MS = 220
 const FLIP_PARTS = ':scope > .player-art, :scope > .player-controls, :scope > .player-seek, :scope > .player-volume'
@@ -68,24 +70,16 @@ function playFlip(node: HTMLElement, first: FlipSnapshot, compact: boolean) {
 }
 
 // Громкость: в обычном режиме горизонтальная полоса (paintBar), в компактном — вертикальная, заполняется снизу вверх.
-function paintVolume(fill: HTMLSpanElement | null, thumb: HTMLSpanElement | null, ratio: number, vertical: boolean) {
+function paintVolume(fill: HTMLSpanElement | null, ratio: number, vertical: boolean) {
   if (!vertical) {
     fill?.style.removeProperty('height')
-    thumb?.style.removeProperty('top')
-    paintBar(fill, thumb, ratio)
+    paintBar(fill, ratio)
     return
   }
   const clamped = Math.min(1, Math.max(0, ratio))
-  const zero = clamped === 0
   if (fill) {
     fill.style.width = '100%'
     fill.style.height = `${clamped * 100}%`
-  }
-  if (thumb) {
-    thumb.style.left = '50%'
-    thumb.style.top = `${(1 - clamped) * 100}%`
-    const mark = zero ? '1' : '0'
-    if (thumb.dataset.zero !== mark) thumb.dataset.zero = mark
   }
 }
 
@@ -101,6 +95,9 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
     let settle = 0
     let lastWidth = -1
     let lastBand = -1
+    // Пока окно запускается, ширина ещё меняется (восстанавливаются размер окна и панель).
+    // Режим в это время переключается сразу, без анимации и задержки.
+    const calmUntil = performance.now() + STARTUP_MS
     const want = (width: number) => (compactRef.current ? width < COMPACT_OUT : width < COMPACT_IN)
     const apply = () => {
       settle = 0
@@ -109,7 +106,8 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       const next = !compactRef.current
       compactRef.current = next
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      flipRef.current = still || node.classList.contains('player-off') ? null : snapshot(node)
+      const starting = performance.now() < calmUntil || node.classList.contains('player-off')
+      flipRef.current = still || starting ? null : snapshot(node)
       setCompact(next)
     }
     const publish = () => {
@@ -132,6 +130,10 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       if (width === lastWidth) return
       lastWidth = width
       window.clearTimeout(settle)
+      if (performance.now() < calmUntil || node.classList.contains('player-off')) {
+        apply()
+        return
+      }
       settle = want(width) !== compactRef.current ? window.setTimeout(apply, SETTLE_MS) : 0
     }
     publish()
@@ -188,12 +190,10 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   const barRef = useRef<HTMLSpanElement>(null)
   const secondRef = useRef(-1)
   const fillRef = useRef<HTMLSpanElement>(null)
-  const thumbRef = useRef<HTMLSpanElement>(null)
   const elapsedRef = useRef<HTMLSpanElement>(null)
   const seekRef = useRef<HTMLInputElement>(null)
   const paintRef = useRef<(ms: number, total: number) => void>(() => {})
   const volumeFillRef = useRef<HTMLSpanElement>(null)
-  const volumeThumbRef = useRef<HTMLSpanElement>(null)
   const playingRef = useRef(false)
   const envelopeRef = useRef<Envelope | null>(null)
   const swapLock = useRef(false)
@@ -212,7 +212,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
     totalRef.current = totalMs
     paintRef.current = (ms: number, total: number) => {
       const ratio = total > 0 ? Math.min(1, Math.max(0, ms / total)) : 0
-      paintBar(fillRef.current, thumbRef.current, ratio)
+      paintBar(fillRef.current, ratio)
       const seek = seekRef.current
       if (seek && !seekingRef.current) {
         const next = String(Math.min(ms, Math.max(total, 1)))
@@ -229,11 +229,11 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   })
 
   useLayoutEffect(() => {
-    paintBar(fillRef.current, thumbRef.current, 0)
+    paintBar(fillRef.current, 0)
   }, [])
 
   useLayoutEffect(() => {
-    paintVolume(volumeFillRef.current, volumeThumbRef.current, (muted ? 0 : volume) / 100, compact)
+    paintVolume(volumeFillRef.current, (muted ? 0 : volume) / 100, compact)
   }, [muted, volume, compact])
 
   useEffect(() => {
@@ -360,7 +360,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       },
       loadError: () => {
         stopped()
-        useEditor.getState().notify({ kind: 'err', text: getPack().playFail })
+        useEditor.getState().notify({ kind: 'err', text: isDecodable(sound.path) ? getPack().playFail : getPack().playUnsupported })
       },
       playError: stopped
     }
@@ -586,7 +586,6 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
           <span className="player-bar-track">
             <span className="player-bar-fill" ref={fillRef} />
           </span>
-          <span className="player-bar-thumb" ref={thumbRef} />
           <input
             ref={seekRef}
             type="range"
@@ -638,7 +637,6 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
             <span className="player-bar-track">
               <span className="player-bar-fill" ref={volumeFillRef} />
             </span>
-            <span className="player-bar-thumb" ref={volumeThumbRef} />
             <input
               type="range"
               min={0}

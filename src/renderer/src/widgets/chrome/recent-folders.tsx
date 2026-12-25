@@ -169,10 +169,18 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
   const listRef = useRef<HTMLUListElement>(null)
   const hasRows = rows.length > 0
 
+  // Открытие папки поднимает её в хранилище, но на экране строки остаются на местах: папка открывается сразу,
+  // а новый порядок будет виден при следующем показе списка.
+  const opening = useRef(false)
+
   // Синхронизация со списком до отрисовки, чтобы не было кадра со старым порядком.
   useLayoutEffect(() => {
     if (applied.current === folders) return
     applied.current = folders
+    if (opening.current) {
+      opening.current = false
+      return
+    }
     setRows((current) => mergeRows(current, folders))
   }, [folders])
 
@@ -303,7 +311,10 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
           <ContextMenuTrigger asChild>
             <ul ref={listRef} className="recent-list" onContextMenu={onMenu}>
               {rows.map((row) => (
-                <RecentItem key={row.key} row={row} clipped={clipped.has(row.key)} onOpen={onOpen} onAnimationEnd={onAnimationEnd} />
+                <RecentItem key={row.key} row={row} clipped={clipped.has(row.key)} onOpen={(path) => {
+                opening.current = true
+                onOpen(path)
+              }} onAnimationEnd={onAnimationEnd} />
               ))}
             </ul>
           </ContextMenuTrigger>

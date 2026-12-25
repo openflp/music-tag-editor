@@ -1,5 +1,6 @@
 import { parentPort } from 'node:worker_threads'
-import { clampMaxFiles, type WriteJob, type WriteResult } from '@shared/types'
+import { clampMaxFiles, type WriteJob, type WriteResult, type WriteState } from '@shared/types'
+import { createWriteControl } from '../services/write-control'
 import { readTrack, readCoverOnly } from '../services/tag-io'
 import { runJobs } from '../services/run-jobs'
 import { readTracks } from '../services/library'
@@ -19,8 +20,10 @@ function emit(message: unknown): void {
   parentPort?.postMessage(message)
 }
 
+let control = createWriteControl()
+
 async function run(jobs: WriteJob[]): Promise<void> {
-  await runJobs(jobs, (event) => emit({ type: 'progress', ...event }), (result) => emit({ type: 'result', result }), (path, temp) => emit({ type: 'parked', path, temp }))
+  await runJobs(jobs, (event) => emit({ type: 'progress', ...event }), (result) => emit({ type: 'result', result }), (path, temp) => emit({ type: 'parked', path, temp }), () => control.gate(() => emit({ type: 'paused' })))
   emit({ type: 'done' })
 }
 
@@ -61,13 +64,13 @@ function runCovers(paths: string[]): void {
 function unwrap(payload: unknown): unknown {
   if (payload && typeof payload === 'object' && 'data' in payload) {
     const inner = (payload as { data?: unknown }).data
-    if (inner && typeof inner === 'object' && ('jobs' in inner || 'kind' in inner)) return inner
+    if (inner && typeof inner === 'object' && ('jobs' in inner || 'kind' in inner || 'control' in inner)) return inner
   }
   return payload
 }
 
 function accept(payload: unknown): void {
-  const data = unwrap(payload) as { jobs?: WriteJob[]; kind?: string; inputs?: unknown; paths?: unknown } | null
+  const data = unwrap(payload) as { jobs?: WriteJob[]; control?: WriteState; kind?: string; inputs?: unknown; paths?: unknown } | null
   if (data?.kind === 'read' && Array.isArray(data.inputs)) {
     const limit = clampMaxFiles((data as { limit?: unknown }).limit)
     void runRead(data.inputs.filter((item): item is string => typeof item === 'string'), limit)
@@ -82,10 +85,15 @@ function accept(payload: unknown): void {
     return
   }
   const jobs = data?.jobs
+  if (!jobs && data?.control) {
+    control.set(data.control)
+    return
+  }
   if (!Array.isArray(jobs)) {
     emit({ type: 'done' })
     return
   }
+  control = createWriteControl(data?.control)
   void run(jobs)
 }
 

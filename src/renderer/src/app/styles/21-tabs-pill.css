@@ -14,7 +14,7 @@
   gap: 2px;
   padding: 3px;
   background: var(--fill-1);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn-wrap);
   box-shadow: none;   /* без рамки: вкладки отделены только заливкой --fill-1 */
   overflow: hidden;
 }
@@ -22,7 +22,7 @@
 .editor .sheet > .sheet-tabs > .sheet-tab {
   flex: 1 1 0;
   height: 100%;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
   background: transparent;
   color: var(--muted);
   box-shadow: none;
@@ -47,7 +47,7 @@
 .editor .sheet > .sheet-tabs > .sheet-tab[data-state='active']:active,
 .editor .sheet > .sheet-tabs > .sheet-tab[data-active]:active { background: transparent; }
 
-.editor .sheet > .sheet-tabs .sheet-tab-more { height: 100%; border-radius: var(--r-pill); }
+.editor .sheet > .sheet-tabs .sheet-tab-more { height: 100%; border-radius: var(--r-btn); }
 
 /* ── Переключатель вида списка (список / дерево) над списком файлов ── */
 /* Панель инструментов плоского списка плавно раскрывается при переключении вида. В закрытом состоянии отрицательный
@@ -93,7 +93,7 @@
   gap: 2px;
   margin-left: auto;
   padding: 2px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn-wrap);
   background: var(--fill-1);
   box-shadow: none;   /* без рамки, как у вкладок редактора: только заливка --fill-1 */
 }
@@ -107,7 +107,7 @@
   bottom: 2px;
   left: 2px;
   width: 28px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
   background: var(--accent);
   translate: 0 0;
   transition: translate 320ms cubic-bezier(0.3, 1.25, 0.5, 1);
@@ -123,7 +123,7 @@
   width: 28px;
   height: 20px;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
   background: transparent;
   color: var(--muted);
   transition: background-color 160ms var(--ease-std), color 200ms var(--ease-std), scale 160ms var(--ease-panel);

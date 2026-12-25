@@ -1,5 +1,6 @@
 import type { WriteJob, WriteResult } from '@shared/types'
 import { recoverParked } from './run-jobs'
+import type { WriteControl } from './write-control'
 
 export interface WriterChild {
   on(event: 'message', listener: (message: WriterMessage) => void): unknown
@@ -12,6 +13,7 @@ export type WriterMessage =
   | { type: 'progress'; current: number; total: number; path: string }
   | { type: 'result'; result: WriteResult }
   | { type: 'parked'; path: string; temp: string }
+  | { type: 'paused' }
   | { type: 'done' }
 
 /** Писатель не начал ни одного файла: пакет можно безопасно записать другим способом. */
@@ -25,7 +27,8 @@ export function runWriteSession(
   child: WriterChild,
   jobs: WriteJob[],
   onProgress: (event: { current: number; total: number; path: string }) => void,
-  idleMs = 10 * 60 * 1000
+  idleMs = 10 * 60 * 1000,
+  control?: WriteControl
 ): Promise<WriteResult[]> {
   return new Promise((resolve, reject) => {
     const results: WriteResult[] = []
@@ -33,10 +36,12 @@ export function runWriteSession(
     let started = false
     let settled = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    let unsubscribe: (() => void) | undefined
     const finish = (failure?: string) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      unsubscribe?.()
       child.kill()
       if (failure && !started) {
         reject(new WriterNotStarted(failure))
@@ -66,13 +71,18 @@ export function runWriteSession(
       if (message.type === 'progress') {
         started = true
         onProgress(message)
-      } else if (message.type === 'parked') parked.set(message.path, message.temp)
+      } else if (message.type === 'paused') clearTimeout(timer) // пауза — не зависание
+      else if (message.type === 'parked') parked.set(message.path, message.temp)
       else if (message.type === 'result') results.push(message.result)
       else if (message.type === 'done') finish()
     })
     child.once('exit', () => finish('Процесс записи остановился'))
     arm()
-    child.postMessage({ jobs })
+    child.postMessage({ jobs, control: control?.state() ?? 'run' })
+    unsubscribe = control?.subscribe((state) => {
+      child.postMessage({ control: state })
+      if (state !== 'pause') arm()
+    })
   })
 }
 

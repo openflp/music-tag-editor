@@ -119,7 +119,8 @@ export function useTitleAnchor(): void {
       const limit = (panels ?? right)?.getBoundingClientRect().left ?? window.innerWidth
       const x = Math.max(floor, wanted)
       host.style.left = `${Math.round(x - center.getBoundingClientRect().left)}px`
-      host.style.maxWidth = `${Math.max(0, Math.round(limit - x - TITLE_GAP_PX))}px`
+      // Правый край задаётся отдельно от левого: затухание стоит у кнопок справа и не едет вместе с названием.
+      host.style.right = `${Math.round(center.getBoundingClientRect().right - limit + TITLE_GAP_PX)}px`
       host.dataset.placed = ''
     }
     const schedule = () => {
@@ -128,7 +129,7 @@ export function useTitleAnchor(): void {
     const observer = new ResizeObserver(schedule)
     let watched: (Element | null)[] = []
     const watch = () => {
-      const next = [document.querySelector('.editor'), document.getElementById('mte-titlebar-nav-host'), document.getElementById('mte-titlebar-panels-host'), document.getElementById(TITLE_HOST_ID)]
+      const next = [document.querySelector('.editor'), document.getElementById('mte-titlebar-nav-host'), document.getElementById('mte-titlebar-panels-host'), document.getElementById(TITLE_HOST_ID), document.getElementById(TITLEBAR_RIGHT_ID)]
       // Мутации DOM идут постоянно (виртуальные списки): наблюдателя трогаем, только если нужные узлы появились или заменились.
       if (next.length === watched.length && next.every((node, index) => node === watched[index])) return
       watched = next

@@ -55,19 +55,28 @@ export async function runJobs(
   jobs: WriteJob[],
   onProgress: (event: { current: number; total: number; path: string }) => void,
   emit: (result: WriteResult) => void,
-  park: Park = () => undefined
+  park: Park = () => undefined,
+  gate: () => Promise<boolean> = () => Promise.resolve(true)
 ): Promise<void> {
   const planned = orderWrites(jobs, process.platform)
   const total = jobs.length
   let current = 0
   const step = (path: string) => onProgress({ current: (current += 1), total, path })
+  const cancel = (job: WriteJob) => emit({ path: job.path, ok: false, code: 'cancelled', error: 'Сохранение отменено' })
   for (const job of planned.ready) {
+    if (!(await gate())) {
+      cancel(job)
+      continue
+    }
     step(job.path)
     emit(await writeTrack(job))
   }
+  // обмен именами неделим: пауза и отмена действуют только до его начала
   if (planned.swaps.length) {
-    for (const job of planned.swaps) step(job.path)
-    await writeSwap(planned.swaps, emit, park)
+    if (await gate()) {
+      for (const job of planned.swaps) step(job.path)
+      await writeSwap(planned.swaps, emit, park)
+    } else planned.swaps.forEach(cancel)
   }
   for (const job of planned.blocked) {
     step(job.path)

@@ -29,4 +29,15 @@ describe('restoreWindow', () => {
     const saved = { x: 2500, y: 50, width: 1200, height: 800, maximized: false }
     expect(restoreWindow(saved, [main], limits)).toEqual({ width: 1200, height: 800, maximized: false })
   })
+  it('centres a window whose title bar is off screen', () => {
+    for (const [x, y] of [[1915, 50], [100, 1030], [100, -500]]) {
+      const saved = { x: x!, y: y!, width: 1200, height: 800, maximized: false }
+      expect(restoreWindow(saved, [main], limits)).toEqual({ width: 1200, height: 800, maximized: false })
+    }
+  })
+
+  it('ignores broken saved bounds', () => {
+    const saved = { x: 'a', y: 0, width: 'b', height: 800, maximized: false } as never
+    expect(restoreWindow(saved, [main], limits)).toEqual({ width: 1120, height: 700, maximized: false })
+  })
 })

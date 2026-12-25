@@ -1,3 +1,4 @@
+import type { WriteState } from '@shared/types'
 import type { NameClean } from '@shared/filename'
 // Типы состояния редактора: строка списка (TrackVm), снимок отмены, уведомление и интерфейс стора.
 import type { CoverArt, HistoryMap, TagField, TrackTags, TrackTech } from '@shared/types'
@@ -68,6 +69,8 @@ export interface EditorState {
   saving: boolean
   progress: { current: number; total: number; path: string } | null
   writeErrors: { path: string; error: string; code?: string }[]
+  writeState: WriteState
+  setWriteState: (next: WriteState) => void
   undo: UndoSnap[]
   redo: UndoSnap[]
   fileMask: string
@@ -156,6 +159,7 @@ export interface EditorState {
   redoTo: (index: number) => void
   requestSave: (scope?: SaveScope) => Promise<void>
   excludeFromSave: (path: string) => void
+  revertFromSave: (paths: readonly string[]) => void
   confirmSave: () => void
   dismissSave: () => void
   requestReset: (scope?: SaveScope) => void

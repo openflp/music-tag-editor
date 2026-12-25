@@ -1,4 +1,5 @@
 // Меню заголовка окна (Файл, Правка, Вид и другие) и кнопка-меню.
+import { isLinux } from '@/shared/lib/platform'
 import { currentTrackPath } from '@/features/editor/model/helpers'
 import { useState } from 'react'
 import { Menubar, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarShortcut, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger } from '@/components/ui/menubar'
@@ -183,11 +184,13 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           {pack.selectAll}
           <MenuKey id="selectAll" />
         </MenubarItem>
-        <MenubarItem disabled={noSelection} onSelect={() => void copyTracks('files')}>
-          <CopyIcon />
-          {selectedCount > 1 ? pack.copyFiles : pack.copyFile}
-          <MenuKey id="copyFiles" />
-        </MenubarItem>
+        {isLinux ? null : (
+          <MenubarItem disabled={noSelection} onSelect={() => void copyTracks('files')}>
+            <CopyIcon />
+            {selectedCount > 1 ? pack.copyFiles : pack.copyFile}
+            <MenuKey id="copyFiles" />
+          </MenubarItem>
+        )}
         <MenubarItem disabled={noSelection} onSelect={() => void copyTracks('paths')}>
           <CopyIcon />
           {selectedCount > 1 ? pack.copyPaths : pack.copyPath}

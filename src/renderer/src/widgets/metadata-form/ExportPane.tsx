@@ -6,7 +6,7 @@ import { ToolbarActions } from './toolbar-actions'
 import { ToolbarGroup } from '@/shared/ui/toolbar-group'
 import type { ListKind, ListRow } from '@shared/export-lists'
 import { create } from 'zustand'
-import { BITRATES, FORMATS, LISTS, PRESETS, setExportPrefs, useExportPrefs, type Template } from '@/features/settings/export-prefs'
+import { LISTS, PRESETS, setExportPrefs, useExportPrefs, type Template } from '@/features/settings/export-prefs'
 import { NAME_TOKENS, fileName } from '@shared/filename'
 import type { Pack } from '@shared/i18n'
 import { Input } from '@/components/ui/input'
@@ -15,7 +15,7 @@ import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Menu, Picker } from '@/shared/ui/picker'
 import { useEditor } from '@/features/editor/model/store'
 import { useI18n } from '@/shared/i18n'
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FolderOpenIcon, ImageIcon, Loader2Icon, PencilIcon, PlusIcon, RefreshIcon, SaveIcon, CloseIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FolderOpenIcon, ImageIcon, Loader2Icon, PencilIcon, PlusIcon, SaveIcon, CloseIcon, RestoreIcon, TrashIcon } from '@/shared/ui/icons'
 
 const TOKEN_KEY: Record<string, keyof Pack> = {
   '%artist%': 'fieldArtist',
@@ -36,9 +36,6 @@ function tokenLabel(pack: Pack, token: string): string {
   return typeof value === 'string' ? value : token
 }
 
-// состояние конвертации живёт вне компонента: переключение вкладки не сбрасывает крутилку и не даёт запустить второй раз
-type Phase = 'idle' | 'busy' | 'done'
-const usePhase = create<{ phase: Phase }>(() => ({ phase: 'idle' }))
 // какой шаблон открыт: чтобы правки можно было сохранить обратно в него
 const useActive = create<{ active: string }>(() => ({ active: '' }))
 
@@ -86,8 +83,8 @@ function TemplateButton({ hint, onClick, onLeave, disabled, danger, children }: 
 // настройки архива живут, пока открыто приложение; busy не даёт запустить второй раз
 const useZip = create<{ folders: boolean; images: boolean; playlist: boolean; busy: boolean }>(() => ({ folders: true, images: true, playlist: false, busy: false }))
 
-type SectionId = 'rename' | 'export' | 'zip' | 'convert'
-const IDS: SectionId[] = ['rename', 'export', 'zip', 'convert']
+type SectionId = 'rename' | 'export' | 'zip'
+const IDS: SectionId[] = ['rename', 'export', 'zip']
 export function ExportPane({ disabled }: { disabled: boolean }) {
   const { pack, locale } = useI18n()
   const fileMask = useEditor((state) => state.fileMask)
@@ -101,10 +98,8 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
   const pickFileDir = useEditor((state) => state.pickFileDir)
   const toggleClean = useEditor((state) => state.toggleClean)
   const notify = useEditor((state) => state.notify)
-  const { templates, format, bitrate, listKind, selectedOnly: onlySelected, coverName } = useExportPrefs()
-  const phase = usePhase((state) => state.phase)
+  const { templates, listKind, selectedOnly: onlySelected, coverName } = useExportPrefs()
   const zip = useZip()
-  const converting = phase === 'busy'
   const active = useActive((state) => state.active)
   // null — поле имени скрыто
   const [naming, setNaming] = useState<'create' | 'rename' | null>(null)
@@ -196,26 +191,6 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
     useZip.setState({ busy: false })
   }
 
-  const convert = async () => {
-    if (usePhase.getState().phase === 'busy') return
-    usePhase.setState({ phase: 'busy' })
-    let ok = false
-    await run(async () => {
-      const { done, failed, missing } = await window.musicTagEditor.convert(picked.map((track) => track.path), format, bitrate)
-      if (missing) {
-        notify({ kind: 'err', text: pack.uiFFmpegNotFoundInstallIt })
-        return null
-      }
-      const text = fill(pack.uiConvertedFailed, done, failed)
-      ok = !failed
-      if (ok) return text
-      notify({ kind: 'err', text })
-      return null
-    })
-    usePhase.setState({ phase: ok ? 'done' : 'idle' })
-    if (ok) window.setTimeout(() => { if (usePhase.getState().phase === 'done') usePhase.setState({ phase: 'idle' }) }, 1800)
-  }
-
   const all = [
     ...PRESETS.map((item, index) => ({ ...item, value: `preset:${index}`, label: item.name })),
     ...templates.map((item) => ({ ...item, value: `user:${item.name}`, label: `★ ${item.name}` }))
@@ -237,7 +212,6 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
     useActive.setState({ active: `user:${typed}` })
     closeName()
   }
-  const lossless = format === 'flac' || format === 'wav'
 
   const clean = (id: (typeof fileClean)[number], label: string, on: string) => (
     <Row label={label}>
@@ -392,38 +366,9 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
           <Action icon={zip.busy ? <Loader2Icon className="st-spin" /> : <DownloadIcon />} label={zip.busy ? pack.uiPacking : `${pack.uiCreateZIP} · ${picked.length}`} hint={pack.uiFilesAreReadFromDisk} primary disabled={none || saving || zip.busy} onClick={() => void archive()} />
         </div>
       </>
-    ),
-    convert: (
-      <>
-              <Row label={pack.uiFormat}>
-                <Picker label={pack.uiFormat} value={format} disabled={converting} items={FORMATS.map((id) => ({ value: id, label: id.toUpperCase() }))} onChange={(value) => setExportPrefs({ format: value })} />
-              </Row>
-              <Row label={pack.uiBitrate}>
-                <Picker
-                  label={pack.uiBitrate}
-                  value={lossless ? '' : String(bitrate)}
-                  placeholder={pack.uiLossless}
-                  disabled={converting || lossless}
-                  items={BITRATES.map((value) => ({ value: String(value), label: `${value} ${pack.uiKbps}` }))}
-                  onChange={(value) => setExportPrefs({ bitrate: Number(value) })}
-                />
-              </Row>
-              <div className="st-actions export-actions">
-                <Hint label={pack.uiCreateCopiesInTheChosen} side="top">
-            <button type="button" className="btn primary export-convert" disabled={none || saving || converting} aria-busy={converting} onClick={() => void convert()}>
-              <span className="state-swap" aria-hidden="true">
-                <span className={phase === 'idle' ? 'on' : undefined}><RefreshIcon /></span>
-                <span className={converting ? 'on' : undefined}><Loader2Icon className="st-spin" /></span>
-                <span className={phase === 'done' ? 'on' : undefined}><CheckIcon /></span>
-              </span>
-              <span aria-live="polite">{converting ? pack.uiConverting : phase === 'done' ? pack.uiDone : `${pack.uiConvert} · ${picked.length}`}</span>
-            </button>
-          </Hint>
-        </div>
-      </>
     )
   }
-  const titles: Record<SectionId, string> = { rename: pack.uiRenaming, export: pack.uiExportFiles, convert: pack.uiConverter, zip: pack.uiZIPArchive }
+  const titles: Record<SectionId, string> = { rename: pack.uiRenaming, export: pack.uiExportFiles, zip: pack.uiZIPArchive }
 
   return (
     <div className="info-pane">

@@ -2,7 +2,7 @@ import type { LocaleId } from '@shared/i18n'
 import type { LanguagePack } from '@shared/language-pack'
 import type { ReleaseInfo } from '@shared/update'
 import type { StoredRhythm } from '@shared/analysis'
-import type { AppSettings, AppSettingsSnapshot, CoverArt, HistoryMap, MenuCommand, NativeShortcuts, ProgressEvent, TrackSnapshot, WriteJob, WriteResult } from '@shared/types'
+import type { AppSettings, AppSettingsSnapshot, CoverArt, HistoryMap, MenuCommand, NativeShortcuts, ProgressEvent, TrackSnapshot, WriteJob, WriteState, WriteResult } from '@shared/types'
 
 export interface MusicApi {
   platform: NodeJS.Platform
@@ -20,7 +20,8 @@ export interface MusicApi {
   readCovers: (paths: string[]) => Promise<{ path: string; cover: CoverArt | null }[]>
   onTrackBatch: (callback: (tracks: TrackSnapshot[]) => void) => () => void
   onTrackEnd: (callback: (id: string) => void) => () => void
-  writeTags: (jobs: WriteJob[]) => Promise<WriteResult[]>
+  writeTags: (jobs: WriteJob[], state?: WriteState) => Promise<WriteResult[]>
+  writeControl: (state: WriteState) => Promise<void>
   getPathForFile: (file: File) => string
   onProgress: (callback: (event: ProgressEvent) => void) => () => void
   openCover: () => Promise<CoverArt | null>
@@ -34,7 +35,6 @@ export interface MusicApi {
   copyFiles: (paths: string[]) => Promise<void>
   saveList(kind: import('@shared/export-lists').ListKind, rows: import('@shared/export-lists').ListRow[]): Promise<boolean>
   saveZip(rows: import('@shared/export-lists').ListRow[], options: { folders: boolean; images: boolean; playlist: boolean }): Promise<{ files: number; failed: number } | null>
-  convert(paths: string[], format: string, bitrate: number): Promise<{ done: number; failed: number; missing: boolean }>
   saveFolderCovers(paths: string[], name?: string): Promise<{ saved: number; skipped: number }>
   copyText: (text: string) => Promise<void>
   revealPath: (path: string) => Promise<void>

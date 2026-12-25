@@ -137,8 +137,6 @@
   height: auto;
 }
 
-.player.is-compact .player-volume .player-bar-thumb { top: 100%; left: 50%; }
-
 /* Вертикальный range: низ — минимум, верх — максимум. */
 .player.is-compact .player-volume .player-bar input[type='range'] {
   writing-mode: vertical-lr;
@@ -183,8 +181,8 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  /* На ступень светлее полосы (--panel): иначе квадрат без обложки сливается с фоном. */
-  background: var(--card);
+  /* Как пустая обложка во вкладке «Основное» (.cover-art). */
+  background: linear-gradient(145deg, var(--track), var(--surface));
   border-radius: var(--r-item);
 }
 
@@ -249,7 +247,7 @@
 .player-skip,
 .player-play,
 .player-aux {
-  border-radius: var(--r-pill);
+  border-radius: var(--r-btn);
 }
 
 .player-aux { width: 28px; height: 28px; }
@@ -260,11 +258,7 @@
 .player-skip {
   width: 28px;
   height: 28px;
-  background: transparent;
-  color: var(--text);
 }
-
-.player-skip:hover { background: var(--fill-2); color: var(--text); }
 
 .player-skip:focus,
 .player-play:focus,
@@ -277,20 +271,15 @@
   outline-offset: var(--focus-offset);
 }
 
+/* Переключение треков и play того же цвета, что «Перемешать» и «Повтор»: цвет и наведение берутся из .icon-btn. */
 .player-play {
   width: 30px;
   height: 30px;
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
-.player-play:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
-.player-play.on { background: var(--accent); color: var(--on-accent); }
-
-/* Состояние disabled: внешний вид не изменяется при наведении (переопределяет .icon-btn:disabled:hover и .player-play:hover). */
-
-.player .player-play:disabled,
-.player .player-play:disabled:hover { background: var(--accent); color: var(--on-accent); }
+/* .icon-btn.on подсвечивает нажатую кнопку; у играющего трека она остаётся обычной. */
+.player-play.on { background: transparent; color: var(--muted); }
+.player-play.on:hover { background: var(--line); color: var(--text); }
 
 .player-seek {
   flex: 1 1 auto;
@@ -332,34 +321,9 @@
   display: block;
   width: 0;
   height: 100%;
+  /* скруглён и конец активной линии, не только край дорожки */
+  border-radius: inherit;
   background: var(--link);
-}
-
-.player-bar-thumb {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--text);
-  opacity: 1;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  transition: width 140ms ease, height 140ms ease, background 140ms ease;
-  will-change: left;
-}
-
-.player-bar-thumb[data-zero='1'] { opacity: 0; }
-
-.player-bar:hover .player-bar-thumb,
-.player-bar.hot .player-bar-thumb,
-.player-volume.hot .player-bar-thumb,
-.player-bar:has(input:focus-visible) .player-bar-thumb {
-  width: 10px;
-  height: 10px;
-  background: var(--player-thumb);
-  opacity: 1;
 }
 
 .player-bar input[type='range'] {

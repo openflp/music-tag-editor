@@ -147,7 +147,9 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 
 #mte-titlebar-title-host:not([data-placed]) { visibility: hidden; }
 
-#mte-titlebar-title-host .head-title-row { min-width: 0; max-width: 100%; }
+#mte-titlebar-title-host .head-title-row { flex: 1; min-width: 0; max-width: 100%; }
+/* Название занимает всё место до кнопок справа: край затухания всегда там же. */
+#mte-titlebar-title-host .head-title-row > .head-title { flex: 1 1 0; min-width: 0; }
 
 #mte-titlebar-title-host .head-title {
   font-size: var(--fs-md);
@@ -183,10 +185,17 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 /* Комментарий и текст песни: системные ползунок и ручка скрыты, вместо них наши (ScrollTextarea). */
 .fld .scroll-area { display: flex; flex: 1; min-width: 0; }
 .fld .scroll-area textarea::-webkit-scrollbar { display: none; }
-.editor .fld.area .scroll-area > .cmd-rail-y { top: 2px; right: 0; bottom: 18px; }
-.scroll-area-resize { position: absolute; right: 2px; bottom: 2px; display: grid; width: 16px; height: 16px; place-items: center; color: var(--muted); cursor: ns-resize; touch-action: none; }
-.scroll-area-resize:hover { color: var(--text); }
-.scroll-area-resize svg { width: 12px; height: 12px; }
+.editor .fld.area .scroll-area > .cmd-rail-y { top: 2px; right: 0; bottom: 10px; }
+/* Тени у краёв, как в окне ошибки: мягкое затухание в цвет поля, без линии. */
+.editor .fld.area .scroll-area > .cmd-edge { height: 16px; }
+.editor .fld.area .scroll-area > .cmd-edge.top { background: linear-gradient(var(--st-field), transparent); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
+.editor .fld.area .scroll-area > .cmd-edge.bottom { background: linear-gradient(transparent, var(--st-field)); border-radius: 0 0 var(--r-ctl) var(--r-ctl); }
+.editor .fld.area:hover:not(:focus-within) .scroll-area > .cmd-edge.top { background: linear-gradient(var(--st-field-hover), transparent); }
+.editor .fld.area:hover:not(:focus-within) .scroll-area > .cmd-edge.bottom { background: linear-gradient(transparent, var(--st-field-hover)); }
+/* Растягивание за всю нижнюю границу; черта по центру подсказывает, что поле можно тянуть. */
+.scroll-area-resize { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; display: grid; height: 10px; place-items: center; cursor: ns-resize; touch-action: none; }
+.scroll-area-resize::after { content: ""; width: 28px; height: 3px; border-radius: var(--r-pill); background: var(--fill-3); }
+.scroll-area-resize:hover::after, .scroll-area-resize:active::after { background: var(--muted); }
 .editor .main-pane .tag-grid .form-row.cover-row { align-items: start; }
 .cover-value { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: min(160px, 100%); min-width: 0; }
 .cover-thumb-btn { display: grid; flex: none; place-items: center; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; color: var(--muted); background: var(--fill-2); border: 0; border-radius: var(--r-item); }
@@ -195,11 +204,11 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 /* Кнопки обложки: те же размеры и акцентная скользящая «таблетка», что у переключателя «список / дерево».
    Это действия, а не режим, поэтому таблетка видна только под кнопкой с курсором или фокусом. */
 .cover-actions { align-self: center; }
-.pill-group { position: relative; display: flex; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: var(--fill-1); }
-.pill-group::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: 28px; border-radius: var(--r-pill); background: var(--accent); opacity: 0; translate: var(--pill-x, 0) 0; transition: opacity 160ms ease; }
+.pill-group { position: relative; display: flex; gap: 2px; padding: 2px; border-radius: var(--r-btn-wrap); background: var(--fill-1); }
+.pill-group::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: 28px; border-radius: var(--r-btn); background: var(--accent); opacity: 0; translate: var(--pill-x, 0) 0; transition: opacity 160ms ease; }
 .pill-group[data-on]::before { opacity: 1; }
 .pill-group[data-slide]::before { transition: translate 260ms var(--ease-panel), opacity 160ms ease; }
-.cover-action { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 20px; padding: 0; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
+.cover-action { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 20px; padding: 0; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
 .cover-action:not(:disabled):is(:hover, :focus-visible) { color: var(--on-accent); }
 .cover-action:not(:disabled):active { scale: 0.92; }
 .cover-action:focus-visible { outline: none; }
@@ -221,7 +230,7 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .track-head.with-toolbar .head-copy { flex: none; width: 100%; }
 .track-head.with-toolbar .head-actions .icon-btn { width: 24px; height: 24px; }
 .track-head.with-toolbar .head-actions svg { width: 16px; height: 16px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; font-size: var(--fs-sm); color: inherit; border-radius: var(--r-sm); }
+.tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; font-size: var(--fs-sm); color: inherit; border-radius: var(--r-btn); }
 .tool-btn:hover:enabled { background: var(--fill-1); }
 .tool-btn.accent { color: var(--on-accent); background: var(--accent); }
 .tool-btn.accent:hover:enabled { background: var(--accent-hover); }

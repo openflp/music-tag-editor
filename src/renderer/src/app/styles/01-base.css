@@ -69,3 +69,30 @@ textarea {
 .folder-lead,
 .hist-mark,
 .command-glass .cmd-mark { display: grid; flex: none; width: 16px; height: 16px; place-items: center; }
+
+/* Запуск окна (shared/lib/boot.ts): элементы встают на место невидимыми и без переходов. */
+html[data-boot] .workspace > :is(.sidebar, .editor) > * { opacity: 0; }
+html[data-boot] *,
+html[data-boot] *::before,
+html[data-boot] *::after { transition: none !important; }
+
+/* Содержимое заголовка окна расставляется скриптом: пока оно встаёт на место, его не видно.
+   Фон заголовка и системные кнопки окна видны всегда. */
+html[data-boot] :is([id^='mte-titlebar-'][id$='-host'], .cet-menubar) { opacity: 0; }
+html:not([data-boot]) :is([id^='mte-titlebar-'][id$='-host'], .cet-menubar) { animation: boot-fade 260ms ease backwards; }
+@keyframes boot-fade {
+  from { opacity: 0; }
+}
+
+/* Проявляется только содержимое: сами блоки с фоном видны всегда, иначе карточка редактора (--bg)
+   на подложке (--panel) на глазах меняет цвет.
+   Первый показ: фон заголовка виден сразу, затем мягко проявляются боковая панель и чуть позже редактор.
+   Анимируется translate, а не transform: он не спорит с transform из раскладки. */
+html:not([data-boot]) .workspace > .sidebar > * { animation: boot-in 420ms var(--ease-panel) backwards; }
+html:not([data-boot]) .workspace > .editor > * { animation: boot-in 420ms var(--ease-panel) 80ms backwards; }
+@keyframes boot-in {
+  from { opacity: 0; translate: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-boot]) .workspace > :is(.sidebar, .editor) > * { animation: none; }
+}

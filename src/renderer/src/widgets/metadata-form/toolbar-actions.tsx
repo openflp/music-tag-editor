@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
+import { isLinux } from '@/shared/lib/platform'
 import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { createPortal } from 'react-dom'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -69,7 +70,7 @@ function useFileActions(): ToolbarAction[] {
   const many = picked.length > 1
   const off = saving || picked.length === 0
   return [
-    { label: many ? pack.copyFiles : pack.copyFile, Icon: CopyIcon, disabled: off, run: () => void copyTracks('files') },
+    ...(isLinux ? [] : [{ label: many ? pack.copyFiles : pack.copyFile, Icon: CopyIcon, disabled: off, run: () => void copyTracks('files') }]),
     { label: many ? pack.copyPaths : pack.copyPath, Icon: CopyIcon, disabled: off, run: () => void copyTracks('paths') },
     {
       label: many ? pack.removeMany : pack.removeOne,

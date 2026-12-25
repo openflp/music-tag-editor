@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { camelotOf } from '@shared/key'
-import { initialKeyOf, partsOf, roundBpm, snapBpm, type AnalysisResult, type StoredRhythm } from '@shared/analysis'
+import { ANALYSIS_MAX_SEC, initialKeyOf, isDecodable, partsOf, roundBpm, snapBpm, type AnalysisResult, type StoredRhythm } from '@shared/analysis'
 import { getPack } from '@/shared/i18n'
 import { useEditor } from '@/features/editor/model/store'
-import { monoSlice, readAudioBytes } from './decode'
+import { withSamples } from './decode'
 import { analyzeSamples, measureTuning } from './worker-client'
 
 export interface AudioAnalysisState {
@@ -49,18 +49,28 @@ interface Loaded {
   needsTuning: boolean
 }
 
-async function loadAnalysis(filePath: string): Promise<Loaded> {
-  const stored = await window.musicTagEditor.readRhythm(filePath)
-  if (stored.bpm && stored.bpm > 0 && stored.initialKey.trim()) {
-    return { result: fromTags(stored.bpm, stored.initialKey.trim()), needsTuning: true }
-  }
-  const samples = await monoSlice(await readAudioBytes(filePath))
-  return { result: withDetected(stored, await analyzeSamples(samples)), needsTuning: false }
+/** Причина, по которой файл не анализируется; её текст показывается в панели. */
+class Skipped extends Error {}
+
+function skipReason(filePath: string): string | null {
+  if (!isDecodable(filePath)) return getPack().rhythmUnsupported
+  const track = useEditor.getState().tracks.find((item) => item.path === filePath)
+  return (track?.tech.durationMs ?? 0) > ANALYSIS_MAX_SEC * 1000 ? getPack().rhythmTooLong : null
 }
 
-async function loadTuning(filePath: string): Promise<number | null> {
-  const samples = await monoSlice(await readAudioBytes(filePath))
-  return (await measureTuning(samples)).detune
+async function loadAnalysis(filePath: string, signal: AbortSignal): Promise<Loaded> {
+  const stored = await window.musicTagEditor.readRhythm(filePath)
+  const skip = skipReason(filePath)
+  if (stored.bpm && stored.bpm > 0 && stored.initialKey.trim()) {
+    return { result: fromTags(stored.bpm, stored.initialKey.trim()), needsTuning: !skip }
+  }
+  if (skip) throw new Skipped(skip)
+  const detected = await withSamples(filePath, signal, analyzeSamples)
+  return { result: withDetected(stored, detected), needsTuning: false }
+}
+
+async function loadTuning(filePath: string, signal: AbortSignal): Promise<number | null> {
+  return (await withSamples(filePath, signal, measureTuning)).detune
 }
 
 export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
@@ -80,25 +90,26 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
       return
     }
     let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
     setTuning(false)
     setError(null)
     setResult(null)
     setSaving(false)
-    void loadAnalysis(filePath).then(
+    void loadAnalysis(filePath, controller.signal).then(
       ({ result: next, needsTuning }) => {
         if (cancelled) return
         setResult(next)
         setLoading(false)
         if (needsTuning) {
           setTuning(true)
-          void loadTuning(filePath)
+          void loadTuning(filePath, controller.signal)
             .then(
               (detune) => {
                 if (!cancelled) setResult((prev) => (prev ? { ...prev, detune } : prev))
               },
               (reason: unknown) => {
-                console.error(reason)
+                if (!cancelled) console.error(reason)
                 if (!cancelled) setResult((prev) => (prev ? { ...prev, detune: null } : prev))
               }
             )
@@ -112,14 +123,15 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
         }
       },
       (reason: unknown) => {
-        console.error(reason)
         if (cancelled) return
-        setError(getPack().rhythmFail)
+        if (!(reason instanceof Skipped)) console.error(reason)
+        setError(reason instanceof Skipped ? reason.message : getPack().rhythmFail)
         setLoading(false)
       }
     )
     return () => {
       cancelled = true
+      controller.abort()
     }
   }, [filePath, noteRhythm])
 

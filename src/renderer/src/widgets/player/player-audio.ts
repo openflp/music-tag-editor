@@ -132,17 +132,12 @@ export function nextPath(from: string, shuffled: boolean): string | null {
   return order[(index < 0 ? 0 : index + 1) % order.length] ?? null
 }
 
-export function paintBar(fill: HTMLSpanElement | null, thumb: HTMLSpanElement | null, ratio: number) {
+export function paintBar(fill: HTMLSpanElement | null, ratio: number) {
   const clamped = Math.min(1, Math.max(0, ratio))
   const zero = clamped === 0
   if (fill) {
     fill.style.removeProperty('transform')
     fill.style.width = zero ? '0px' : `${clamped * 100}%`
-  }
-  if (thumb) {
-    thumb.style.left = `${clamped * 100}%`
-    const mark = zero ? '1' : '0'
-    if (thumb.dataset.zero !== mark) thumb.dataset.zero = mark
   }
 }
 
