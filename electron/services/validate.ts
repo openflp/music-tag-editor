@@ -3,7 +3,7 @@ import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { EXTRA_TAGS } from '@shared/extra-tags'
 import { releasePageUrl } from '@shared/update'
-import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, RELEASES_URL, REPOSITORY_URL, UI_SCALES, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob, type WriteResult } from '@shared/types'
+import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MAX_TEXT_CHARS, RELEASES_URL, REPOSITORY_URL, UI_SCALES, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob, type WriteResult } from '@shared/types'
 import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
 
@@ -142,7 +142,7 @@ function assertOptionalNumber(value: unknown, label: string): void {
   }
 }
 
-function assertOptionalString(value: unknown, label: string, max = 4000): void {
+function assertOptionalString(value: unknown, label: string, max = MAX_TEXT_CHARS): void {
   if (value === undefined) return
   if (typeof value !== 'string' || value.length > max) throw new InputError(`Поле «${label}» слишком длинное`)
 }

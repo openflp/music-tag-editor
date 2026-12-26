@@ -19,6 +19,12 @@ export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as co
 
 export const MAX_COVER_BYTES = 8 * 1024 * 1024
 export const MAX_LYRICS_CHARS = 100_000
+export const MAX_TEXT_CHARS = 4000
+
+/** Предел длины значения: более длинное изменённое значение отклоняется при записи. */
+export function textWarningLimit(field: string): number {
+  return field === 'lyrics' ? MAX_LYRICS_CHARS : MAX_TEXT_CHARS
+}
 export const MAX_FILES = 5000
 export const MAX_FILES_CAP = 100_000
 

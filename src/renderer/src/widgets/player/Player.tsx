@@ -6,7 +6,8 @@ import { CoverIcon, PlayerPauseIcon as PauseIcon, PlayerPlayIcon as PlayIcon, Re
 import { useTrackCover } from '@/widgets/metadata-form/cover-actions'
 import { getPrefs, setPlayerVolume } from '@/features/settings/prefs'
 import { getPack, useI18n } from '@/shared/i18n'
-import { Envelope, RepeatMode, SEEK_KEYS, blurUnlessKeyboard, makeEnvelope, nextPath, paintBar } from './player-audio'
+import { Envelope, RepeatMode, SEEK_KEYS, blurUnlessKeyboard, makeEnvelope, nextPath, paintBar, playableOrder } from './player-audio'
+import { emptyShuffle, shuffleBack, shuffleNext, shuffleVisit } from './shuffle'
 import { PlayerSound, setOutput } from './player-sound'
 
 // Компактный режим: при узком редакторе (боковые панели растянуты) перемотка уходит на вторую строку.
@@ -175,6 +176,7 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
   const [playing, setPlaying] = useState(false)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('off')
+  const shuffleRef = useRef(emptyShuffle())
   const [volume, setVolume] = useState(() => {
     const prefs = getPrefs()
     return prefs.rememberVolume ? prefs.volume : 80
@@ -350,7 +352,12 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
           restart()
           return
         }
-        const next = repeat === 'all' || shuffle ? nextPath(currentPath, shuffle) : null
+        let next: string | null = null
+        if (shuffle) {
+          const picked = shuffleNext(shuffleRef.current, playableOrder(), currentPath, repeat === 'all')
+          shuffleRef.current = picked.state
+          next = picked.path
+        } else if (repeat === 'all') next = nextPath(currentPath)
         if (next && next !== currentPath) {
           advanceRef.current = true
           select(next, 'single')
@@ -403,6 +410,12 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
     keepRef.current = true
     setPlaying(true)
   }, [playCommand, currentPath, sound])
+
+  // Круг перемешивания живёт, пока режим включён; всё, что играло, считается сыгранным.
+  useEffect(() => {
+    if (!shuffle) shuffleRef.current = emptyShuffle()
+    else if (playing && currentPath) shuffleRef.current = shuffleVisit(shuffleRef.current, currentPath)
+  }, [shuffle, playing, currentPath])
 
   useEffect(() => {
     const path = playing && currentPath ? currentPath : null
@@ -485,8 +498,13 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
 
   const step = (direction: 1 | -1) => {
     const before = currentPath
-    if (shuffle && direction === 1) {
-      const next = before ? nextPath(before, true) : null
+    if (shuffle) {
+      if (!before) return
+      const picked = direction === 1
+        ? shuffleNext(shuffleRef.current, playableOrder(), before, repeat === 'all')
+        : shuffleBack(shuffleRef.current, playableOrder(), before)
+      shuffleRef.current = picked.state
+      const next = picked.path
       if (!next || next === before) return
       if (playing) advanceRef.current = true
       select(next, 'single')

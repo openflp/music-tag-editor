@@ -287,39 +287,35 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: #ffffff;
+  --bg: #fff;
   --panel: #eef0f5;
   --card: #f6f7fa;
   --settings-search-bg: var(--settings-field-bg); /* в светлой теме поиск того же цвета, что остальные поля настроек */
-  --pop: #ffffff;
+  --pop: #fff;
   --hover-solid: #e8ebf2;
   --card-hover: #eef0f5;    /* темнее карточки: белый --pop здесь выглядел бы засветом */
   --gray-1: #e2e5ec;
   --gray-2: #e9ebf1;
   --gray-3: #dde0e9;
   --gray-4: #c3c8d5;
-
   --text: #191c24;
   --text-2: rgb(20 25 40 / 0.84);
   --muted: rgb(20 25 40 / 0.72);
   --faint: rgb(20 25 40 / 0.64);
-
   --line: rgb(20 30 60 / 0.09);
   --line-active: rgb(20 30 60 / 0.38);
   --hairline-strong: rgb(20 30 60 / 0.16);
   --fill-1: rgb(20 30 60 / 0.045);
   --fill-2: rgb(20 30 60 / 0.08);
   --fill-3: rgb(20 30 60 / 0.12);
-
   --accent: #1a66b3;
   --accent-hover: #155a9f;
-  --on-accent: #ffffff;
+  --on-accent: #fff;
   --on-accent-2: rgb(255 255 255 / 0.92);
   --link: #1462ae;
   --link-hover: #0d4a86;
   --link-rgb: 20 98 174;
   --focus: rgb(20 98 174 / 0.28);
-
   --danger: #c22b33;
   --danger-bg-soft: rgb(194 43 51 / 0.05);
   --danger-bg: rgb(194 43 51 / 0.1);
@@ -328,7 +324,6 @@
   --danger-strike: rgb(194 43 51 / 0.55);
   --ok: #0c7a48;
   --ok-bg: rgb(12 122 72 / 0.1);
-
   --thumb-bg: rgb(20 30 60 / 0.2);
   --thumb-bg-hot: rgb(20 30 60 / 0.34);
   --edge-shade: rgb(30 40 70 / 0.1);
@@ -346,7 +341,6 @@
   --glyph-bg: rgb(20 30 60 / 0.08);
   --grip: rgb(20 30 60 / 0.22);
   --fill-flash: rgb(20 30 60 / 0.14);
-
   --mix-ink: #000;
   --knob-shadow: 0 1px 3px rgb(20 30 60 / 0.4);
 }

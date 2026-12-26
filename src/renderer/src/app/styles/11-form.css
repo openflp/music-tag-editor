@@ -668,3 +668,6 @@
   padding: 4px 8px;
   color: var(--text-3);
 }
+
+/* Значение длиннее, чем принимает запись. */
+.form-warning { grid-column: 2 / -1; margin: 4px 0 0; color: var(--danger); font-size: var(--fs-sm); line-height: 16px; }

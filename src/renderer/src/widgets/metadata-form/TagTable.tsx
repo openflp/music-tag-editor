@@ -5,20 +5,11 @@ import { ToolbarActions } from './toolbar-actions'
 import { Section, useSections } from './sections'
 import { ChevronDownIcon, ChevronRightIcon, CopyIcon, RestoreIcon } from '@/shared/ui/icons'
 import { CompositeField, IndexRow, NumberField } from './fields'
-import { EXTRA_TAGS } from '@shared/extra-tags'
+import { EXTRA_TAGS, UNSUPPORTED } from '@shared/extra-tags'
+import { textWarningLimit } from '@shared/types'
 import { extraLabel } from '@shared/field-labels'
 import type { TagField } from '@shared/types'
 import { getPack, useI18n } from '@/shared/i18n'
-
-// Что не сохраняется в контейнере (проверено записью и повторным чтением через node-taglib-sharp)
-const UNSUPPORTED: Record<string, string> = {
-  '.mp3': 'performersRole',
-  '.wav': 'performersRole',
-  '.aac': 'titleSort performersSort albumSort performersRole',
-  '.aif': 'titleSort performersSort albumSort albumArtistsSort composersSort performersRole',
-  '.aiff': 'titleSort performersSort albumSort albumArtistsSort composersSort performersRole',
-  '.wma': 'remixedBy publisher isrc initialKey composersSort performersRole musicBrainzReleaseArtistId amazonId'
-}
 
 export type TagRow =
   | { kind: 'text' | 'long'; field: TagField; label: string; value: string; mixed: boolean; getOptions?: () => { value: string; count: number }[]; history?: string[] }
@@ -106,6 +97,7 @@ export function TagTable({ cover, rows, formats, disabled, onChange }: Props) {
               key={row.field}
               label={bad.length ? `${row.label} *` : row.label}
               note={bad.length ? `${pack.notSavedIn} ${bad.join(', ')}` : undefined}
+              warning={row.value.length > textWarningLimit(row.field) ? pack.textTooLong(row.value.length, textWarningLimit(row.field)) : undefined}
               value={row.value}
               mixed={row.mixed}
               disabled={disabled || off}

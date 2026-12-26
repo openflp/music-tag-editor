@@ -13,10 +13,23 @@ import { useEditor } from '../model/store'
 
 const WHILE_SAVING: ReadonlySet<string> = new Set(['zoomIn', 'zoomOut', 'zoomReset', 'fullscreen', 'alwaysOnTop', 'quit'])
 
+// Под открытыми настройками остаются вид окна, выход и то, что не трогает список и теги.
+const WHILE_SETTINGS: ReadonlySet<string> = new Set([...WHILE_SAVING, 'settings', 'helpShortcuts', 'github', 'report', 'toggleSidebar', 'togglePlayer', 'formatBadges'])
+
+export function settingsOpen(): boolean {
+  return typeof document !== 'undefined' && document.querySelector('.settings-window[data-state="open"]') !== null
+}
+
+/** Действует ли команда сейчас: по этому же правилу палитра прячет недоступное. */
+export function commandAllowed(command: string): boolean {
+  if (isLocked(useEditor.getState()) && !WHILE_SAVING.has(command)) return false
+  return !settingsOpen() || WHILE_SETTINGS.has(command)
+}
+
 export function runMenuCommand(command: MenuCommand): void {
   const state = useEditor.getState()
-  // Пока идёт запись или открыто окно подтверждения, работают только вид окна и выход.
-  if (isLocked(state) && !WHILE_SAVING.has(command)) return
+  // Пока идёт запись или открыто окно подтверждения, работают только вид окна и выход; под настройками список не меняется.
+  if (!commandAllowed(command)) return
   // пока набирают имя, команды меню не уводят выделение и не убирают файл
   if (state.renaming && ['prev', 'next', 'fileBack', 'fileForward', 'remove'].includes(command)) return
   switch (command) {
@@ -190,7 +203,7 @@ export function useEditorBindings(): void {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (isLocked(useEditor.getState())) {
+      if (isLocked(useEditor.getState()) || settingsOpen()) {
         const command = appShortcut(event)
         if (command) {
           event.preventDefault()

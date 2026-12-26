@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { currentTrackPath } from '@/features/editor/model/helpers'
+import { currentTrackPath, isLocked } from '@/features/editor/model/helpers'
 import type { ReactNode } from 'react'
 import { useEditor } from '@/features/editor/model/store'
-import { runMenuCommand } from '@/features/editor/lib/use-bindings'
+import { commandAllowed, runMenuCommand } from '@/features/editor/lib/use-bindings'
 import { openQuickPick } from './quick-pick'
 import { openLayoutPicker } from './layout-picker'
 import type { MenuCommand } from '@shared/types'
@@ -47,6 +47,7 @@ const SECTIONS = [
 export function usePaletteCommands(active: boolean): PaletteCommand[] {
   const { pack } = useI18n()
   const prefs = usePrefs()
+  const locked = useEditor((state) => (active ? isLocked(state) : false))
   const loading = useEditor((state) => (active ? state.loading : false))
   const playing = useEditor((state) => {
     if (!active) return false
@@ -61,7 +62,7 @@ export function usePaletteCommands(active: boolean): PaletteCommand[] {
         if (!chord) return undefined
         return chord.includes('Arrow') ? formatChord(chord) : chord
       }
-      return [
+      const all: PaletteCommand[] = [
       { id: 'open', label: pack.openFiles, shortcut: key('open'), icon: <FilePlusIcon />, run: () => runMenuCommand('open') },
       { id: 'folder', label: pack.openFolder, shortcut: key('folder'), icon: <FolderIcon />, run: () => runMenuCommand('folder') },
       { id: 'save', label: pack.writeTags, shortcut: key('save'), icon: <CheckIcon />, run: () => runMenuCommand('save') },
@@ -115,7 +116,9 @@ export function usePaletteCommands(active: boolean): PaletteCommand[] {
       { id: 'settings', label: pack.settings, shortcut: key('settings'), icon: <SettingsIcon />, run: () => runMenuCommand('settings') },
       { id: 'helpShortcuts', label: pack.settingsShortcuts, shortcut: key('helpShortcuts'), icon: <KeyboardIcon />, run: () => runMenuCommand('helpShortcuts') }
     ]
+      // P32: во время записи остаётся только раскладка окна; «раздел» выполняется командой tab:
+      return locked ? all.filter((item) => item.id === 'layout' || commandAllowed(item.id === 'section' ? 'tab:main' : item.id)) : all
     },
-    [prefs, pack, loading, playing]
+    [prefs, pack, loading, playing, locked]
   )
 }

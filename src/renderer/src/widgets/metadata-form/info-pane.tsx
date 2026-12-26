@@ -1,3 +1,5 @@
+import { rhythmPartSupported } from '@shared/extra-tags'
+import { Hint } from '@/components/ui/tooltip'
 import { useEffect, useMemo, useState } from 'react'
 import { baseName, formatBadge, formatBitrate, formatBytes, formatDuration, formatRate, formatStamp } from '@/entities/track/lib'
 import { useEditor, type TrackVm } from '@/features/editor/model/store'
@@ -9,7 +11,7 @@ import { ToolbarActions } from './toolbar-actions'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Section, useSections } from './sections'
 import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
-import { currentTrackPath } from '@/features/editor/model/helpers'
+import { currentTrackPath, isLocked } from '@/features/editor/model/helpers'
 import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon, RefreshIcon, SaveIcon } from '@/shared/ui/icons'
 import { useAudioAnalysis } from '@/features/analysis/use-audio-analysis'
 import { getPack, menuLocaleOf, useI18n } from '@/shared/i18n'
@@ -330,6 +332,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, flash] = useCopied()
   const disabled = !text || text === pack.mixedShort
   return (
+    <Hint label={copied ? pack.copied : label} side="top" pass>
     <button
       type="button"
       className={copied ? 'icon-btn copy-swap copied' : 'icon-btn copy-swap'}
@@ -344,6 +347,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     >
       <CopySwapIcons />
     </button>
+    </Hint>
   )
 }
 
@@ -396,16 +400,19 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
   const { expandAll, collapseAll, toggle } = sectionState
   const rowPending = isPending(row)
   const bpmRowPicked = single && row?.id === 'rhythm:BPM'
-  const rhythmReady = single && analysis.result !== null && !analysis.loading && !analysis.saving
+  // во время общей записи или открытого вопроса запись темпа не действует: кнопки гаснут
+  const locked = useEditor(isLocked)
+  const rhythmReady = single && analysis.result !== null && !analysis.loading && !analysis.saving && !locked
+  const lacks = (part: 'key' | 'camelot' | 'all') => !single || !rhythmPartSupported(tracks[0].path, part)
   const noCamelot = !analysis.result?.camelot
   const writeItems = [
     { label: pack.rhythmPartBpm, Icon: SaveIcon, disabled: !rhythmReady, run: () => void analysis.save('bpm') },
-    { label: pack.rhythmPartKey, Icon: SaveIcon, disabled: !rhythmReady, run: () => void analysis.save('key') },
-    { label: pack.rhythmPartCamelot, Icon: SaveIcon, disabled: !rhythmReady || noCamelot, run: () => void analysis.save('camelot') },
-    { label: pack.rhythmPartAll, Icon: SaveIcon, disabled: !rhythmReady, run: () => void analysis.save('all') }
+    { label: pack.rhythmPartKey, Icon: SaveIcon, disabled: !rhythmReady || lacks('key'), run: () => void analysis.save('key') },
+    { label: pack.rhythmPartCamelot, Icon: SaveIcon, disabled: !rhythmReady || noCamelot || lacks('camelot'), run: () => void analysis.save('camelot') },
+    { label: pack.rhythmPartAll, Icon: SaveIcon, disabled: !rhythmReady || lacks('all'), run: () => void analysis.save('all') }
   ]
   const writeAction = { label: pack.rhythmWrite, Icon: SaveIcon, disabled: !rhythmReady, run: () => {}, items: writeItems }
-  const rescanAction = { label: pack.rhythmRescan, Icon: RefreshIcon, disabled: !single || analysis.loading || analysis.saving, run: analysis.rescan }
+  const rescanAction = { label: pack.rhythmRescan, Icon: RefreshIcon, disabled: !single || analysis.loading || analysis.saving || locked, run: analysis.rescan }
   const rowSaves: Record<string, { label: string; disabled: boolean; run: () => void }> = {
     'rhythm:BPM': { ...writeItems[0], label: pack.rhythmSaveBpm },
     [`rhythm:${pack.infoKey}`]: { ...writeItems[1], label: pack.rhythmSaveKey },
@@ -477,9 +484,11 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                                 {pending ? <span className="info-spinner" role="status" aria-label={pack.reading} /> : item.value || '—'}
                                 {ready ? <CopyButton text={item.copy} label={pack.copyItem(item.label)} /> : null}
                                 {ready && single && rowSave(item.id) ? (
-                                  <button type="button" className="icon-btn row-save" aria-label={rowSave(item.id)!.label} title={rowSave(item.id)!.label} disabled={rowSave(item.id)!.disabled} onClick={rowSave(item.id)!.run}>
-                                    <SaveIcon />
-                                  </button>
+                                  <Hint label={rowSave(item.id)!.label} side="top" pass>
+                                    <button type="button" className="icon-btn row-save" aria-label={rowSave(item.id)!.label} disabled={rowSave(item.id)!.disabled} onClick={rowSave(item.id)!.run}>
+                                      <SaveIcon />
+                                    </button>
+                                  </Hint>
                                 ) : null}
                               </b>
                             </div>

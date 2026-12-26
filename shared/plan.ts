@@ -1,3 +1,4 @@
+import { unsupportedFields } from './extra-tags'
 import { EXTRA_FIELDS } from './extra-tags'
 import { expandOperators, fileName, fileParts, hasNumberToken, resolveTarget, sameFilePath, shuffleNumbers, type FileNamePlan } from './filename'
 import { fieldLabels } from './field-labels'
@@ -224,7 +225,10 @@ export function buildJob(track: PlanTrack, state: PlanState): WriteJob | null {
   const patch: WriteJob['patch'] = {}
   const next = writtenTags(track, state)
 
+  // P21: поле, которого нет в формате, не пишется и не считается изменением
+  const unsupported = unsupportedFields(track.path)
   for (const field of [...SOLO_FIELDS, ...APPLY_FIELDS]) {
+    if (unsupported.includes(field)) continue
     if (!sameValue(next[field], track.original[field])) setPatch(patch, field, next[field])
   }
 

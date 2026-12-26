@@ -19,3 +19,24 @@ export const EXTRA_TAGS = [
 
 export type ExtraField = (typeof EXTRA_TAGS)[number][0]
 export const EXTRA_FIELDS: ExtraField[] = EXTRA_TAGS.map((item) => item[0])
+
+// Что не сохраняется в контейнере (проверено записью и повторным чтением через node-taglib-sharp)
+export const UNSUPPORTED: Record<string, string> = {
+  '.mp3': 'performersRole',
+  '.wav': 'performersRole',
+  '.aac': 'titleSort performersSort albumSort performersRole',
+  '.aif': 'titleSort performersSort albumSort albumArtistsSort composersSort performersRole',
+  '.aiff': 'titleSort performersSort albumSort albumArtistsSort composersSort performersRole',
+  '.wma': 'remixedBy publisher isrc initialKey composersSort performersRole musicBrainzReleaseArtistId amazonId'
+}
+
+export function unsupportedFields(path: string): string[] {
+  return UNSUPPORTED[path.slice(path.lastIndexOf('.')).toLowerCase()]?.split(' ') ?? []
+}
+
+export type RhythmPart = 'bpm' | 'key' | 'camelot' | 'all'
+
+/** Есть ли в формате поле под эту часть: иначе запись выглядела бы успешной, а значения в файле нет. */
+export function rhythmPartSupported(path: string, part: RhythmPart): boolean {
+  return part === 'bpm' || !unsupportedFields(path).includes('initialKey')
+}

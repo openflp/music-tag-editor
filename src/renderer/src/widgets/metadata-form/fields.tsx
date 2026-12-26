@@ -31,9 +31,11 @@ interface CompositeProps {
   history?: string[]
   multiline?: boolean
   note?: string
+  /** значение не запишется: пояснение под полем */
+  warning?: string
 }
 
-export function CompositeField({ label, value, mixed, disabled, onChange, combo, getOptions, history = [], multiline, note }: CompositeProps) {
+export function CompositeField({ label, value, mixed, disabled, onChange, combo, getOptions, history = [], multiline, note, warning }: CompositeProps) {
   const id = useId()
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -147,6 +149,7 @@ export function CompositeField({ label, value, mixed, disabled, onChange, combo,
           </Popover.Portal>
         ) : null}
       </Popover.Root>
+      {warning ? <p className="form-warning" role="status">{warning}</p> : null}
     </div>
   )
 }

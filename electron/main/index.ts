@@ -929,7 +929,8 @@ function registerIpc(): void {
     })
     if (result.canceled || !result.filePath) return null
     const target = result.filePath
-    const options = { folders: item.options?.folders === true, images: item.options?.images === true, playlist: item.options?.playlist === true }
+    const options = { folders: item.options?.folders === true, images: item.options?.images === true, playlist: item.options?.playlist === true,
+      roots: Array.isArray(item.options?.roots) ? item.options.roots.filter((root): root is string => typeof root === 'string').slice(0, 1000) : [] }
     // в очереди записи: не читать файл, который сейчас переименовывается
     return writes.run(() => exportZip(target, rows, options))
   })

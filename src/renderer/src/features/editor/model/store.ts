@@ -1,4 +1,4 @@
-import type { HistoryMap, TrackSnapshot, TrackTags, WriteJob, WriteResult } from '@shared/types'
+import type { HistoryMap, TrackSnapshot, TagField, TrackTags, WriteJob, WriteResult } from '@shared/types'
 import { noteFileVisit, stepFileNav } from '@shared/file-nav'
 import { collectHistory } from '@shared/history'
 import { APPLY_FIELDS, emptyHistory, emptyTags } from '@shared/types'
@@ -9,6 +9,7 @@ import { perFrame } from '@/features/editor/lib/per-frame'
 import { isFolderDrop, rememberFolder, renameRecentFolder } from '@/features/editor/lib/recent-folders'
 import { WORKSPACE, addRoot, dirsOf, insideDir, rootKey, groupOf } from '@/features/editor/lib/folders'
 import { getSideView, subscribeSideView } from '@/features/editor/lib/side-view'
+import { unsupportedFields } from '@shared/extra-tags'
 import { getPack, tr } from '@/shared/i18n'
 import { toast as pushToast } from '@/components/ui/toast'
 import { setSettingsErrorHandler } from '@/features/settings/app-settings'
@@ -209,6 +210,13 @@ export function rememberOpened(dirs: readonly string[]): void {
   for (const dir of [...dirs].reverse()) {
     if (!tracks.some((track) => track.error && pathKey(track.path) === pathKey(dir))) rememberFolder(dir)
   }
+}
+
+/** P21: после записи поле, не поддержанное форматом, показывает то, что осталось в файле. */
+function dropUnsupported(track: TrackVm): TrackVm {
+  const changed = (unsupportedFields(track.path) as TagField[]).filter((field) => track.draft[field] !== track.original[field])
+  if (!changed.length) return track
+  return { ...track, draft: { ...track.draft, ...Object.fromEntries(changed.map((field) => [field, track.original[field]])) } }
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -1435,20 +1443,20 @@ export const useEditor = create<EditorState>((set, get) => ({
           const track = stamped(row)
           const job = byPath.get(track.path)
           const result = byResult.get(track.path)
-          if (!job || !result) return track
+          if (!job || !result) return sentTracks.has(track.path) ? dropUnsupported(track) : track
           const nextPath = moved.get(track.path) ?? track.path
           if (!ok.has(track.path)) return nextPath === track.path ? track : { ...track, path: nextPath }
           const original = { ...track.original, ...job.patch }
           const sent = sentTracks.get(track.path) ?? track
           const written = job.cover !== undefined ? (withCovers.full.get(job.path) ?? job.cover) : undefined
-          return {
+          return dropUnsupported({
             ...track,
             path: nextPath,
             original,
             draft: settleDraft(track.draft, stamped(sent).draft, job.patch),
             originalCover: written !== undefined ? written : track.originalCover,
             draftCover: written !== undefined && track.draftCover === sent.draftCover ? written : track.draftCover
-          }
+          })
         })
         const remap = (path: string) => moved.get(path) ?? path
         const selected = current.selected.map(remap).filter((path) => tracks.some((track) => track.path === path))

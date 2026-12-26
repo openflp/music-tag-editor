@@ -1,3 +1,4 @@
+import { rhythmPartSupported, type RhythmPart } from '@shared/extra-tags'
 import { useCallback, useEffect, useState } from 'react'
 import { camelotOf } from '@shared/key'
 import { ANALYSIS_MAX_SEC, initialKeyOf, isDecodable, partsOf, roundBpm, snapBpm, type AnalysisResult, type StoredRhythm } from '@shared/analysis'
@@ -7,7 +8,6 @@ import { isLocked } from '@/features/editor/model/helpers'
 import { withSamples } from './decode'
 import { analyzeSamples, measureTuning } from './worker-client'
 
-export type RhythmPart = 'bpm' | 'key' | 'camelot' | 'all'
 
 export interface AudioAnalysisState {
   loading: boolean
@@ -166,6 +166,7 @@ export function useAudioAnalysis(filePath: string | null): AudioAnalysisState {
   const save = useCallback(async (part: RhythmPart) => {
     if (!filePath || !result || saving || isLocked(useEditor.getState())) return
     if (part === 'camelot' && !result.camelot) return
+    if (!rhythmPartSupported(filePath, part)) return
     const rhythm = {
       ...(part === 'bpm' || part === 'all' ? { bpm: result.bpm } : {}),
       ...(part === 'key' || part === 'all' ? { initialKey: result.initialKey } : {}),

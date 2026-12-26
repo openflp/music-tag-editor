@@ -112,7 +112,7 @@ export function makeEnvelope(sound: PlayerSound): Envelope {
   }
 }
 
-function playableOrder(): string[] {
+export function playableOrder(): string[] {
   const state = useEditor.getState()
   const known = new Set(state.tracks.filter((track) => !track.error && !track.missing).map((track) => track.path))
   const listed = state.listOrder.filter((path) => known.has(path))
@@ -120,14 +120,10 @@ function playableOrder(): string[] {
   return [...known]
 }
 
-export function nextPath(from: string, shuffled: boolean): string | null {
+/** Следующий по списку, по кругу. Перемешанный порядок — в shuffle.ts. */
+export function nextPath(from: string): string | null {
   const order = playableOrder()
   if (!order.length) return null
-  if (shuffled) {
-    const pool = order.filter((path) => path !== from)
-    if (!pool.length) return order[0] ?? null
-    return pool[Math.floor(Math.random() * pool.length)] ?? null
-  }
   const index = order.indexOf(from)
   return order[(index < 0 ? 0 : index + 1) % order.length] ?? null
 }

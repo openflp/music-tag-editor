@@ -39,8 +39,8 @@ export interface MusicApi {
   setWindowButtonsHidden: (hidden: boolean) => void
   copyFiles: (paths: string[]) => Promise<void>
   saveList(kind: import('@shared/export-lists').ListKind, rows: import('@shared/export-lists').ListRow[]): Promise<boolean>
-  saveZip(rows: import('@shared/export-lists').ListRow[], options: { folders: boolean; images: boolean; playlist: boolean }): Promise<{ files: number; failed: number } | null>
-  saveFolderCovers(paths: string[], name?: string): Promise<{ saved: number; skipped: number }>
+  saveZip(rows: import('@shared/export-lists').ListRow[], options: { folders: boolean; images: boolean; playlist: boolean; roots?: string[] }): Promise<{ files: number; failed: number } | null>
+  saveFolderCovers(paths: string[], name?: string): Promise<{ saved: number; skipped: number; exists: number; noCover: number; failed: number }>
   copyText: (text: string) => Promise<void>
   revealPath: (path: string) => Promise<void>
   revealDir: (path: string) => Promise<void>

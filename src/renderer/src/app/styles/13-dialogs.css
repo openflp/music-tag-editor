@@ -630,6 +630,7 @@
 .cmd-search { position: relative; }
 .cmd-search [data-slot="command-input"] { padding-right: 290px; }
 .cmd-search-hint { position: absolute; top: 50%; right: 14px; display: flex; align-items: center; gap: 6px; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; }
+
 @media (max-width: 620px) {
   .cmd-search [data-slot="command-input"] { padding-right: 56px; }
   .cmd-search-hint > span:last-child { display: none; }

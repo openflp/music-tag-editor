@@ -175,8 +175,13 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
 
   const covers = () =>
     run(async () => {
-      const { saved, skipped } = await window.musicTagEditor.saveFolderCovers(picked.map((track) => track.path), coverName)
-      return fill(pack.uiCoversSavedFoldersSkipped, saved, skipped)
+      const { saved, exists, noCover, failed } = await window.musicTagEditor.saveFolderCovers(picked.map((track) => track.path), coverName)
+      const reasons = [
+        exists ? fill(pack.coversExist, exists) : '',
+        noCover ? fill(pack.coversNone, noCover) : '',
+        failed ? fill(pack.coversFailed, failed) : ''
+      ].filter(Boolean)
+      return [fill(pack.coversSaved, saved), ...reasons].join('. ')
     })
 
   const archive = async () => {
@@ -184,7 +189,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
     useZip.setState({ busy: true })
     await run(async () => {
       const { folders, images, playlist } = useZip.getState()
-      const result = await window.musicTagEditor.saveZip(listRows(), { folders, images, playlist })
+      const result = await window.musicTagEditor.saveZip(listRows(), { folders, images, playlist, roots: useEditor.getState().folders.filter(Boolean) })
       if (!result) return null
       return fill(pack.uiTracksInTheArchiveSkipped, result.files, result.failed)
     })

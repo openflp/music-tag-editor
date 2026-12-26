@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { coverFromFile, languagePackFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode, type TextDropField } from '@/features/editor/lib/drop'
 import { isFolderDrop } from '@/features/editor/lib/recent-folders'
-import { useEditorBindings } from '@/features/editor/lib/use-bindings'
+import { useEditorBindings, settingsOpen } from '@/features/editor/lib/use-bindings'
 import { useEditor, rememberOpened } from '@/features/editor/model/store'
 import { isLocked } from '@/features/editor/model/helpers'
 import { MetadataForm } from '@/widgets/metadata-form/MetadataForm'
@@ -160,6 +160,11 @@ export function App() {
   // Глобальные сочетания клавиш: командная палитра и «Новое».
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // под настройками палитра и «Новое» не открываются: их команды меняют список
+      if (settingsOpen() && (shortcutMatches('palette', event) || shortcutMatches('new', event))) {
+        event.preventDefault()
+        return
+      }
       if (shortcutMatches('palette', event)) {
         event.preventDefault()
         setPalette((open) => !open)

@@ -9,7 +9,7 @@ describe('zip export', () => {
     const paths = ['/m/lib/A/1.mp3', '/m/lib/B/1.mp3']
     expect(zipNames(paths, true)).toEqual(['lib/A/1.mp3', 'lib/B/1.mp3'])
     expect(zipNames(paths, false)).toEqual(['1.mp3', '1 (2).mp3'])
-    expect(zipNames(['C:\\x\\1.mp3', 'D:\\y\\1.mp3'], true)).toEqual(['C/x/1.mp3', 'D/y/1.mp3'])
+    expect(zipNames(['C:\\x\\1.mp3', 'D:\\y\\1.mp3'], true)).toEqual(['x/1.mp3', 'y/1.mp3'])
   })
 
   it('writes a readable archive with images and a playlist', async () => {
