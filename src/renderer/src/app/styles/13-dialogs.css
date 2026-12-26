@@ -84,6 +84,9 @@
 
 .command-glass .cmd-edge.top { background: linear-gradient(var(--edge-shade), transparent); }
 
+/* Есть заголовки секций: верхняя тень начинается под прилипшим заголовком. */
+.command-glass .cmd-results:has(.cmd-vhead) > .cmd-edge.top { top: 32px; }
+
 .command-glass [cmdk-input-wrapper] svg { display: none; }
 
 .command-glass [cmdk-input] {
@@ -110,8 +113,8 @@
   height: 32px;
   padding: 0 16px;
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--muted);
   background: transparent;
@@ -169,23 +172,29 @@
 
 .command-glass .cmd-virtual { position: relative; width: 100%; }
 
-.command-glass .cmd-vhead,
+.command-glass .cmd-vsec,
 .command-glass .cmd-vrows,
 .command-glass .cmd-vcmds {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
 }
 
+.command-glass .cmd-vrows,
+.command-glass .cmd-vcmds { top: 32px; }
+
+/* Заголовок секции прилипает к верху списка, пока секция видна; следующий его выталкивает. */
 .command-glass .cmd-vhead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   height: 32px;
   padding: 0 16px;
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -296,8 +305,8 @@
   overflow: hidden;
   color: var(--muted);
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -463,7 +472,7 @@
 .cmd-scroll { position: relative; min-width: 0; min-height: 0; }
 
 .command-glass .cmd-results {
-  height: clamp(160px, calc(100vh - 240px), 360px);
+  height: clamp(160px, calc(100vh - 280px), 360px);
 }
 
 .command-glass .cmd-scroll-body {
@@ -569,7 +578,7 @@
   border-color: var(--danger-solid);
   background: var(--danger-solid);
   color: var(--on-danger);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .btn.danger:hover { border-color: var(--danger-solid-hover); background: var(--danger-solid-hover); }
@@ -622,16 +631,14 @@
   margin: 0;
   padding: 0 4px 5px;
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--muted);
 }
 
 /* Подсказка про Tab в правой части строки поиска. */
 .cmd-search { position: relative; }
-.cmd-search [data-slot="command-input"] { padding-right: 290px; }
-.cmd-search-hint { position: absolute; top: 50%; right: 14px; display: flex; align-items: center; gap: 6px; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; }
 
-@media (max-width: 620px) {
-  .cmd-search [data-slot="command-input"] { padding-right: 56px; }
-  .cmd-search-hint > span:last-child { display: none; }
-}
+/* Нижняя полоса с подсказками по клавишам. */
+.cmd-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 16px; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+/* По базовой линии: подпись и буквы внутри kbd стоят на одном уровне. */
+.cmd-foot > span { display: inline-flex; align-items: baseline; gap: 6px; }

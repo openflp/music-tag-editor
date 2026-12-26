@@ -4,7 +4,7 @@ import { UI_SCALES, type ThemeChoice } from '@shared/types'
 import { FONTS, setFont, useFont, type FontId } from '@/shared/lib/font'
 import { Input } from '@/components/ui/input'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { MAX_FILES_CAP } from '@shared/types'
+import { MAX_FILES, MAX_FILES_CAP, MAX_FILES_UNLIMITED } from '@shared/types'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
 import { useEditor } from '@/features/editor/model/store'
@@ -83,6 +83,8 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
   const [toggled, setToggled] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const widthRef = useRef(220)
+  // число, которое вернётся при повторном включении ограничения
+  const lastLimit = useRef(MAX_FILES)
   const [side, setSide] = useState(220)
   const sheetRef = useRef<CSSStyleSheet | null>(null)
   const packs = languagePacks()
@@ -449,15 +451,26 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                         <SettingsGroup title={pack.settingsFileList}>
                           <SwitchRow title={pack.settingsFormatBadges} hint={pack.settingsFormatBadgesHint} on={prefs.showFormatBadges} onChange={setShowFormatBadges} />
                           <SwitchRow title={pack.settingsPreview} hint={pack.settingsPreviewHint} on={prefs.showPreview} onChange={setShowPreview} />
-                          <StepRow
-                            label={pack.settingsMaxFiles}
-                            hint={pack.settingsMaxFilesHint}
-                            wide
-                            value={app.settings.maxFiles}
-                            min={0}
-                            max={MAX_FILES_CAP}
-                            onChange={(next) => setAppSetting('maxFiles', next)}
+                          <SwitchRow
+                            title={pack.settingsLimitFiles}
+                            hint={pack.settingsLimitFilesHint}
+                            on={app.settings.maxFiles !== MAX_FILES_UNLIMITED}
+                            onChange={(on) => {
+                              if (!on) lastLimit.current = app.settings.maxFiles
+                              setAppSetting('maxFiles', on ? lastLimit.current : MAX_FILES_UNLIMITED)
+                            }}
                           />
+                          {app.settings.maxFiles !== MAX_FILES_UNLIMITED ? (
+                            <StepRow
+                              label={pack.settingsMaxFiles}
+                              hint={pack.settingsMaxFilesHint}
+                              wide
+                              value={app.settings.maxFiles}
+                              min={1}
+                              max={MAX_FILES_CAP}
+                              onChange={(next) => setAppSetting('maxFiles', next)}
+                            />
+                          ) : null}
                         </SettingsGroup>
                         <SettingsGroup title={pack.settingsPerformance}>
                           <SwitchRow

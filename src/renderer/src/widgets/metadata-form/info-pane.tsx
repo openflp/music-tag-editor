@@ -12,7 +12,7 @@ import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { Section, useSections } from './sections'
 import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
 import { currentTrackPath, isLocked } from '@/features/editor/model/helpers'
-import { ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon, RefreshIcon, SaveIcon } from '@/shared/ui/icons'
+import { AlertIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FolderOutIcon, RefreshIcon, SaveIcon } from '@/shared/ui/icons'
 import { useAudioAnalysis } from '@/features/analysis/use-audio-analysis'
 import { getPack, menuLocaleOf, useI18n } from '@/shared/i18n'
 
@@ -494,7 +494,7 @@ export function InfoPane({ tracks }: { tracks: TrackVm[] }) {
                             </div>
                           )
                         })}
-                        {section.id === 'rhythm' && single && analysis.error ? <p className="info-note" role="status">{analysis.error}</p> : null}
+                        {section.id === 'rhythm' && single && analysis.error ? <p className="info-note" role="status"><AlertIcon aria-hidden="true" /><span>{analysis.error}</span></p> : null}
                     </Section>
                   )
                 })}

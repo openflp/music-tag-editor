@@ -21,7 +21,7 @@
   color: var(--text);
   font-family: var(--font);
   font-size: var(--fs-md);
-  line-height: 1.35;
+  line-height: var(--lh-snug);
 }
 
 .crash-card {
@@ -39,7 +39,7 @@
 .crash-card h1 {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--danger);
   
 }
@@ -47,7 +47,7 @@
 .crash-card h2 {
   margin: 6px 0 0;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--muted);
 }
 
@@ -55,7 +55,7 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--fs-md);
-  line-height: 1.45;
+  line-height: var(--lh-normal);
 }
 
 /* Блок ошибки фиксированной высоты со своим скроллбаром; в низком окне сжимается. */
@@ -76,7 +76,7 @@
   padding: 10px 12px;
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  line-height: 1.45;
+  line-height: var(--lh-normal);
   /* строки стека выровнены по левому краю: по центру их не прочитать */
   text-align: left;
   white-space: pre-wrap;
@@ -138,7 +138,7 @@
 .crash-actions .btn.primary {
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .crash-actions .btn.primary:hover { background: var(--accent-hover); }

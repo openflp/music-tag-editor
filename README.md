@@ -31,6 +31,11 @@ Drop a folder or a few files onto the window, edit the tags of one track or of t
 - Safe writing: the file is copied to a temporary file, the copy is edited, then it replaces the original. A failure on one file does not cancel the others. For a locked or read-only file the editor offers to save a copy.
 - Undo and redo for edits, and an "Undo all" action.
 - BPM and musical key analysis (essentia.js) and a built-in player.
+- Folder tree and flat list views, sticky parent folders, compact folder chains; each folder in a chain can be selected and renamed with `F2`.
+- Files deleted from disk can only be removed from the list.
+- A preview window before writing several files (can be turned off).
+- Export: file information, covers, renaming by template and a ZIP archive with an optional M3U8 playlist.
+- Light, dark and system themes, interface font and scale (80–150%).
 - Text operators and sequential numbering for bulk edits.
 - Interface in English and Russian, plus custom language packs loaded from JSON files.
 - Configurable keyboard shortcuts.
@@ -52,9 +57,9 @@ The window has a file list on the left and the editor on the right.
    - **Comment**: a free-text comment with a code-style editor.
    - **Lyrics**: song lyrics.
    - **Information**: details about the file (size, format, bit rate, sample rate, duration), the audio stream, rhythm (BPM and key) and the raw tags. Sections can be reordered.
-   - **Export**: save the information about the selected files as a text file.
+   - **Export**: file information, covers, renaming by template and ZIP archives.
 4. **Edit many files at once.** With several files selected, the checkbox next to a field means "apply this value to every selected file". If it is off, each file keeps its own value. `Ctrl+click` on a checkbox toggles all of them. Text operators and sequential numbering help with renaming titles and numbering tracks in bulk.
-5. **Save.** Press `Ctrl+S` or the green button in the top right corner. Progress is shown while the files are written, and the result is reported per file.
+5. **Save.** Press `Ctrl+S` or the apply button in the top right corner. When several files are written, a preview window opens first; turn off **Ask before writing several files** in the settings to write right away. Progress and the result are reported per file.
 
 ### Safe writing
 
@@ -94,6 +99,9 @@ The interface is available in English and Russian. You can also load your own la
 - keep the window always on top;
 - restore the window size and position on start;
 - menu bar mode;
+- theme, interface font and scale;
+- efficiency mode on Windows 11;
+- confirmation before writing several files;
 - maximum number of files in the list;
 - keyboard shortcuts for every command.
 
@@ -129,6 +137,7 @@ All shortcuts can be changed in the settings. The list below shows the defaults;
 | Remove selected from list  | `Delete`             |
 | Clear the list             | `Ctrl+Shift+W`       |
 | Command palette            | `Ctrl+K`             |
+| Rename file or folder      | `F2`                 |
 | Settings                   | `Ctrl+,`             |
 | Switch tab                 | `Ctrl+1` ... `Ctrl+5`, `Ctrl+Tab` |
 | Show or hide the sidebar   | `Ctrl+B`             |
@@ -149,13 +158,15 @@ Download the build for your system from the [Releases](https://github.com/openfl
 | ------- | ---------------------------------------------- |
 | Windows | NSIS installer (`.exe`), x64                   |
 | macOS   | Disk image (`.dmg`), x64 and arm64             |
-| Linux   | `AppImage` and Debian package (`.deb`), x64    |
+| Linux   | `AppImage`, `.deb`, `.rpm` and pacman package, x64 |
 
 Notes:
 
 - Builds are not signed with a developer certificate (macOS builds are ad-hoc signed). Windows SmartScreen may show a warning, and macOS blocks the first launch (allow it in System Settings → Privacy & Security → Open Anyway).
 - AppImage: make the file executable (`chmod +x <file>.AppImage`) and run it.
 - Debian and Ubuntu: `sudo apt install ./<file>.deb`.
+- Fedora: `sudo dnf install ./<file>.rpm`.
+- Arch Linux: `sudo pacman -U ./<file>.pacman`.
 
 ## Building from source
 
@@ -183,6 +194,8 @@ Available scripts:
 
 Installers are written to the `release` directory. Build each platform on its own operating system.
 
+Pushing a `v*` tag runs the CI builds for Windows, macOS (Intel and Apple Silicon), Ubuntu, Debian, Fedora and Arch Linux and publishes a release. The `.rpm` and pacman packages are built with `npx electron-builder --linux rpm pacman --x64` after `npm run build`.
+
 ## Project structure
 
 ```
@@ -202,4 +215,6 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License
 
-Copyright (c) 2026 Open FLP. Released under the [MIT License](LICENSE).
+Copyright (c) 2026 Open FLP. The source code of this project is released under the [MIT License](LICENSE).
+
+BPM and key analysis uses [Essentia.js](https://github.com/MTG/essentia.js) by the Music Technology Group (Universitat Pompeu Fabra), licensed under [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). Builds that include it must also comply with the AGPL-3.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

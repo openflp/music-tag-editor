@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import { trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
 import { CoverImg } from '@/entities/track/cover-thumb'
 import { Command, CommandDialog, CommandInput, CommandList } from '@/components/ui/command'
-import { Kbd } from '@/components/ui/kbd'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { ShortcutKeys } from '@/components/ui/kbd'
 import { FadeText } from '@/shared/ui/fade-text'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
@@ -219,13 +219,17 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setHeldPick(null)
   }, [active])
 
-  const paint = (rowsY: number) => {
+  const paint = (rowsY: number, scrollTop: number) => {
+    // у заголовка нет фона (иначе на стекле видна полоса), поэтому строки обрезаются по его нижнему краю
+    const filesCut = Math.max(0, scrollTop - filesTop - rowsY)
+    const cmdsCut = Math.max(0, scrollTop - cmdsTop)
     const css = [
       `.command-glass .cmd-virtual{height:${total}px}`,
-      `.command-glass .cmd-vhead-files{transform:translateY(${filesTop}px)}`,
-      `.command-glass .cmd-vrows{transform:translateY(${rowsY}px)}`,
-      `.command-glass .cmd-vhead-cmds{transform:translateY(${cmdsTop}px)}`,
-      `.command-glass .cmd-vcmds{transform:translateY(${cmdsTop + HEAD}px)}`
+      // секции ставятся через top, а не transform: sticky считает положение по раскладке
+      `.command-glass .cmd-vsec-files{top:${filesTop}px;height:${fileBlock}px}`,
+      `.command-glass .cmd-vrows{transform:translateY(${rowsY}px);clip-path:inset(${filesCut}px 0 0 0)}`,
+      `.command-glass .cmd-vcmds{clip-path:inset(${cmdsCut}px 0 0 0)}`,
+      `.command-glass .cmd-vsec-cmds{top:${cmdsTop}px;height:${cmdBlock}px}`
     ].join('')
     if (css === cssRef.current) return
     cssRef.current = css
@@ -244,7 +248,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     geomRef.current.view = view
     const origin = geomRef.current.filesTop + (geomRef.current.fileCount ? HEAD : 0)
     const next = virtualRange(el.scrollTop, view, geomRef.current.fileCount, ROW, OVERSCAN, origin)
-    paint(geomRef.current.filesTop + HEAD + next.start * ROW)
+    paint(next.start * ROW, el.scrollTop)
     if (spanRef.current.start === next.start && spanRef.current.end === next.end) return
     if (flush) flushSync(() => setSpan(next))
     else setSpan(next)
@@ -302,8 +306,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       : activeIndex < cmdCount
         ? cmdsTop + HEAD + activeIndex * ROW
         : filesTop + HEAD + (activeIndex - cmdCount) * ROW
-    // первая строка едет вместе с заголовком секции
-    const top = activeIndex === 0 ? 0 : rowTop
+    // сверху оставляем место под прилипший заголовок, чтобы он не закрывал строку
+    const top = rowTop - HEAD
     const bottom = rowTop + ROW
     const view = geomRef.current.view || el.clientHeight
     if (top < el.scrollTop) el.scrollTop = top
@@ -455,10 +459,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               stepTab(event.key === 'ArrowLeft' ? -1 : 1)
             }}
           />
-          <span className="cmd-search-hint">
-            <Kbd>Tab</Kbd>
-            <span>{pack.tabHint}</span>
-          </span>
         </div>
         )}
         {pick ? (
@@ -571,13 +571,13 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               ) : (
                 <div className="cmd-virtual" role="listbox" aria-label={pack.files}>
                   {fileCount ? (
-                    <div className="cmd-vhead cmd-vhead-files">
+                    <div className="cmd-vsec cmd-vsec-files">
+                    <div className="cmd-vhead">
                       <span className="cmd-heading-label">
                         {fileHeading}
                         {loading ? <span className="cmd-spinner" role="status" aria-label={pack.loadingList} /> : null}
                       </span>
                     </div>
-                  ) : null}
                   <div className="cmd-vrows">
                     {windowRows.map((row, offset) => {
                       const index = span.start + offset
@@ -614,8 +614,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                       )
                     })}
                   </div>
-                  {cmdCount ? <div className="cmd-vhead cmd-vhead-cmds">{pack.commands}</div> : null}
+                    </div>
+                  ) : null}
                   {cmdCount ? (
+                    <div className="cmd-vsec cmd-vsec-cmds">
+                    <div className="cmd-vhead">{pack.commands}</div>
                     <div className="cmd-vcmds">
                       {rankedCommands.map((command, index) => {
                         const on = commandCursor(index) === activeIndex
@@ -647,6 +650,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                         )
                       })}
                     </div>
+                    </div>
                   ) : null}
                 </div>
               )}
@@ -655,6 +659,32 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           }}
         </AxisScroll>
         )}
+        <div className="cmd-foot" aria-hidden="true">
+          <span>
+            <KbdGroup><Kbd>↑</Kbd><Kbd>↓</Kbd></KbdGroup>
+            {pack.footSelect}
+          </span>
+          <span>
+            <Kbd>Enter</Kbd>
+            {pack.footOpen}
+          </span>
+          {pick ? null : (
+            <span>
+              <Kbd>Tab</Kbd>
+              {pack.tabHint}
+            </span>
+          )}
+          {pick?.back ? (
+            <span>
+              <Kbd>Backspace</Kbd>
+              {pack.footBack}
+            </span>
+          ) : null}
+          <span>
+            <Kbd>Esc</Kbd>
+            {pack.footClose}
+          </span>
+        </div>
       </Command>
     </CommandDialog>
   )

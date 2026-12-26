@@ -105,7 +105,7 @@
      при появлении спиннера и файлов. На низких экранах сжимается по высоте окна. */
   height: clamp(120px, calc(100dvh - 16rem), 520px);
   min-height: 0;
-  padding: 0 calc(var(--sp-4) + var(--sp-1)) 0 var(--sp-4);   /* справа запас под ползунок */
+  padding: 0 var(--sp-4);   /* края строк — по краям поиска и переключателя вида */
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -161,8 +161,8 @@
 .save-preview { --tree-indent: 20px; }
 .save-folder { gap: var(--sp-2); padding-right: 0; }
 .save-folder .folder-toggle { margin-left: 0; padding-left: var(--sp-2); }
-/* Без дерева файлы стоят с тем же внутренним отступом, что и пункты дерева. */
-.save-file { padding-inline: var(--sp-2) 0; }
+/* В списке файлы стоят по левому краю поля поиска; в дереве отступ задаётся по глубине в разметке. */
+.save-file { padding-inline: 0; }
 /* Прикреплённые папки: фон диалога (--edge-surface здесь --panel), без боковых отступов списка сайдбара. */
 .save-preview .track-sticky { --edge-surface: var(--surface); --list-pad: 0px; }
 
@@ -191,7 +191,7 @@
 .save-file-head b {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   overflow: hidden;
   white-space: nowrap;
@@ -348,7 +348,7 @@
   padding: 4px 0;
   color: var(--text-2);
   font-size: var(--fs-md);
-  line-height: 1.35;
+  line-height: var(--lh-snug);
   cursor: pointer;
 }
 

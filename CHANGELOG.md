@@ -1,87 +1,80 @@
 # Changelog
 
+English | [Русский](CHANGELOG.ru.md)
+
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Removed
-
-- Конвертер форматов: FFmpeg больше не используется. Переименование, списки, обложки и ZIP остались.
-- Редактор Monaco: комментарий и текст песни теперь всегда обычные текстовые поля; зависимость `monaco-editor` удалена.
+## [0.1.2] - 2026-12-27
 
 ### Added
 
-- Окно записи тегов: вид «дерево папок / список»; у файла и папки кнопки «отменить изменения» и «не записывать».
-- Вкладка «Настройки → Оформление»: тема, шрифт интерфейса и масштаб окна (80–150 %).
-- Светлая тема и выбор на вкладке «Оформление»: как в системе (по умолчанию), светлая, тёмная. Смена темы анимирована.
-- Языковой пакет (`.json`) можно перетащить в окно: он загружается и сразу выбирается.
-
-### Fixed
-
-- Кнопки справа в заголовке окна не сдвигаются при смене масштаба.
-- Анализ темпа и тональности не запускается при пролистывании списка, не читает файлы длиннее 20 минут и не зависает после сбоя.
-- Для AIFF и WMA показывается, что плеер и анализ их не поддерживают.
-- Повреждённый файл настроек больше не мешает запуску.
-- Копирование большого числа файлов в Windows; на macOS копируются сами файлы.
-- Языковой пакет переводит и те надписи, что были зашиты в код: вкладку экспорта и конвертера, дополнительные теги, сообщения об ошибках. Образец пакета нужно сохранить заново, чтобы увидеть новые ключи.
-- Выбор языкового пакета (например `zh-cn`) больше не роняет интерфейс с `Invalid language tag`.
-- Drag and drop: системные кнопки окна больше не видны поверх оверлея перетаскивания (Windows и macOS).
-- Дерево папок: при сворачивании папки с выбранным файлом активная направляющая больше не уезжает вверх вместе со строками.
-- Sidebar: раскрытие папки, после которого список начинает прокручиваться вниз, больше не включает тень у верхнего края.
-- Ползунок прокрутки в низкой области не выходит за пределы своей дорожки.
-- Запись тегов: после сбоя процесса записи пакет не пишется повторно; маска имени и ручные номера не применяются второй раз; дробный BPM записывается целым; правки во время записи не теряются.
-- Замена и удаление обложки сохраняют остальные картинки; несколько исполнителей и жанров показываются через «; » и не теряются.
-- Записи на диск идут по очереди; процесс записи завершается после пакета; «Сохранить копию» не меняет оригинал; перезагрузка окна спрашивает о несохранённых правках.
-- Лимит текста песни поднят с 8000 до 100 000 символов.
-
-### Added
-
-- Экспорт в ZIP-архив: все или выбранные треки, с сохранением структуры папок или в одной папке, по желанию с картинками из папок и плейлистом M3U8. Берутся файлы с диска, несохранённые правки в архив не попадают. Новая зависимость `yazl`.
-- Режим эффективности Windows 11 (настройки, раздел «Система»): пока окно свёрнуто или скрыто и музыка не играет, приложение получает EcoQoS и низкий приоритет; запись тегов и звуковой сервис не замедляются. По умолчанию выключен. Новая зависимость `koffi`.
-- Комментарий и текст песни: свой ползунок прокрутки и своя ручка растягивания вместо системных.
-- README: пометка, что на macOS приложение не тестируется.
-- Левая панель скрывается перетаскиванием: если тянуть разделитель дальше минимальной ширины (ещё на 40 px), панель закрывается с обычной анимацией. Пока кнопка мыши зажата, жест не обрывается: если повести разделитель обратно, панель снова показывается. Курсор остаётся `col-resize` на всё время перетаскивания, прежняя минимальная ширина сохраняется для повторного открытия.
+- Write preview window with a folder tree / list view; files and folders have "undo changes" and "do not write" buttons.
+- Settings → Appearance: theme, interface font and window scale (80–150%).
+- Light theme, with a choice of system (default), light or dark. Theme switching is animated.
+- A language pack (`.json`) can be dropped onto the window: it is loaded and selected right away.
+- ZIP export: all or selected tracks, keeping the folder structure or in a single folder, optionally with folder images and an M3U8 playlist. Files are taken from disk, so unsaved edits are not included. New dependency `yazl`.
+- Windows 11 efficiency mode (Settings → System): while the window is minimized or hidden and nothing is playing, the app gets EcoQoS and low priority; tag writing and audio are not slowed down. Off by default. New dependency `koffi`.
+- Custom scrollbar and resize handle for the comment and lyrics fields.
+- The left panel can be closed by dragging the divider 40 px past its minimum width; dragging back while the button is held shows it again.
+- A folder inside a compact chain can be selected by clicking it, then renamed with `F2`.
+- Sticky section headings in the command palette.
+- Linux `.rpm` and pacman packages; CI installs each Linux package on Ubuntu, Debian, Fedora and Arch Linux.
+- README: note that the app is not tested on macOS. Third-party notices for Essentia.js (AGPL-3.0).
 
 ### Changed
 
-- Звук плеера переведён с тега `<audio>` на howler.js (HTML5-режим): загрузка, воспроизведение, пауза, перемотка, громкость и события конца и ошибок идут через него. В CSP для `media-src` добавлен `data:`, его использует howler при выгрузке трека.
-
-- Крупные файлы разбиты на модули, поведение не менялось. `styles.css` теперь точка входа с `@import` (порядок импортов равен порядку каскада), правила лежат в `src/renderer/src/app/styles/` по разделам интерфейса. `SaveBar.tsx`, `TrackSidebar.tsx`, `Chrome.tsx`, `titlebar.tsx`, `Player.tsx` и `store.ts` разнесены по файлам своих каталогов (`SaveBar.tsx`, `Chrome.tsx` и `store.ts` остались публичными точками входа с реэкспортами, импорты в остальном коде не менялись).
-
-- Максимальная ширина списка слева увеличена: 350 → 560 px.
-- Меню «…» перенесено из titlebar в toolbar редактора. Действия «Копировать файл / путь» и «Убрать из списка» добавлены в существующее меню «…» toolbar, «Показать в папке» и «Открыть» не дублируются (они уже есть кнопками на каждой вкладке, в том числе на вкладке «Файл»).
-
-- Дерево папок: залипающие папки (sticky scroll как в VS Code). При прокрутке внутри папки её строка и строки родителей (до 4) остаются сверху списка; конец содержимого выталкивает папку вверх. Клик по залипшей папке прокручивает к ней, клик по шеврону ещё и сворачивает её.
-- Вид «список»: сверху показаны число файлов и кнопка «Очистить». Массовые правки, нумерация, отмена и запись в этом виде действуют на все файлы списка, а в виде «дерево» — по-прежнему в пределах папки текущего файла (`grouped` в хранилище). При смене вида применённые ко всем значения переходят в черновики файлов, история отмены сбрасывается, шаблон имени переносится.
-- Дерево папок: «компактные папки» как в VS Code. Цепочка раскрытых папок без файлов и с единственной подпапкой показывается одной строкой (`resources / models / samples`). Корни не склеиваются; свёрнутая папка обрывает цепочку. Клик по имени сегмента сворачивает именно его папку.
-- Дерево папок: контекстное меню папки и любого сегмента цепочки (развернуть или свернуть, папка в проводнике, копировать путь, для корня закрыть папку).
-- Sidebar: отступ вложенности увеличен до 20 px (`--tree-indent`), строки больше не перекрывают направляющую от шеврона. Анимации шевронов, строк, переключателя вида и открытия панели переработаны; отступ кнопки вида списка в titlebar от верхнего края увеличен до 6 px.
-- Переключатель «дерево / список» перенесён из сайдбара в titlebar, к правому краю зоны сайдбара; при скрытом сайдбаре он гаснет. Вид хранится в общем `features/editor/lib/side-view.ts`.
-- Дерево папок: направляющая вложенности, ведущая к выбранному файлу, подсвечена (`--line-active`).
-- Голубой акцентный цвет (оттенок 210°, расщеплённая комплементарная схема вместе с `--danger` 0° и `--ok` ≈152°): `--accent`, `--link`, фокус и выделение в редакторе комментариев.
-- Settings window rebuilt: the sidebar now fills the whole window height (`#191919`), and the content area (`#1f1f1f`) has its own title bar with the name of the current tab, the maximize button and the close button. The separate window title bar is removed.
-- Settings: the window title "Settings" sits at the top of the sidebar, sidebar items have 18 px side margins, the search field is 30 px (`#252525`), the selected tab is 35 px (`#3b3b3b`), and the sidebar is separated from the content by a `#303030` line. Content blocks have no dividers or card outlines.
-- Settings sidebar: icons on every tab, tabs split into three groups by separators, rounded-rectangle search field and tabs (12 px). Fixed the missing vertical line between the sidebar and the content.
+- Player audio moved from the `<audio>` element to howler.js (HTML5 mode). `data:` was added to `media-src` in the CSP.
+- Large files were split into modules without behaviour changes; `styles.css` is now an entry point that imports the files in `app/styles/`.
+- The maximum width of the left panel went from 350 to 560 px.
+- The "…" menu moved from the title bar to the editor toolbar and gained "Copy file / path" and "Remove from list".
+- Folder tree: sticky parent folders (up to 6, at most a third of the list height); clicking one scrolls to it, clicking its chevron also collapses it.
+- Folder tree: compact folders. A chain of expanded folders without files is shown as one row; roots are not merged.
+- Folder tree: context menu for folders and every chain segment (expand or collapse, show in file manager, copy path, close a root folder).
+- List view shows the file count and a "Clear" button; bulk actions there apply to all files in the list, while the tree view keeps them within the current folder.
+- The tree / list switch moved to the title bar.
+- Sidebar: nesting indent of 20 px, reworked animations, highlighted guide line to the selected file, guide lines shown only on hover or focus.
+- Blue accent colour (hue 210°).
+- Settings window rebuilt: full-height sidebar with icons and three tab groups, a title bar over the content area, no dividers or card outlines.
+- Typography values (weight, line height, letter spacing) moved to CSS variables; better wrapping of headings and paragraphs.
+- Package builds run only for `v*` tags, one job per system; the separate Windows and macOS test job was removed.
 
 ### Fixed
 
-- Анимации кнопок обновить / фильтры / очистить: кнопки строки папки появляются и уходят по одной, согласованно с именем и счётчиком (раньше блок кнопок ехал целиком, а имя и счётчик двигались невпопад); замена «обновить ↔ стоп» идёт ступенями, без двух полупрозрачных значков одновременно; индикатор чтения раскрывается по ширине вместо вставки кадром; кнопки панели плоского списка появляются по очереди; у `.icon-btn` плавно меняются фон, цвет и состояние disabled.
+- A folder opened through a symbolic link or junction stays in the folder list, so refresh and watching work.
+- Undo after writing restores a replaced or removed cover.
+- The "Maximum files" limit applies to the whole list, not to one addition; refreshing loaded files and saving covers to folders are not limited by it.
+- Title bar buttons no longer move when the scale changes.
+- Tempo and key analysis no longer starts while scrolling through the list, skips files longer than 20 minutes and does not hang after a failure.
+- AIFF and WMA show that the player and analysis do not support them.
+- A damaged settings file no longer prevents the app from starting.
+- Copying many files works on Windows; on macOS the files themselves are copied.
+- Language packs now translate strings that were hard-coded (export tab, additional tags, errors). Save the template again to see the new keys.
+- Selecting a language pack such as `zh-cn` no longer fails with `Invalid language tag`.
+- Window buttons no longer show above the drag and drop overlay (Windows and macOS).
+- Folder tree: the guide line no longer moves up with the rows when a folder is collapsed, and guide lines no longer flash at the end of the animation.
+- Sidebar: expanding a folder no longer turns on the top shadow.
+- The scrollbar thumb stays within its track in low areas.
+- Tag writing: a batch is not written twice after the writer process fails; the name mask and manual numbers are not applied twice; fractional BPM is written as an integer; edits made during writing are kept.
+- Replacing or removing a cover keeps other pictures; several artists and genres are shown with "; " and are not lost.
+- Disk writes are queued; the writer process exits after a batch; "Save copy" does not change the original; reloading the window asks about unsaved edits.
+- The lyrics limit went from 8,000 to 100,000 characters.
+- Toolbar and row button animations no longer jump.
+- Tree view: the extra divider lines were removed (the shadow stays).
+- Clicking any segment of a compact chain no longer cuts off the rest of the chain.
+- Sticky folders no longer lag or flicker while scrolling.
+- The unsaved-changes dot of a folder is placed and animated like the one for files; a horizontal scrollbar appears for deep nesting.
+- The tree / list switch is clickable again with a long file name, and the name no longer shifts or overflows the title bar.
+- A focus outline no longer appears on a mouse-selected element after pressing `F2` or a digit.
+- "Reset → All files" is disabled for a single file, like "Apply".
+- Files missing from disk can only be removed from the list.
+- Spacing of the analysis error message and alignment of the key hints in the command palette.
 
-- Сайдбар в режиме «дерево»: убраны верхняя линия разделения у списка и линия под прикреплёнными папками, тень осталась. В режиме «список» линия на месте.
+### Removed
 
-- Дерево: клик по любому сегменту компактной цепочки («folder 1 / folder 2 / folder 3») раскрывает или сворачивает всю строку и показывает файлы. Раньше клик по среднему сегменту сворачивал именно его, хвост цепочки пропадал из названия, а файлы не показывались. Контекстное меню сегмента по-прежнему даёт путь и имя именно этой папки, а пункт «Свернуть / Раскрыть» действует на всю строку.
-
-- Дерево: переработаны прикреплённые (sticky) папки. Состав цепочки обновляется синхронно в том же кадре, что и прокрутка (раньше слот отставал от окна строк и мигал), выталкивание концом содержимого применяется напрямую к DOM без перерисовки React на каждый пиксель, контейнер смонтирован всегда, у конца списка цепочка не пропадает.
-
-- Дерево: линии вложенности показываются только при наведении на сайдбар (или фокусе внутри него).
-
-- Дерево: точка несохранённых правок у папки стоит слева от имени и появляется с той же анимацией, что у файлов.
-- Дерево: при глубокой вложенности появляется горизонтальный скроллбар (ширина считается по глубине и длине имён папок), прикреплённые папки прокручиваются вместе с содержимым. Максимум прикреплённых папок увеличен с 4 до 6, но не больше трети высоты списка.
-
-- Titlebar: переключатель «дерево / список» снова нажимается. Раньше длинное имя файла в заголовке окна заходило на кнопку, а его drag-область (`-webkit-app-region`) перекрывала no-drag кнопки, и клик двигал окно. Кнопка теперь лежит в последнем по DOM регионе заголовка.
-- Длинное имя файла больше не сдвигает заголовок и не выходит за границы: название стоит в titlebar с неподвижным левым краем у края редактора, справа ограничено группой кнопок панелей и затухает (FadeText).
+- The format converter; FFmpeg is no longer used. Renaming, lists, covers and ZIP remain.
+- The Monaco editor: comment and lyrics are plain text fields; the `monaco-editor` dependency is gone.
 
 ## [0.1.1] - 2026-12-13
 

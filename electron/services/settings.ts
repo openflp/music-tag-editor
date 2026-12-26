@@ -72,7 +72,8 @@ export function readAppSettings(): AppSettings {
     efficiencyMode: asBool(item.efficiencyMode, DEFAULT_APP_SETTINGS.efficiencyMode),
     alwaysOnTop: asBool(item.alwaysOnTop, DEFAULT_APP_SETTINGS.alwaysOnTop),
     restoreBounds: asBool(item.restoreBounds, DEFAULT_APP_SETTINGS.restoreBounds),
-    maxFiles: clampMaxFiles(item.maxFiles)
+    // настройки без этого поля: ограничение выключено, как по умолчанию
+    maxFiles: item.maxFiles === undefined ? DEFAULT_APP_SETTINGS.maxFiles : clampMaxFiles(item.maxFiles)
   }
 }
 

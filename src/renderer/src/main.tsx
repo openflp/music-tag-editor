@@ -14,6 +14,7 @@ import { initTheme } from './shared/lib/theme'
 import { initFont } from './shared/lib/font'
 import { holdFirstPaint } from './shared/lib/boot'
 import { keepPressClicks } from './shared/lib/press-click'
+import { watchFocusModality } from './shared/lib/focus-modality'
 import { CrashBoundary } from './app/CrashScreen'
 
 // до первого кадра: CSS и TitleBar различают платформы по этому атрибуту
@@ -23,6 +24,7 @@ initTheme()
 initFont()
 holdFirstPaint()
 keepPressClicks()
+watchFocusModality()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Не найден корневой элемент')

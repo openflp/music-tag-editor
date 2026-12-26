@@ -10,6 +10,7 @@ import type { Bulk } from './helpers'
 
 export interface TrackVm {
   path: string
+  real?: string
   format: string
   error?: string
   /** Файла больше нет на диске: строка зачёркнута и не записывается. */
@@ -129,6 +130,9 @@ export interface EditorState {
   removed: readonly string[]
   /** Путь файла или папки, имя которых сейчас редактируется в панели. */
   renaming: string | null
+  /** Выбранный сегмент компактной цепочки папок: к нему относятся F2 и меню. */
+  pickedFolder: string | null
+  setPickedFolder: (path: string | null) => void
   setRenaming: (path: string | null) => void
   renamePath: (kind: 'track' | 'folder', path: string, name: string) => Promise<void>
   checkLoose: () => Promise<void>

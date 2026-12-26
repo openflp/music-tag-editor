@@ -45,6 +45,15 @@ button:focus-visible,
   outline-offset: var(--focus-offset);
 }
 
+/* Фокус получен мышью: клавиши вроде F2 или цифр не должны включать обводку (см. shared/lib/focus-modality.ts). */
+:root[data-input="pointer"] :is(button, [role="treeitem"], [role="option"], .drop, .empty-stage, .resizer) {
+  --focus-outline: none;
+  --focus-inset: 0 0 transparent;
+  --focus-ring: 0 0 transparent;
+}
+
+:root[data-input="pointer"] :is(button, div[tabindex], [role="treeitem"], [role="option"]):focus-visible { outline: none; }
+
 /* Корневой контейнер приложения: контейнерный контекст app, вертикальная flex-раскладка. */
 .shell {
   container: app / size;
@@ -99,3 +108,10 @@ html:not([data-boot]) .workspace > .editor > * { animation: boot-in 420ms var(--
 @media (prefers-reduced-motion: reduce) {
   html:not([data-boot]) .workspace > :is(.sidebar, .editor) > * { animation: none; }
 }
+
+/* Типографика: без поддельных начертаний, ровные заголовки, без одиноких слов в конце абзаца. */
+body { font-synthesis: none; }
+
+h1, h2, h3, [data-slot="dialog-title"], [data-slot="alert-dialog-title"] { text-wrap: balance; }
+
+p, [data-slot="dialog-description"], [data-slot="alert-dialog-description"] { text-wrap: pretty; }

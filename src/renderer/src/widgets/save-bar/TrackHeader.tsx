@@ -119,7 +119,7 @@ export function TrackHeader() {
           onClick={() => reset()}
           items={[
             { label: currentLabel, disabled: !currentEdited, onSelect: () => reset('current') },
-            { label: pack.forAllFiles, onSelect: () => reset('all') }
+            { label: pack.forAllFiles, disabled: !several, onSelect: () => reset('all') }
           ]}
         />
         <SplitButton

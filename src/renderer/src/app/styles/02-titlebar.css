@@ -334,7 +334,7 @@
   color: var(--text);
   padding: 0 10px;
   font-size: var(--fs-md);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
   white-space: nowrap;
   -webkit-app-region: no-drag;
   cursor: pointer;

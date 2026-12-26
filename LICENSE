@@ -19,3 +19,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-party software
+
+The MIT License above covers the source code of Music Tag Editor only.
+BPM and musical key detection uses Essentia.js, which is licensed under the
+GNU Affero General Public License v3.0 (AGPL-3.0). Distributed builds that
+include Essentia.js must also comply with that license.
+See THIRD_PARTY_NOTICES.md.

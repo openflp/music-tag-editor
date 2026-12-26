@@ -153,6 +153,8 @@ export function emptyTech(): TrackTech {
 
 export interface TrackSnapshot {
   path: string
+  // настоящий путь, если path идёт через ссылку: по нему отсеиваются дубли
+  real?: string
   format: string
   error?: string
   // false — «лёгкое» чтение для списка: без tech.facts, encoder, tagTypes (догружаются readDetails)

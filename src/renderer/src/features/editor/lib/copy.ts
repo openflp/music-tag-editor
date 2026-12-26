@@ -16,7 +16,9 @@ export function pathsToCopy(anchor?: string): string[] {
 
 export async function copyTracks(kind: 'files' | 'paths', anchor?: string): Promise<void> {
   const api = window.musicTagEditor
-  const paths = pathsToCopy(anchor)
+  // отсутствующие на диске файлы не копируются
+  const gone = new Set(useEditor.getState().tracks.filter((track) => track.missing).map((track) => track.path))
+  const paths = pathsToCopy(anchor).filter((path) => !gone.has(path))
   if (!paths.length || !api || busy) return
   busy = true
   const notify = useEditor.getState().notify

@@ -123,7 +123,7 @@
 .drag-overlay strong {
   color: var(--text);
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .drag-overlay span {
@@ -251,14 +251,14 @@
   flex: 0 1 auto;
   width: auto;
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .head-meta {
   min-width: 0;
   max-width: 100%;
   font-size: var(--fs-xs);
-  line-height: 1.35;
+  line-height: var(--lh-snug);
   color: var(--muted);
   /* Одна строка без переноса; переполнение скрывается тенью (см. блок «ТЕНЬ ПО КРАЮ» в конце файла). */
   white-space: nowrap;
@@ -317,11 +317,18 @@
 
 /* ── Ошибки записи в toast. ── */
 .write-errors { flex: 1; min-width: 0; user-select: text; }
-.write-errors-row { display: flex; align-items: center; gap: 8px; }
-.write-errors-row > b { flex: 1; min-width: 0; font-weight: 500; }
+.write-errors-row { display: flex; align-items: center; gap: 2px; min-height: 28px; }
+.write-errors-row > svg { flex: none; margin-right: 6px; color: var(--danger); }
+.write-errors-row > b { flex: 1; min-width: 0; margin-right: 6px; font-weight: var(--fw-medium); }
+.write-errors-row > .icon-btn { flex: none; width: 28px; height: 28px; }
+/* Крестик стоит в строке заголовка, рядом с «копировать» и шевроном, и при разворачивании поднимается вместе с ней. */
+[data-slot="toast-content"]:has(> .write-errors) { gap: 2px; }
+[data-slot="toast-content"]:has(> .write-errors) > .toast-tools { align-self: flex-start; }
 .write-errors-toggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
-.write-errors ul { max-height: 40vh; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
-.write-errors li { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
+/* Список заходит под колонку крестика: «Сохранить копию» встаёт у правого края, по центру своей строки. */
+.write-errors ul { max-height: 40vh; margin: 8px -30px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.write-errors li > .btn { flex: none; }
+.write-errors li { display: flex; align-items: center; gap: 8px; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; }
 .write-errors li > span { flex: 1; min-width: 0; }
 
 /* Поле имени в строке: одна рамка, без перетаскивания строки и без кнопок папки поверх текста. */

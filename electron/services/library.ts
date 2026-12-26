@@ -1,5 +1,5 @@
 import { readdir, realpath, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { MAX_FILES, emptyTags, emptyTech, fileCap, type TrackSnapshot } from '@shared/types'
 import { readTrack } from './tag-io'
 import { isAudioPath } from './paths'
@@ -90,12 +90,14 @@ export async function readTracks(
   // обход не обрывается на самом лимите: нужно узнать, остались ли ещё файлы
   const stop = () => truncated || options.cancelled?.() === true
 
-  const pushFile = async (filePath: string) => {
+  // real — настоящий путь того же файла: нужен только чтобы не показать один файл дважды
+  const pushFile = async (filePath: string, real: string) => {
     if (stop()) return
-    const key = process.platform === 'linux' ? filePath : filePath.toLowerCase()
+    const key = process.platform === 'linux' ? real : real.toLowerCase()
     if (seen.has(key) || full()) return
     seen.add(key)
     const snapshot = readTrack(filePath, lite)
+    if (real !== filePath) snapshot.real = real
     snapshots.push(snapshot)
     pending.push(snapshot)
     if (snapshots.length <= FIRST_SINGLE || pending.length >= READ_BATCH || Date.now() - lastFlush >= FLUSH_MS) await flush()
@@ -105,20 +107,23 @@ export async function readTracks(
     if (stop()) break
     let directory = false
     try {
-      const resolved = await realpath(input)
-      const info = await stat(resolved)
+      // Пути остаются такими, какими их открыли (ссылка, junction, сетевой диск): по ним окно
+      // сопоставляет файлы с открытой папкой. realpath служит только для поиска дублей.
+      const base = resolve(input)
+      const info = await stat(base)
+      const real = await realpath(base).catch(() => base)
       if (info.isDirectory()) {
         directory = true
-        await walk(resolved, 0, pushFile, stop)
+        await walk(base, 0, (filePath) => pushFile(filePath, join(real, relative(base, filePath))), stop)
         continue
       }
       if (!info.isFile()) continue
-      if (!isAudioPath(resolved)) {
-        const key = process.platform === 'linux' ? resolved : resolved.toLowerCase()
+      if (!isAudioPath(base)) {
+        const key = process.platform === 'linux' ? real : real.toLowerCase()
         if (seen.has(key) || full()) continue
         seen.add(key)
         const snapshot = {
-          path: resolved,
+          path: base,
           format: '',
           error: 'Формат не поддерживается',
           tags: emptyTags(),
@@ -129,7 +134,7 @@ export async function readTracks(
         pending.push(snapshot)
         continue
       }
-      await pushFile(resolved)
+      await pushFile(base, real)
     } catch (error) {
       const message = readFailure(error, directory)
       const snapshot = {

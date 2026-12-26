@@ -119,6 +119,8 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
     pack.settingsFileList,
     pack.settingsFormatBadges,
     pack.settingsPreview,
+    pack.settingsLimitFiles,
+    pack.settingsLimitFilesHint,
     pack.settingsMaxFiles,
     pack.settingsPerformance,
     pack.settingsHardware,

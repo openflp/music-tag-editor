@@ -91,6 +91,9 @@
 .save-scroll::after {
   opacity: 0;
   transition: opacity 0.6s ease;
+  /* Тень всегда на своём слое: иначе по окончании гашения слой убирается, и содержимое под ним
+     перерисовывается со сдвигом на 1px (заметно при дробном масштабе). */
+  will-change: opacity;
 }
 
 .list-scroll::before,
@@ -269,7 +272,7 @@
   min-height: 0;
   overflow: hidden;
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--muted);
   transition: grid-template-rows 260ms ease, padding 260ms ease;
 }
@@ -316,7 +319,7 @@
   padding: 0;
   color: var(--text-2);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .list-clear:hover { color: var(--text); }

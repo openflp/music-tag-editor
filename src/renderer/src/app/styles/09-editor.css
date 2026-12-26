@@ -100,7 +100,7 @@
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   padding: 0 16px;
 
   --btn-pad: 16px;

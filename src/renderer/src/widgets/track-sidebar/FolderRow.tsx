@@ -43,10 +43,11 @@ function FolderPart({
   row: Extract<Row, { kind: 'folder' }>
   closable: boolean
 }) {
+  const picked = useEditor((state) => Boolean(part.path) && state.pickedFolder === part.path)
   if (row.segments.length === 1) return <>{part.name}</>
   return (
     <>
-      <span className="folder-seg" {...folderAttrs(row, part, row.open, closable)}>
+      <span className="folder-seg" data-picked={picked ? '' : undefined} {...folderAttrs(row, part, row.open, closable)}>
         {part.name}
       </span>
       {last ? null : <span className="folder-sep" aria-hidden="true">/</span>}
@@ -168,7 +169,17 @@ export function FolderRow({
             aria-posinset={item?.pos}
             aria-setsize={item?.size}
             data-row-id={item ? row.id : undefined}
-            onClick={(event) => (stuck ? stuck(event.target instanceof Element && event.target.closest('.folder-lead') !== null) : toggle(row.dir))}
+            onClick={(event) => {
+              const target = event.target instanceof Element ? event.target : null
+              const path = target?.closest('.folder-seg')?.getAttribute('data-folder-path')
+              if (path) {
+                useEditor.getState().setPickedFolder(path)
+                // промежуточная папка только выбирается; последняя ещё и раскрывает или сворачивает строку
+                if (path !== row.segments.at(-1)!.path) return
+              }
+              if (stuck) stuck(Boolean(target?.closest('.folder-lead')))
+              else toggle(row.dir)
+            }}
           >
             <span className="folder-lead icon-swap">
               <ChevronRightIcon className="folder-chev" />

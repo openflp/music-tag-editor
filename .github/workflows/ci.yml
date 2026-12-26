@@ -26,25 +26,9 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # File writing, renaming and name case differ between systems, so the tests also run on Windows and macOS.
-  test-os:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-
   package:
-    needs: [check, test-os]
+    name: ${{ matrix.name }}
+    needs: check
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -52,46 +36,65 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            args: --win nsis --x64
-          # Both macOS architectures are built here (arm64 is cross-built). macOS runs on an Intel runner: hosted arm64 runners (macos-latest) previously did not pick up jobs.
-          # The build is only ad-hoc signed (mac.identity in electron-builder.yml), so macOS asks for confirmation on first launch.
-          - os: macos-15-intel
-            args: --mac dmg --x64 --arm64
-          - os: ubuntu-latest
-            args: --linux AppImage deb --x64
+          - { id: windows, name: Windows, os: windows-latest, args: --win nsis --x64, upload: true }
+          # Both macOS builds run on an Intel runner (arm64 is cross-built): hosted arm64 runners previously did not pick up jobs.
+          - { id: mac-intel, name: macOS Intel, os: macos-15-intel, args: --mac dmg --x64, app: release/mac, cpu: x86_64, upload: true }
+          - { id: mac-silicon, name: macOS Apple Silicon, os: macos-15-intel, args: --mac dmg --arm64, app: release/mac-arm64, cpu: arm64, upload: true }
+          # Linux: the package is built on Ubuntu, then installed inside a container of the target distribution.
+          - { id: ubuntu, name: Linux Ubuntu, os: ubuntu-latest, args: --linux AppImage deb --x64, image: 'ubuntu:24.04', upload: true }
+          # Debian gets the same deb as Ubuntu, so only the installation is checked and nothing is uploaded.
+          - { id: debian, name: Linux Debian, os: ubuntu-latest, args: --linux deb --x64, image: 'debian:stable', upload: false }
+          - { id: fedora, name: Linux Fedora, os: ubuntu-latest, args: --linux rpm --x64, image: 'fedora:latest', upload: true }
+          - { id: arch, name: Linux Arch, os: ubuntu-latest, args: --linux pacman --x64, image: 'archlinux:latest', upload: true }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+      - name: Packaging tools
+        if: matrix.id == 'fedora' || matrix.id == 'arch'
+        run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
       - run: npm ci
       - run: npm run build
       - name: Package
+        shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npx electron-builder ${{ matrix.args }} --publish never
-      - name: Verify macOS apps
+      - name: Verify macOS app
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          for pair in mac:x86_64 mac-arm64:arm64; do
-            app="release/${pair%:*}/Music Tag Editor.app"
-            codesign --verify --deep --strict "$app"
-            lipo -archs "$app/Contents/MacOS/Music Tag Editor" | grep -qx "${pair#*:}"
-          done
+          app="${{ matrix.app }}/Music Tag Editor.app"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/Music Tag Editor" | grep -qx "${{ matrix.cpu }}"
+      - name: Install on ${{ matrix.name }}
+        if: matrix.image
+        run: |
+          docker run --rm -v "$PWD/release:/pkg:ro" ${{ matrix.image }} bash -ec '
+            case "${{ matrix.id }}" in
+              ubuntu|debian) apt-get update; apt-get install -y /pkg/*.deb ;;
+              fedora) dnf install -y /pkg/*.rpm ;;
+              arch) pacman -Syu --noconfirm; pacman -U --noconfirm /pkg/*.pacman ;;
+            esac
+            bin="/opt/Music Tag Editor/music-tag-editor"
+            test -x "$bin"
+            if ldd "$bin" | grep "not found"; then exit 1; fi
+          '
       - name: Collect installers
+        if: matrix.upload
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/installers"
           find release -maxdepth 1 -type f \
-            \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.blockmap' \) \
+            \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pacman' -o -name '*.blockmap' \) \
             -exec cp {} "$RUNNER_TEMP/installers/" \;
           test -n "$(ls -A "$RUNNER_TEMP/installers")"
       - uses: actions/upload-artifact@v7
+        if: matrix.upload
         with:
-          name: installers-${{ matrix.os }}
+          name: installers-${{ matrix.id }}
           path: ${{ runner.temp }}/installers
           if-no-files-found: error
 

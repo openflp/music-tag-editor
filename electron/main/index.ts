@@ -6,7 +6,7 @@ import { copyFile, readFile, stat, writeFile } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, utilityProcess, type UtilityProcess } from 'electron'
 import { packFor, type LocaleId } from '@shared/i18n'
 import { parseLanguagePack } from '@shared/language-pack'
-import { IPC, MAX_COVER_BYTES, MAX_FILES_CAP, REPOSITORY_URL, type AppSettings, type CoverArt, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult, type WriteState } from '@shared/types'
+import { IPC, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_FILES_UNLIMITED, REPOSITORY_URL, type AppSettings, type CoverArt, type HistoryMap, type MenuCommand, type NativeShortcuts, type TrackSnapshot, type WriteJob, type WriteResult, type WriteState } from '@shared/types'
 import { readStoredRhythm } from '../services/rhythm'
 import { WINDOW_COLORS, TITLEBAR_OVERLAY_HEIGHT, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH } from '@shared/titlebar'
 import { installMediaProtocol, registerMediaScheme } from './media'
@@ -679,12 +679,12 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
 // id чтений, упёршихся в лимит файлов; renderer забирает признак после ответа readTags
 const truncatedReads = new Set<string>()
 
-async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => void, onTruncated: () => void): Promise<void> {
+async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => void, onTruncated: () => void, limit: number): Promise<void> {
   const epoch = readEpoch
   const cancelled = () => epoch !== readEpoch
   let started = false
   try {
-    await readWithUtility({ kind: 'read', inputs, limit: readFileLimit() }, (tracks) => {
+    await readWithUtility({ kind: 'read', inputs, limit }, (tracks) => {
       if (cancelled()) return
       started = true
       onBatch(tracks)
@@ -696,7 +696,7 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
     console.error('Utility reader unavailable, reading in main', error)
     await readTracks(inputs, (tracks) => {
       if (!cancelled()) onBatch(tracks)
-    }, { lite: true, cancelled, limit: readFileLimit(), onTruncated })
+    }, { lite: true, cancelled, limit, onTruncated })
   }
 }
 
@@ -799,8 +799,11 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(IPC.readTags, async (event, payload: unknown, options: unknown) => {
-    const inputs = assertPathList(payload)
-    const opts = options && typeof options === 'object' ? (options as { stream?: unknown; id?: unknown }) : {}
+    // настройка «Максимум файлов» ограничивает список, а не число путей в запросе
+    const inputs = assertPathList(payload, MAX_FILES_CAP)
+    const opts = options && typeof options === 'object' ? (options as { stream?: unknown; id?: unknown; all?: unknown }) : {}
+    // all: перечитываются файлы, уже стоящие в списке
+    const limit = opts.all === true ? MAX_FILES_UNLIMITED : readFileLimit()
     const stream = opts.stream === true
     const streamId = typeof opts.id === 'string' && opts.id.length > 0 && opts.id.length <= 64 ? opts.id : ''
     const collected: TrackSnapshot[] = []
@@ -814,7 +817,7 @@ function registerIpc(): void {
       for (const track of tracks) collected.push(track)
     }, () => {
       if (streamId) truncatedReads.add(streamId)
-    })
+    }, limit)
     // Ответ invoke может прийти в окно раньше последних пачек (это разные каналы). Конец потока отправляется
     // тем же каналом, что и пачки, поэтому приходит строго после них: по нему renderer понимает, что дождался всех.
     if (stream && !event.sender.isDestroyed()) event.sender.send(IPC.trackEnd, streamId)
@@ -937,7 +940,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.saveFolderCovers, async (_event, payload: unknown, name: unknown) => {
     // в очереди записи: не читать файл, который сейчас переименовывается
-    const paths = assertPathList(payload).map(assertAudioFilePath)
+    const paths = assertPathList(payload, MAX_FILES_CAP).map(assertAudioFilePath)
     return writes.run(() => saveFolderCovers(paths, readCoverOnly, ['cover', 'folder', 'front'].find((value) => value === name)))
   })
 

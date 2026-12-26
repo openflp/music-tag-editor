@@ -14,7 +14,7 @@ export interface MusicApi {
   // stream: true — треки приходят только пачками через onTrackBatch, итоговый массив пустой.
   // Ответ может прийти раньше последних пачек, поэтому конец потока приходит отдельно (onTrackEnd с тем же id).
   takeTruncated: (id: string) => Promise<boolean>
-  readTags: (paths: string[], options?: { stream?: boolean; id?: string }) => Promise<TrackSnapshot[]>
+  readTags: (paths: string[], options?: { stream?: boolean; id?: string; all?: boolean }) => Promise<TrackSnapshot[]>
   cancelRead: () => void
   renamePath: (path: string, name: string, kind: RenameKind) => Promise<RenameResult>
   missingPaths: (paths: string[]) => Promise<string[]>

@@ -147,6 +147,7 @@ export function toVm(snapshot: TrackSnapshot): TrackVm {
   const tags = tagsOf(snapshot)
   return {
     path: snapshot.path,
+    real: snapshot.real,
     format: snapshot.format,
     error: snapshot.error,
     original: tags,
@@ -508,7 +509,7 @@ export function renamed(state: EditorState, kind: 'track' | 'folder', from: stri
     const path = move(track.path)
     if (path === track.path) return track
     moved.set(track.path, path)
-    return { ...track, path }
+    return { ...track, path, real: undefined }
   })
   const bulk = <T extends Bulk>(value: T): T => ({
     ...value,

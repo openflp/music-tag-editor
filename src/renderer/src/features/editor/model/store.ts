@@ -1,7 +1,7 @@
 import type { HistoryMap, TrackSnapshot, TagField, TrackTags, WriteJob, WriteResult } from '@shared/types'
 import { noteFileVisit, stepFileNav } from '@shared/file-nav'
 import { collectHistory } from '@shared/history'
-import { APPLY_FIELDS, emptyHistory, emptyTags } from '@shared/types'
+import { APPLY_FIELDS, emptyHistory, emptyTags, fileCap } from '@shared/types'
 import { buildJobs, settleDraft, coverSame, previewJobsChunked, sameValue, uniformField, numberedFields, writtenTags } from '@shared/plan'
 import { hasNumberToken, orderWrites } from '@shared/filename'
 import { getPrefs, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
@@ -12,8 +12,9 @@ import { getSideView, subscribeSideView } from '@/features/editor/lib/side-view'
 import { unsupportedFields } from '@shared/extra-tags'
 import { getPack, tr } from '@/shared/i18n'
 import { toast as pushToast } from '@/components/ui/toast'
-import { setSettingsErrorHandler } from '@/features/settings/app-settings'
+import { getAppSettings, setSettingsErrorHandler } from '@/features/settings/app-settings'
 import { create } from 'zustand'
+import { candidatesFor, keepCover, releaseCovers } from '@/entities/track/cover-cache'
 
 // Публичный API модуля: реализация разнесена по types.ts (типы), helpers.ts (чистые функции состояния)
 // и selectors.ts (кэшируемые выборки), чтобы остальной код по-прежнему импортировал всё из store.
@@ -186,6 +187,12 @@ function abortLibraryRead(set: (partial: Partial<EditorState>) => void): void {
   window.musicTagEditor?.cancelRead()
 }
 
+/** Лимит списка из настроек. Спрашиваем main: при запуске настройки окна могут быть ещё не загружены. */
+async function listCap(): Promise<number> {
+  const snapshot = await window.musicTagEditor?.getAppSettings?.()
+  return fileCap((snapshot ?? getAppSettings()).settings.maxFiles)
+}
+
 function historyFromJobs(jobs: WriteJob[]): Partial<HistoryMap> {
   return collectHistory(jobs.map((job) => job.patch))
 }
@@ -260,6 +267,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   removed: [],
   renaming: null,
   setRenaming: (path) => set({ renaming: path }),
+  pickedFolder: null,
+  setPickedFolder: (path) => set({ pickedFolder: path }),
 
   checkLoose: async () => {
     const api = window.musicTagEditor
@@ -307,14 +316,22 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (paths.some((item) => item.trim())) showToast({ kind: 'err', text: 'Файлы уже в списке' })
       return
     }
-    const have = new Set(known)
+    const have = new Set<string>()
+    const remember = (track: { path: string; real?: string }): void => {
+      have.add(pathKey(track.path))
+      if (track.real) have.add(pathKey(track.real))
+    }
+    get().tracks.forEach(remember)
+    let cap = Infinity
+    let overflow = false
+    let duplicates = 0
     let tracked = get().tracks
     const commit = (incoming: TrackSnapshot[]) => {
       if (!incoming.length) return
       set((state) => {
         if (state.tracks !== tracked) {
           have.clear()
-          for (const track of state.tracks) have.add(pathKey(track.path))
+          state.tracks.forEach(remember)
           tracked = state.tracks
         }
         const added: TrackSnapshot[] = []
@@ -328,9 +345,16 @@ export const useEditor = create<EditorState>((set, get) => ({
             skipped += 1
             continue
           }
-          const key = pathKey(item.path)
-          if (have.has(key)) continue
-          have.add(key)
+          if (have.has(pathKey(item.path)) || (item.real && have.has(pathKey(item.real)))) {
+            duplicates += 1
+            continue
+          }
+          // лимит — на весь список, а не на одно добавление
+          if (state.tracks.length + added.length >= cap) {
+            overflow = true
+            continue
+          }
+          remember(item)
           added.push(item)
           if (item.error) freshErrors.push(item.error)
           else addedOk += 1
@@ -414,12 +438,14 @@ export const useEditor = create<EditorState>((set, get) => ({
       notifyEnd?.()
     })
     let failed = false
+    let cut = false
     let sawTracks = false
     try {
+      cap = await listCap()
       // stream: треки идут только пачками (onTrackBatch), без повторной отправки всего массива
       const snapshots = await window.musicTagEditor.readTags(fresh, { stream: true, id: streamId })
       sawTracks = snapshots.length > 0
-      if ((await window.musicTagEditor.takeTruncated?.(streamId)) && alive()) showToast({ kind: 'err', text: getPack().listTruncated })
+      cut = Boolean(await window.musicTagEditor.takeTruncated?.(streamId))
       if (alive()) accept(snapshots)
       if (!streamEnded && alive()) {
         await new Promise<void>((resolve) => {
@@ -437,11 +463,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       stop()
       stopEnd()
       flush()
+      // после flush: последняя пачка тоже могла не поместиться
+      if (alive() && !failed && (cut || overflow)) showToast({ kind: 'err', text: getPack().listTruncated })
       loadFlushers.delete(flush)
       activeAdds.delete(job)
       dirLoadEnd(set, loadingKeys)
       endLoad(set, epoch)
-      if (alive() && !failed && addedOk === 0 && !skipped) showToast({ kind: 'err', text: loadMiss(freshErrors, sawTracks) })
+      if (alive() && !failed && addedOk === 0 && !skipped && !overflow) showToast({ kind: 'err', text: loadMiss(freshErrors, sawTracks || duplicates > 0) })
     }
   },
 
@@ -524,8 +552,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const requested = current.map((track) => track.path)
       const readId = `r-${(loadSerial += 1)}`
-      const snapshots = await window.musicTagEditor.readTags(requested, { id: readId })
-      if ((await window.musicTagEditor.takeTruncated?.(readId)) && epoch === readEpoch) showToast({ kind: 'err', text: getPack().listTruncated })
+      // эти файлы уже в списке: лимит не должен мешать перечитать их
+      const snapshots = await window.musicTagEditor.readTags(requested, { id: readId, all: true })
       // P34: ошибка чтения не стирает прежние данные; отсутствующий на диске файл зачёркивается
       const failed = requested.filter((path) => snapshots.some((item) => item.error && pathKey(item.path) === pathKey(path)))
       const gone = new Set(failed.length ? await window.musicTagEditor.missingPaths(failed) : [])
@@ -588,6 +616,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (!get().folders.includes(dir)) continue
       const written = writeEpoch
       const readId = `r-${(loadSerial += 1)}`
+      const cap = await listCap()
       const snapshots = await window.musicTagEditor.readTags([dir], { id: readId })
       const truncated = Boolean(await window.musicTagEditor.takeTruncated?.(readId))
       if (epoch !== readEpoch) return
@@ -617,6 +646,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (epoch !== readEpoch) return
         if (written !== writeEpoch || get().saving) return
       }
+      let overflow = false
       set((state) => {
         const fresh = new Map(snapshots.map((snapshot) => [pathKey(snapshot.path), snapshot]))
         const reread: Reread[] = []
@@ -636,11 +666,17 @@ export const useEditor = create<EditorState>((set, get) => ({
             if (gone) return Boolean(track.missing) === gone.has(track.path) ? track : { ...track, missing: gone.has(track.path) }
             return track.missing ? track : { ...track, missing: true }
           })
-        const have = new Set(kept.map((track) => pathKey(track.path)))
+        const have = new Set(kept.flatMap((track) => (track.real ? [pathKey(track.path), pathKey(track.real)] : [pathKey(track.path)])))
         for (const snapshot of snapshots) {
           const key = pathKey(snapshot.path)
-          if (have.has(key) || state.removed.includes(key)) continue
+          const real = snapshot.real ? pathKey(snapshot.real) : key
+          if (have.has(key) || have.has(real) || state.removed.includes(key)) continue
+          if (kept.length >= cap) {
+            overflow = true
+            continue
+          }
           have.add(key)
+          have.add(real)
           kept.push(toVm(snapshot))
         }
         const selected = state.selected.filter((path) => kept.some((track) => track.path === path))
@@ -653,6 +689,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         const closed = state.closed.filter((item) => !insideDir(item, rootDir) || alive.has(item))
         return { tracks: kept, selected: next, anchor, focus, closed, ...rebaseHistory(state, reread) }
       })
+      if (overflow && !truncated && !quiet) showToast({ kind: 'err', text: getPack().listTruncated })
       }
     } catch (error) {
       if (!quiet && epoch === readEpoch) showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось обновить папку' })
@@ -685,7 +722,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   revealFile: async (path) => {
-    if (!path || !window.musicTagEditor) return
+    if (!path || !window.musicTagEditor || get().tracks.some((track) => track.path === path && track.missing)) return
     try {
       await window.musicTagEditor.revealPath(path)
     } catch (error) {
@@ -699,7 +736,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   openFile: async (path) => {
-    if (!path || !window.musicTagEditor) return
+    if (!path || !window.musicTagEditor || get().tracks.some((track) => track.path === path && track.missing)) return
     try {
       await window.musicTagEditor.openPath(path)
     } catch (error) {
@@ -737,6 +774,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   clear: () => {
     abortLibraryRead(set)
+    releaseCovers()
     set({
       tracks: [],
       selected: [],
@@ -1400,6 +1438,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     try {
       const sentTracks = new Map<string, TrackVm>(state.tracks.map((track) => [track.path, track]))
       const withCovers = await withFullCovers(ready, state.tracks)
+      // прежняя обложка после записи пропадёт из файла, а отмена должна её вернуть
+      for (const job of ready) {
+        const before = sentTracks.get(job.path)?.originalCover
+        if (job.cover !== undefined && before?.lazy) await keepCover(before, candidatesFor(state.tracks, before))
+      }
       // main шлёт tags:progress по мере записи; счётчик только растёт, чтобы запоздавшее событие не откатывало полосу
       // Событий тысячи за миг: применяется последнее, не чаще 10 раз в секунду (иначе React: Maximum update depth exceeded).
       const frame = perFrame<{ current: number; total: number; path: string }>((event) =>
@@ -1454,13 +1497,14 @@ export const useEditor = create<EditorState>((set, get) => ({
           const result = byResult.get(track.path)
           if (!job || !result) return sentTracks.has(track.path) ? dropUnsupported(track) : track
           const nextPath = moved.get(track.path) ?? track.path
-          if (!ok.has(track.path)) return nextPath === track.path ? track : { ...track, path: nextPath }
+          if (!ok.has(track.path)) return nextPath === track.path ? track : { ...track, path: nextPath, real: undefined }
           const original = { ...track.original, ...job.patch }
           const sent = sentTracks.get(track.path) ?? track
           const written = job.cover !== undefined ? (withCovers.full.get(job.path) ?? job.cover) : undefined
           return dropUnsupported({
             ...track,
             path: nextPath,
+            real: nextPath === track.path ? track.real : undefined,
             original,
             draft: settleDraft(track.draft, stamped(sent).draft, job.patch),
             originalCover: written !== undefined ? written : track.originalCover,
@@ -1611,7 +1655,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   requestPlay: (path) => {
     const state = get()
     const track = state.tracks.find((item) => item.path === path)
-    if (!track || track.error) return
+    if (!track || track.error || (track.missing && state.nowPlaying !== path)) return
     if (state.nowPlaying === path) {
       set({ playCommand: { id: ++playSeq, type: 'pause', path } })
       return

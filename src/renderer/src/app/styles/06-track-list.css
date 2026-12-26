@@ -156,7 +156,7 @@
 }
 .folder-toggle[aria-expanded="true"] .folder-chev,
 .folder-toggle[data-open="true"] .folder-chev { rotate: 90deg; }
-.folder-name { flex: 0 1 auto; min-width: 0; font-weight: 600; }
+.folder-name { flex: 0 1 auto; min-width: 0; font-weight: var(--fw-semibold); }
 /* Начало строки папки: шеврон и индикатор чтения перетекают друг в друга той же заменой значков, что «обновить ↔ стоп».
    Пока курсор над строкой или она в фокусе, виден шеврон. */
 .folder-toggle[data-loading]:not(:hover, :focus-visible) .folder-chev {
@@ -188,11 +188,12 @@
   padding: 0 4px;
   border-radius: var(--r-sm);
 }
-.folder-sep { color: var(--faint); font-weight: 400; }
+.folder-sep { color: var(--faint); font-weight: var(--fw-regular); }
 /* В цепочке при наведении светлеет только имя под курсором, а не вся строка. */
 .folder-name.compact { color: var(--text-2); }
 .folder-seg { transition: color 140ms var(--ease-std); }
-.folder-seg:hover { color: var(--text); }
+.folder-seg:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.folder-seg[data-picked] { background: var(--accent); color: var(--on-accent); }
 /* Действия строки папки: поверх правого края, видны при наведении, фокусе внутри строки и пока открыто меню.
    Появление и уход собраны в одну согласованную последовательность:
      вход:  счётчик гаснет сразу (90 мс), имя уступает место (180 мс), кнопки выезжают по одной справа налево
@@ -520,7 +521,7 @@
   display: flex;
   align-items: center;
   font-size: var(--fs-md);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
 .track-title .head-dirty .dirty { margin: 0 8px 0 0; }   /* как в titlebar (.head-dirty .dirty) */
@@ -579,7 +580,7 @@
 
 .badge {
   font-size: var(--fs-2xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-xs);

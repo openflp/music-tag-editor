@@ -39,7 +39,7 @@ const api = {
   openFiles: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFiles),
   openFolder: (): Promise<string[]> => ipcRenderer.invoke(IPC.openFolder),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(IPC.pickFolder),
-  readTags: (paths: string[], options?: { stream?: boolean; id?: string }): Promise<TrackSnapshot[]> => ipcRenderer.invoke(IPC.readTags, paths, options),
+  readTags: (paths: string[], options?: { stream?: boolean; id?: string; all?: boolean }): Promise<TrackSnapshot[]> => ipcRenderer.invoke(IPC.readTags, paths, options),
   cancelRead: (): void => {
     ipcRenderer.send(IPC.cancelRead)
   },

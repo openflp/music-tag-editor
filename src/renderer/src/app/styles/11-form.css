@@ -11,7 +11,7 @@
   padding-right: 9px;
   color: var(--muted);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .info-grid {
@@ -34,7 +34,7 @@
 
 .info-cell span { font-size: var(--fs-xs); color: var(--muted); }
 
-.info-cell b { font-size: var(--fs-lg); font-weight: 600; }
+.info-cell b { font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
 
 .info-cell.wide {
   grid-column: 1 / -1;
@@ -92,7 +92,7 @@
   padding: 12px;
 }
 
-.file-help p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.file-help p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-normal); }
 
 .form-row.file-folder-row {
   grid-template-columns: max-content minmax(0, 1fr) auto;
@@ -130,7 +130,7 @@
 }
 
 .mask-token b {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   font-family: var(--font-mono);
   color: var(--muted);
 }
@@ -164,7 +164,7 @@
 
 .file-help-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow: auto; }
 
-.file-help-list b { display: block; color: var(--text); font-weight: 600; }
+.file-help-list b { display: block; color: var(--text); font-weight: var(--fw-semibold); }
 
 .file-number-pop {
   display: flex;
@@ -208,7 +208,7 @@
 
 .file-from { color: var(--muted); }
 
-.file-to { font-weight: 600; }
+.file-to { font-weight: var(--fw-semibold); }
 
 .file-num {
   color: var(--muted);
@@ -225,7 +225,7 @@
   padding: 0 12px 6px;
   color: var(--muted);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .note-apply {
@@ -234,7 +234,7 @@
   gap: 8px;
   margin: 0;
   cursor: pointer;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
 .note-editor {
@@ -410,7 +410,7 @@
   padding: 0 var(--st-pad);
   font-size: var(--fs-sm);
   line-height: 16px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--muted);
 }
 
@@ -429,7 +429,7 @@
   align-items: center;
   gap: 4px;
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--muted);
 }
 
@@ -663,11 +663,20 @@
 .export-grid .form-row { grid-template-columns: 140px minmax(0, 1fr); gap: 12px; margin: 0; padding: 6px var(--st-pad); font-size: var(--fs-sm); }
 .export-grid .form-row:hover { background: var(--st-card-hover); }
 
+/* Сообщение об ошибке в блоке: те же боковые отступы, что у строк (.info-pane .prop-row). */
 .info-note {
   margin: 0;
-  padding: 4px 8px;
+  padding: 8px var(--st-pad) 10px;
   color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
+
+/* Значок стоит по центру первой строки текста, даже если сообщение переносится. */
+.info-note > svg { flex: none; width: 14px; height: 14px; margin-top: calc((var(--lh-normal) * 1em - 14px) / 2); color: var(--danger); }
 
 /* Значение длиннее, чем принимает запись. */
 .form-warning { grid-column: 2 / -1; margin: 4px 0 0; color: var(--danger); font-size: var(--fs-sm); line-height: 16px; }

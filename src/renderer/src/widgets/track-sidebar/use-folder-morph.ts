@@ -177,7 +177,10 @@ export function useFolderMorph({ view, listRef, windowRef, orderRef, sync }: {
         if (offset >= height) continue
         const copy = ghost(old.node, clipBox(), offset)
         play(copy, [{ translate: '0 0' }, { translate: `0 ${-height}px` }])
-        // Размывается только содержимое строки: направляющие линии (li::before) остаются чёткими.
+        // Линии гаснут раньше, чем заканчивается сворачивание: в конце плавного хода строки уже почти стоят,
+        // и чёткие линии, пропадающие вместе с копией, выглядели как мигание.
+        running.current.push(copy.animate([{ opacity: getComputedStyle(copy, '::before').opacity }, { opacity: 0 }], { duration: MOVE_MS * 0.4, fill: 'forwards', pseudoElement: '::before' }))
+        // Размывается только содержимое строки: направляющие линии (li::before) не размываются.
         // При раскрытии эффекта нет: появление из прозрачности выглядело как мигание.
         const content = copy.querySelector('.track-clip')
         if (content) play(content, [{ filter: 'blur(0px)', opacity: 1 }, { filter: BLUR, opacity: 0 }])

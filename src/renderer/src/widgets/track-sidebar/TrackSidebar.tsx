@@ -427,13 +427,34 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
     event.stopPropagation()
   }
 
+  // Выбор сегмента снимается щелчком в другом месте и переходом с клавиатуры.
+  useEffect(() => {
+    const clear = () => useEditor.getState().setPickedFolder(null)
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target?.closest('.folder-seg, [data-slot="context-menu-content"]')) clear()
+    }
+    const onMove = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Tab' || event.key === 'Escape' || event.key.startsWith('Arrow')) {
+        if (!document.querySelector('[data-slot="context-menu-content"]')) clear()
+      }
+    }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onMove, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onMove, true)
+    }
+  }, [])
+
   // F2 переименовывает папку под фокусом клавиатуры, иначе выбранный файл.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'F2' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || collapsed) return
       if (document.querySelector('[role="dialog"][data-state="open"]')) return
       const state = useEditor.getState()
-      const folder = document.activeElement?.closest('.folder-row')?.getAttribute('data-folder-path')
+      // выбранный сегмент цепочки важнее фокуса строки (у строки это всегда самая глубокая папка)
+      const folder = state.pickedFolder || document.activeElement?.closest('.folder-row')?.getAttribute('data-folder-path')
       const track = state.tracks.find((item) => item.path === state.focus)
       const path = folder || (track && !track.missing ? track.path : null)
       if (!path) return
@@ -449,6 +470,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
           }
         }
       }
+      state.setPickedFolder(null)
       state.setRenaming(path)
     }
     window.addEventListener('keydown', onKey)
@@ -610,6 +632,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
             // ПКМ по папке или сегменту компактной цепочки: своё меню. Остальное — мимо строки, меню не открываем.
             const part = target instanceof Element ? target.closest('[data-folder-dir]') : null
             if (part instanceof HTMLElement) {
+              if (part.classList.contains('folder-seg')) useEditor.getState().setPickedFolder(part.dataset.folderPath || null)
               menuPathRef.current = null
               setMenuPath(null)
               setMenuList(false)

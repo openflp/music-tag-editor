@@ -19,11 +19,18 @@ export function TrackMenuContent({ path, group, broken }: { path: string | null;
   const requestPlay = useEditor((state) => state.requestPlay)
   const nowPlaying = useEditor((state) => state.nowPlaying)
   const setRenaming = useEditor((state) => state.setRenaming)
+  // Файла нет на диске (для группы — ни одного из выбранных): остаётся только удаление из списка.
+  const gone = useEditor((state) =>
+    state.tracks.filter((track) => (group ? state.selected.includes(track.path) : track.path === path)).every((track) => track.missing) ||
+    (!group && state.tracks.some((track) => track.path === path && track.missing))
+  )
   const { pack } = useI18n()
   if (!path) return null
   const playing = nowPlaying === path
   return (
     <ContextMenuContent onCloseAutoFocus={focusRenameInput}>
+      {gone ? null : (
+      <>
       <ContextMenuItem disabled={broken} onSelect={() => requestPlay(path)}>
         {playing ? <PauseIcon /> : <PlayIcon />}
         {playing ? pack.pause : pack.play}
@@ -57,6 +64,8 @@ export function TrackMenuContent({ path, group, broken }: { path: string | null;
         <span className="menu-key">F2</span>
       </ContextMenuItem>
       <ContextMenuSeparator />
+      </>
+      )}
       <ContextMenuItem variant="destructive" onSelect={() => (group ? removeSelected() : remove(path))}>
         <TrashIcon />
         {group ? pack.removeMany : pack.removeOne}

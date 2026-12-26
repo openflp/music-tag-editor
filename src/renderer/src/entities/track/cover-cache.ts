@@ -7,6 +7,12 @@ const fullLimit = (): number => (isLowMemory() ? 2 : 6)
 const full = new Map<string, CoverArt>()
 const inflight = new Map<string, Promise<CoverArt>>()
 
+// Обложки, заменённые или удалённые записью: в файле их больше нет, а шаги отмены хранят только отпечаток.
+// Предел (в символах base64) не даёт массовой замене занять всю память; первыми уходят самые старые.
+const keptLimit = (): number => (isLowMemory() ? 64 : 256) * 1024 * 1024
+const kept = new Map<string, CoverArt>()
+let keptSize = 0
+
 type CoverTrack = { path: string; originalCover: CoverArt | null; draftCover: CoverArt | null }
 
 // Пути, из которых можно прочитать обложку с этим key: сначала src, потом треки,
@@ -38,6 +44,8 @@ async function fetchFull(cover: CoverArt, paths: string[]): Promise<CoverArt> {
 export function loadFullCover(cover: CoverArt, paths: string[]): Promise<CoverArt> {
   if (!cover.lazy) return Promise.resolve(cover)
   const key = cover.key ?? ''
+  const saved = kept.get(key)
+  if (saved) return Promise.resolve(saved)
   const hit = full.get(key)
   if (hit) {
     full.delete(key)
@@ -56,6 +64,31 @@ export function loadFullCover(cover: CoverArt, paths: string[]): Promise<CoverAr
     inflight.set(key, pending)
   }
   return pending
+}
+
+/** Вызывается перед записью, пока файл ещё содержит обложку. Ошибка чтения запись не останавливает. */
+export async function keepCover(cover: CoverArt, paths: string[]): Promise<void> {
+  const key = cover.key
+  if (!key || kept.has(key)) return
+  let value: CoverArt
+  try {
+    value = await loadFullCover(cover, paths)
+  } catch {
+    return
+  }
+  if (kept.has(key)) return
+  kept.set(key, value)
+  keptSize += value.dataBase64.length
+  while (keptSize > keptLimit() && kept.size > 1) {
+    const [oldest, old] = kept.entries().next().value as [string, CoverArt]
+    kept.delete(oldest)
+    keptSize -= old.dataBase64.length
+  }
+}
+
+export function releaseCovers(): void {
+  kept.clear()
+  keptSize = 0
 }
 
 // В IPC уходит только то, что ждёт валидатор в main: mime, размер, данные.
@@ -142,6 +175,13 @@ async function pump(): Promise<void> {
         if (keys.length >= BATCH) break
       }
       if (!keys.length) break
+      // сохранённую для отмены обложку в файле уже не прочитать: миниатюра делается из памяти
+      const local = keys.filter((key) => kept.has(key))
+      if (local.length) {
+        for (const key of local) remember(key, await makeThumb(kept.get(key)!).catch(() => ''))
+        emit()
+        continue
+      }
       const api = window.musicTagEditor
       const byPath = new Map<string, string>()
       for (const key of keys) byPath.set(hints.get(key) as string, key)

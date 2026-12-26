@@ -7,6 +7,8 @@ directories:
 files:
   - out/**
   - package.json
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
 asar: true
 # essentia.js WASM: the module is embedded in the worker, the separate .wasm is unpacked because Chromium cannot read it from asar.
 asarUnpack:
@@ -48,5 +50,46 @@ linux:
   category: Audio
   artifactName: ${productName}-${version}-linux-${arch}.${ext}
   maintainer: Music Tag Editor
+
+# Explicit dependencies: each list replaces the electron-builder defaults and is checked by CI in a clean container.
+deb:
+  depends:
+    - "libgtk-3-0"
+    - "libnotify4"
+    - "libnss3"
+    - "libxss1"
+    - "libxtst6"
+    - "xdg-utils"
+    - "libatspi2.0-0"
+    - "libuuid1"
+    - "libsecret-1-0"
+    - "libgbm1"
+    - "libasound2t64 | libasound2"
+rpm:
+  depends:
+    - "gtk3"
+    - "libnotify"
+    - "nss"
+    - "libXScrnSaver"
+    - "libXtst"
+    - "xdg-utils"
+    - "at-spi2-core"
+    - "libuuid"
+    - "libsecret"
+    - "mesa-libgbm"
+    - "alsa-lib"
+pacman:
+  depends:
+    - "gtk3"
+    - "libnotify"
+    - "nss"
+    - "libxss"
+    - "libxtst"
+    - "xdg-utils"
+    - "at-spi2-core"
+    - "util-linux-libs"
+    - "libsecret"
+    - "mesa"
+    - "alsa-lib"
 extraMetadata:
   main: out/main/index.js
