@@ -12,14 +12,14 @@ const edited = (track: TrackVm): boolean =>
 export function hasEdits(state: EditorState, paths: readonly string[]): boolean {
   const only = new Set(paths)
   const bulk = bulkOf(state, state.active)
-  return state.tracks.some((track) => only.has(track.path) && edited(bake(track, bulk)))
+  return state.tracks.some((track) => only.has(track.path) && (state.fileNumbers[track.path] !== undefined || edited(bake(track, bulk))))
 }
 
 /** Какие из файлов отличаются от диска по тегам или обложке (то, что может вернуть revertOnly). */
 export function editedPaths(state: EditorState, paths: readonly string[]): Set<string> {
   const only = new Set(paths)
   const bulk = bulkOf(state, state.active)
-  return new Set(state.tracks.filter((track) => only.has(track.path) && edited(bake(track, bulk))).map((track) => track.path))
+  return new Set(state.tracks.filter((track) => only.has(track.path) && (state.fileNumbers[track.path] !== undefined || edited(bake(track, bulk)))).map((track) => track.path))
 }
 
 /** Значения «применить ко всем» переходят в черновики файлов группы, чтобы дальше менять файлы по отдельности. */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, startTransition, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { dirsOf } from '@/features/editor/lib/folders'
 import { flushSync } from 'react-dom'
 import { copyAllPaths, copySourceDir } from '@/features/editor/lib/copy'
 import { currentReadEpoch, dirtyTreeDirs, isStartScreen, trackPlans, useEditor, type TrackVm } from '@/features/editor/model/store'
@@ -437,6 +438,17 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       const path = folder || (track && !track.missing ? track.path : null)
       if (!path) return
       event.preventDefault()
+      // Поле имени живёт в строке списка, а рисуются только видимые строки: сначала показываем файл.
+      if (!folder) {
+        const index = orderRef.current.findIndex((row) => row.id === path)
+        if (index >= 0) {
+          if (scrollToRow(index)) latest.current.syncWindow(false)
+        } else {
+          for (const dir of dirsOf(path, state.folders, recentKey)) {
+            if (state.closed.includes(dir)) state.toggleFolder(dir)
+          }
+        }
+      }
       state.setRenaming(path)
     }
     window.addEventListener('keydown', onKey)

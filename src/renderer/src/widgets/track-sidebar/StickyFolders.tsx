@@ -1,8 +1,8 @@
 // Прикреплённые папки над деревом (sticky): состав цепочки.
-import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { buildStickyTree, sameChain, stickySlots, type StickySlot } from '@/features/editor/lib/sticky'
-import { ROW, Row, STICKY_MAX } from './list-model'
+import { buildStickyTree, sameChain, stickySlots, type StickyRow, type StickySlot } from '@/features/editor/lib/sticky'
+import { ROW, STICKY_MAX } from './list-model'
 
 // Прикреплённые папки: строки-родители текущего места списка остаются сверху (как sticky scroll в VS Code).
 // Сам контейнер — position: sticky внутри прокручиваемого .track-list, поэтому остаётся в зоне его контекстного меню.
@@ -18,18 +18,26 @@ export interface StickyHandle {
   update: () => void
 }
 
-export const StickyFolders = forwardRef<
-  StickyHandle,
-  {
-    rows: readonly Row[]
-    scroll: () => number
-    /** Отступ над первой строкой (padding-top списка). */
-    head: () => number
-    /** Сколько папок можно прикрепить при текущей высоте списка. */
-    limit: () => number
-    render: (row: Extract<Row, { kind: 'folder' }>, slot: number, index: number) => ReactNode
-  }
->(function StickyFolders({ rows, scroll, head, limit, render }, ref) {
+export function StickyFolders<R extends StickyRow & { id: string }>({
+  ref,
+  rows,
+  offsets,
+  scroll,
+  head,
+  limit,
+  render
+}: {
+  ref?: Ref<StickyHandle>
+  rows: readonly R[]
+  /** Верх каждой строки, если высоты разные (окно записи). Без них все строки высотой ROW. */
+  offsets?: ArrayLike<number>
+  scroll: () => number
+  /** Отступ над первой строкой (padding-top списка). */
+  head: () => number
+  /** Сколько папок можно прикрепить при текущей высоте списка. */
+  limit: () => number
+  render: (row: Extract<R, { kind: 'folder' }>, slot: number, index: number) => ReactNode
+}) {
   const tree = useMemo(() => buildStickyTree(rows), [rows])
   const [slots, setSlots] = useState<StickySlot[]>([])
   const slotsRef = useRef<StickySlot[]>([])
@@ -68,10 +76,10 @@ export const StickyFolders = forwardRef<
       const shift = snap(list[level]!.shift)
       node.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : ''
       // Гаснет только содержимое строки: направляющие линии (li::before) остаются сплошными.
-      const row = node.querySelector<HTMLElement>('.track-clip')
+      const row = node.querySelector<HTMLElement>('.track-clip, .save-folder')
       if (row) row.style.opacity = shift ? String(Math.max(0, 1 + (1.5 * shift) / ROW)) : ''
     }
-    const host = boxRef.current?.closest<HTMLElement>('.list-scroll')
+    const host = boxRef.current?.closest<HTMLElement>('.list-scroll, .save-scroll')
     if (!host) return
     const before = paintedRef.current
     paintedRef.current = list
@@ -88,7 +96,7 @@ export const StickyFolders = forwardRef<
 
   // flush=false нужен для вызова из layout-эффекта: flushSync внутри жизненного цикла React запрещён.
   const update = (flush = true) => {
-    const next = stickySlots(tree, rows, scroll(), ROW, Math.min(STICKY_MAX, limit()))
+    const next = stickySlots(tree, rows, scroll(), ROW, Math.min(STICKY_MAX, limit()), offsets)
     const chainChanged = !sameChain(slotsRef.current, next)
     slotsRef.current = next
     if (!chainChanged) {
@@ -134,10 +142,10 @@ export const StickyFolders = forwardRef<
             data-last={level === slots.length - 1 ? '' : undefined}
             style={{ top: level * ROW, zIndex: STICKY_MAX - level }}
           >
-            {render(row, level, slot.index)}
+            {render(row as Extract<R, { kind: 'folder' }>, level, slot.index)}
           </ul>
         )
       })}
     </div>
   )
-})
+}

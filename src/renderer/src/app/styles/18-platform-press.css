@@ -14,6 +14,14 @@
   -webkit-app-region: no-drag;
 }
 
+/* Ход записи файлов: содержимое заголовка скрыто, а окно перетаскивается за эту полосу.
+   Оверлей здесь не задаёт no-drag, иначе он вычитает область drag у заголовка под собой. */
+body:has(.write-overlay.on) .cet-titlebar * { visibility: hidden; }
+
+body:has(.write-overlay.on) .drag-overlay.write-overlay.on {
+  -webkit-app-region: initial;
+}
+
 /* Страница не прокручивается, поэтому блокировка прокрутки у модальных окон Radix (react-remove-scroll)
    не должна добавлять body отступ вместо полосы: из-за него шапка и содержимое смещались на пиксели.
    !important нужен, чтобы перекрыть inline-стили библиотеки. */

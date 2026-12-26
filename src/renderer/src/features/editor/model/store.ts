@@ -1300,6 +1300,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     const tracks = only ? state.tracks.filter((track) => only.has(track.path)) : state.tracks
     const jobs = buildJobs(tracks.filter((track) => !track.missing).map(planOf), plan)
     if (!jobs.length) {
+      // Диагностика «Нет изменений» при видимых правках: смотреть в консоли DevTools.
+      console.warn('[save] нечего записывать', {
+        scope,
+        files: tracks.map((track) => ({ path: track.path, missing: track.missing, error: track.error, draft: track.draft, original: track.original }))
+      })
       const elsewhere = [...dirtyFolders(get())].some((group) => group !== get().active)
       showToast({ kind: 'ok', text: elsewhere ? 'Изменения есть в другой папке' : 'Нет изменений' })
       return
@@ -1359,8 +1364,12 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   revertFromSave: (paths) => {
     const state = get()
-    // «Для всех» берёт значения из выбранных файлов во время записи: откат изменил бы то, что показано у остальных.
-    if (!state.savePreview || state.saving || state.saveSpread || !hasEdits(state, paths)) return
+    if (!state.savePreview || state.saving) return
+    const next = state.saveSpread ? { ...state, ...spreadEdits(state) } : state
+    if (!hasEdits(next, paths)) return
+    // «Для всех» берёт значения из выбранных файлов во время записи. Перед откатом они переносятся в черновики,
+    // иначе запись взяла бы значения уже откатанного файла.
+    if (state.saveSpread) set((current) => ({ ...spreadEdits(current), saveSpread: false }))
     set((current) => revertOnly(current, paths))
     for (const path of paths) get().excludeFromSave(path)
   },

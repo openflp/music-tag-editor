@@ -1,6 +1,7 @@
 // Состояние записи: хук useSaveState и «ожидание» окна записи (пока строится предпросмотр).
 import { useCallback, useSyncExternalStore } from 'react'
 import { dirtyCount, useEditor } from '@/features/editor/model/store'
+import { spreadEdits } from '@/features/editor/model/scope'
 import { getPrefs } from '@/features/settings/prefs'
 
 export function useSaveState() {
@@ -49,7 +50,9 @@ export function useStartSave() {
     if (pendingSave) return
     // Превью показывается только когда изменено больше одного файла и включено подтверждение записи
     // (то же условие в requestSave). Иначе окно со спиннером открывалось бы и сразу закрывалось.
-    const single = only === 'current' ? useEditor.getState().selected.length <= 1 : only !== 'all' && dirtyCount(useEditor.getState()) <= 1
+    const state = useEditor.getState()
+    // «Для всех» считается по тому, что получится после переноса правок: с одним файлом окно не нужно.
+    const single = only === 'current' ? state.selected.length <= 1 : dirtyCount(only === 'all' ? { ...state, ...spreadEdits(state) } : state) <= 1
     if (single || !getPrefs().confirmWrite) {
       requestSave(only)
       return

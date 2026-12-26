@@ -10,9 +10,10 @@ import { Hint } from '@/components/ui/tooltip'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { fileHeight, fileRange, offsetsOf, readSaveMetrics } from './save-layout'
 import { saveItems, type SaveItem } from './save-tree'
-import { editedPaths } from '@/features/editor/model/scope'
+import { editedPaths, spreadEdits } from '@/features/editor/model/scope'
 import { recentKey } from '@/features/editor/lib/recent-folders'
-import { indentOf, ROW } from '@/widgets/track-sidebar/list-model'
+import { StickyFolders, type StickyHandle } from '@/widgets/track-sidebar/StickyFolders'
+import { indentOf, ROW, STICKY_SHARE } from '@/widgets/track-sidebar/list-model'
 import { FadeText } from '@/shared/ui/fade-text'
 import { guideStyle } from '@/widgets/track-sidebar/TrackRow'
 import { ArrowRightIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, FolderOutIcon, MoreIcon, RestoreIcon, SearchIcon, TrashIcon, ReloadIcon, ViewListIcon, ViewTreeIcon } from '@/shared/ui/icons'
@@ -135,8 +136,6 @@ function SaveFolder({ item, first, disabled, canRevert, onToggle, onRevert, onSk
       <span className="save-file-count">{item.paths.length}</span>
       <div className="save-actions">
         <SaveActions revertLabel={pack.saveRevertFolder} skipLabel={pack.saveSkipFolder} canRevert={canRevert} disabled={disabled} onRevert={onRevert} onSkip={onSkip} />
-        {/* Место кнопки меню файлов: кнопки папок и файлов стоят в одних колонках. */}
-        <span className="save-act-space" aria-hidden="true" />
       </div>
     </div>
   )
@@ -181,10 +180,12 @@ function SaveDialog() {
   const revertFromSave = useEditor((state) => state.revertFromSave)
   const spread = useEditor((state) => state.saveSpread)
   const tracks = useEditor((state) => state.tracks)
-  const revertable = useMemo(
-    () => (preview && !spread ? editedPaths(useEditor.getState(), preview.map((file) => file.path)) : new Set<string>()),
-    [preview, spread, tracks]
-  )
+  const revertable = useMemo(() => {
+    // Пока превью досчитывается пачками, не пересчитываем правки всех файлов на каждую пачку.
+    if (!preview || previewing) return new Set<string>()
+    const state = useEditor.getState()
+    return editedPaths(spread ? { ...state, ...spreadEdits(state) } : state, preview.map((file) => file.path))
+  }, [preview, previewing, spread, tracks])
   const items = useMemo(
     () =>
       saveItems(
@@ -214,6 +215,7 @@ function SaveDialog() {
   )
   const scrollRef = useRef<{ current: HTMLDivElement | null } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const stickyRef = useRef<StickyHandle>(null)
   const windowRef = useRef<HTMLDivElement>(null)
   // Окно обновляется синхронно, в том же кадре, что и прокрутка (flushSync): иначе при рывке (перетаскивание ползунка)
   // один кадр показывает пустое место, пока окно не доехало. В окне десятки узлов, перерисовка дешёвая.
@@ -225,6 +227,7 @@ function SaveDialog() {
       flushSync(() => {
         setScroll((current) => (current.row === row && current.view === view ? current : { row, view }))
       })
+      stickyRef.current?.update()
     },
     [metrics.row]
   )
@@ -323,6 +326,25 @@ function SaveDialog() {
                 <div ref={ref} className="save-preview" onScroll={onScroll} aria-busy={loading || previewing || undefined}>
                   {loading ? <div className="save-loading fill" role="status"><span className="cmd-spinner" aria-hidden="true" /></div> : null}
                   {needle && shown?.length === 0 ? <p className="save-empty">{pack.nothingFound}</p> : null}
+                  <StickyFolders
+                    ref={stickyRef}
+                    rows={items}
+                    offsets={layout}
+                    scroll={() => scrollRef.current?.current?.scrollTop ?? 0}
+                    head={() => 0}
+                    limit={() => Math.max(1, Math.floor((scrollRef.current?.current?.clientHeight ?? SAVE_VIEW_GUESS) / ROW / STICKY_SHARE))}
+                    render={(item, level, index) =>
+                      item.kind !== 'folder' ? null : (
+                        <SaveFolder item={item} first={undefined} disabled={saving} canRevert={item.paths.some((path) => revertable.has(path))}
+                          onToggle={() => {
+                            // Прикреплённая папка: список встаёт на её место, иначе после сворачивания она ушла бы из вида.
+                            scrollRef.current?.current?.scrollTo({ top: Math.max(0, layout[index]! - level * ROW) })
+                            toggle(item.dir)
+                          }}
+                          onRevert={() => revertFromSave(item.paths)} onSkip={() => skip(item.paths)} />
+                      )
+                    }
+                  />
                   <div ref={canvasRef} className="save-canvas">
                     <div ref={windowRef} className="save-window">
                       {items.slice(range.start, range.end).map((item, index) => {

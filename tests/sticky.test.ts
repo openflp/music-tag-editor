@@ -57,3 +57,15 @@ describe('залипающие папки: края', () => {
     expect(sameChain([], [{ index: 1, shift: 0 }])).toBe(false)
   })
 })
+
+describe('строки разной высоты (окно записи)', () => {
+  const rows = [{ kind: 'folder', depth: 0 }, { kind: 'file', depth: 1 }, { kind: 'file', depth: 1 }] as const
+  const offsets = [0, 32, 132, 232]
+  const tree = buildStickyTree(rows)
+
+  it('папка держится, пока видно её содержимое, и выталкивается в конце', () => {
+    expect(stickySlots(tree, rows, 0, 32, 6, offsets)).toEqual([])
+    expect(stickySlots(tree, rows, 150, 32, 6, offsets)).toEqual([{ index: 0, shift: 0 }])
+    expect(stickySlots(tree, rows, 210, 32, 6, offsets)).toEqual([{ index: 0, shift: -10 }])
+  })
+})

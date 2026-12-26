@@ -12,7 +12,7 @@ import { useI18n } from '@/shared/i18n'
 import { ToolbarGroup } from '@/shared/ui/toolbar-group'
 import { HistoryButton } from './HistoryButton'
 import { useStartSave } from './save-state'
-import { planOf } from '@/features/editor/model/helpers'
+import { planOf, scoped } from '@/features/editor/model/helpers'
 import { SplitButton } from '@/shared/ui/split-button'
 
 const APP_NAME = 'Music Tag Editor'
@@ -74,6 +74,8 @@ export function TrackHeader() {
   const liveDirty = useEditor((state) => dirtyCount(state))
   const drafts = useEditor((state) => draftCount(state))
   const exportPlan = useEditor(hasExportPlan)
+  // «Для всех» имеет смысл, только если в открытой папке больше одного доступного файла.
+  const several = useEditor((state) => scoped(state).tracks.filter((track) => !track.missing && !track.error).length > 1)
   const picked = useEditor((state) => state.selected.length)
   const currentEdited = useEditor((state) => {
     const only = new Set(state.selected)
@@ -131,7 +133,7 @@ export function TrackHeader() {
           onClick={() => startSave()}
           items={[
             { label: currentLabel, disabled: !currentEdited, onSelect: () => startSave('current') },
-            { label: pack.forAllFiles, onSelect: () => startSave('all') }
+            { label: pack.forAllFiles, disabled: !several, onSelect: () => startSave('all') }
           ]}
         />
       </div>

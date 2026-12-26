@@ -3,7 +3,7 @@
 // родитель — ближайшая предыдущая строка меньшей глубины. Высота строки одна и та же (ROW), как в виртуализации.
 
 export interface StickyRow {
-  kind: 'folder' | 'track'
+  kind: 'folder' | 'track' | 'file'
   depth: number
 }
 
@@ -41,13 +41,26 @@ export function buildStickyTree(rows: readonly StickyRow[]): StickyTree {
 }
 
 /** Какие папки залипают при прокрутке `scrollTop`: слот k занимает полосу [k·rowHeight, (k+1)·rowHeight) у верхнего края. */
-export function stickySlots(tree: StickyTree, rows: readonly StickyRow[], scrollTop: number, rowHeight: number, max: number): StickySlot[] {
+export function stickySlots(tree: StickyTree, rows: readonly StickyRow[], scrollTop: number, rowHeight: number, max: number, offsets?: ArrayLike<number>): StickySlot[] {
+  // offsets[i] — верх строки i (последний элемент — полная высота); без них высоты равны rowHeight.
+  const topOf = (index: number) => (offsets ? offsets[index]! : index * rowHeight)
+  const rowAt = (y: number) => {
+    if (!offsets) return Math.floor(y / rowHeight)
+    let low = 0
+    let high = rows.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (offsets[mid + 1]! > y) high = mid
+      else low = mid + 1
+    }
+    return low
+  }
   const slots: StickySlot[] = []
   const count = rows.length
   for (let level = 0; level < max; level += 1) {
     // строка, которая сейчас лежала бы под k-м слотом
     // у конца списка строка под слотом может не существовать (прокручено дальше содержимого): берём последнюю
-    const probe = Math.min(count - 1, Math.floor((scrollTop + level * rowHeight) / rowHeight))
+    const probe = Math.min(count - 1, rowAt(scrollTop + level * rowHeight))
     if (probe < 0) break
     let index = probe
     if (rows[index]!.depth < level) break
@@ -57,8 +70,8 @@ export function stickySlots(tree: StickyTree, rows: readonly StickyRow[], scroll
     // Залипает только строка, уже ушедшая выше своего слота. Копия поверх стоящей на месте папки появлялась и
     // исчезала при сворачивании под курсором, и подсветка наведения мигала. Пустой или свёрнутой папке
     // прикрепляться незачем.
-    if (index * rowHeight >= scrollTop + level * rowHeight || tree.end[index] === index) break
-    const endBottom = (tree.end[index]! + 1) * rowHeight - scrollTop
+    if (topOf(index) >= scrollTop + level * rowHeight || tree.end[index] === index) break
+    const endBottom = topOf(tree.end[index]! + 1) - scrollTop
     const shift = Math.min(0, endBottom - (level + 1) * rowHeight)
     if (shift <= -rowHeight) break
     slots.push({ index, shift })

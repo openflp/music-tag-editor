@@ -68,12 +68,15 @@
    Видна, пока список прокручивается (у .list-edge есть .on), и гаснет вместе с ними. Сами .list-edge в sidebar
    не рисуются — остаются только индикаторами состояния для :has().
    В «дереве» верхняя тень начинается под прикреплёнными папками (--sticky-h). */
-.list-scroll > .list-edge { display: none; }
+.list-scroll > .list-edge,
+.save-scroll > .cmd-edge { display: none; }
 
 /* Верхняя и нижняя тени — отдельные слои: верхняя переезжает вместе с прикреплёнными папками и гаснет независимо.
    .sticky-shade-ghost — копия верхней тени на прежнем месте, пока та гаснет (StickyFolders). */
 .list-scroll::before,
 .list-scroll::after,
+.save-scroll::before,
+.save-scroll::after,
 .sticky-shade-ghost {
   content: "";
   position: absolute;
@@ -83,29 +86,36 @@
 }
 
 .list-scroll::before,
-.list-scroll::after {
+.list-scroll::after,
+.save-scroll::before,
+.save-scroll::after {
   opacity: 0;
   transition: opacity 0.6s ease;
 }
 
 .list-scroll::before,
+.save-scroll::before,
 .sticky-shade-ghost {
   border-radius: var(--r-item) var(--r-item) var(--r-panel) var(--r-panel);
   box-shadow: inset 0 var(--edge-shade-h) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade);
 }
 
-.list-scroll::after {
+.list-scroll::after,
+.save-scroll::after {
   border-radius: var(--r-item) var(--r-item) var(--r-panel) var(--r-panel);
   box-shadow: inset 0 calc(var(--edge-shade-h) * -1) var(--edge-shade-h) calc(var(--edge-shade-h) * -1) var(--edge-shade);
 }
 
 /* «Дерево»: верхняя тень начинается под прикреплёнными папками. */
-.list-body[data-view="tree"] .list-scroll::before { top: var(--sticky-h, 0); }
+.list-body[data-view="tree"] .list-scroll::before,
+.save-scroll::before { top: var(--sticky-h, 0); }
 
 /* Каждая тень только со своей стороны: раскрытая папка, после которой список стал прокручиваться вниз,
    не должна затемнять ещё и верх. */
 .list-scroll:has(.list-edge.top.on)::before,
-.list-scroll:has(.list-edge.bottom.on)::after {
+.list-scroll:has(.list-edge.bottom.on)::after,
+.save-scroll:has(.cmd-edge.top.on)::before,
+.save-scroll:has(.cmd-edge.bottom.on)::after {
   opacity: 1;
   transition-duration: 0.15s;
 }

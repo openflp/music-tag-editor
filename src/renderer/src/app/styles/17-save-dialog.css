@@ -157,14 +157,15 @@
   margin: 0 calc(var(--sp-1) * -1);
 }
 
-.save-act-space { flex: none; width: calc(var(--save-row-h) - var(--sp-1) * 2); }
-
 /* ── Строка папки (вид «дерево») ── высота 32px, как ROW в расчёте виртуального списка. */
 .save-preview { --tree-indent: 20px; }
 .save-folder { gap: var(--sp-2); padding-right: 0; }
 .save-folder .folder-toggle { margin-left: 0; padding-left: var(--sp-2); }
 /* Без дерева файлы стоят с тем же внутренним отступом, что и пункты дерева. */
 .save-file { padding-inline: var(--sp-2) 0; }
+/* Прикреплённые папки: фон диалога (--edge-surface здесь --panel), без боковых отступов списка сайдбара. */
+.save-preview .track-sticky { --edge-surface: var(--surface); --list-pad: 0px; }
+
 /* ── Файл ── */
 
 /* Виртуальный список: холст имеет полную высоту, окно со строками сдвигается на верх первого показанного файла.
@@ -291,27 +292,26 @@
   opacity: 0;
   transition: opacity 160ms var(--ease-std);
 }
-.save-list:is(:hover, :focus-within) :is(.save-folder, .save-file)::before { opacity: 1; }
+.save-list:is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) :is(.save-folder, .save-file)::before { opacity: 1; }
 
 /* ── Кнопки строки: появляются при наведении, как у папок в боковой панели ── */
 .save-file-head { position: relative; }
 .save-actions { position: absolute; top: 0; right: 4px; bottom: 0; display: flex; align-items: center; gap: 2px; pointer-events: none; }
 .save-actions .save-act { margin: 0; }
-.save-actions .save-act-space { width: var(--save-row-h); }
 .save-actions > * {
   opacity: 0;
   translate: 8px 0;
   scale: 0.85;
-  will-change: opacity, translate, scale;
   transition: opacity 110ms var(--ease-std), translate 140ms var(--ease-std), scale 140ms var(--ease-std);
 }
 .save-actions > :nth-last-child(1) { --enter-delay: 40ms; }
 .save-actions > :nth-last-child(2) { --enter-delay: 70ms; }
 .save-actions > :nth-last-child(3) { --enter-delay: 100ms; }
+/* Открытое меню «…» держит кнопки: data-state у кнопки занят подсказкой, поэтому смотрим aria-expanded. */
 :is(.save-folder, .save-file-head):is(:hover, :focus-within) .save-actions,
-.save-actions:has([data-state="open"]) { pointer-events: auto; }
+.save-actions:has([aria-haspopup="menu"][aria-expanded="true"]) { pointer-events: auto; }
 :is(.save-folder, .save-file-head):is(:hover, :focus-within) .save-actions > *,
-.save-actions:has([data-state="open"]) > * {
+.save-actions:has([aria-haspopup="menu"][aria-expanded="true"]) > * {
   opacity: 1;
   translate: 0 0;
   scale: 1;
@@ -320,14 +320,18 @@
     translate 240ms var(--ease-panel) var(--enter-delay, 0ms),
     scale 240ms var(--ease-panel) var(--enter-delay, 0ms);
 }
+/* Общее button:disabled сильнее «.save-actions > *»: без этого правила недоступная кнопка видна всегда. */
+.save-actions > :disabled { opacity: 0; }
 /* Недоступная кнопка остаётся бледной и при наведении на строку. */
 :is(.save-folder, .save-file-head):is(:hover, :focus-within) .save-actions > :disabled,
-.save-actions:has([data-state="open"]) > :disabled { opacity: 0.4; }
+.save-actions:has([aria-haspopup="menu"][aria-expanded="true"]) > :disabled { opacity: 0.4; }
 /* Имя уступает место кнопкам, счётчик гаснет. */
 .save-folder, .save-file-head { transition: padding-right 180ms var(--ease-panel); }
 .save-file-count { transition: opacity 90ms var(--ease-std); }
-:is(.save-folder, .save-file-head):is(:hover, :focus-within, :has([data-state="open"])) { padding-right: calc(var(--save-row-h) * 3 - 20px); }
-:is(.save-folder, .save-file-head):is(:hover, :focus-within, :has([data-state="open"])) .save-file-count { opacity: 0; }
+:is(.save-folder, .save-file-head):is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) { padding-right: calc(var(--save-row-h) * 3 - 20px); }
+:is(.save-folder, .save-file-head):is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) .save-file-count { opacity: 0; }
+/* У папки кнопок две, а не три. */
+.save-folder:is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) { padding-right: calc(var(--save-row-h) * 2 - 20px); }
 
 /* ── Флажок «не спрашивать снова» в окне очистки списка ──
    Подпись выровнена по заголовку и тексту (отступ 16px); нативный флажок центрируется по строке. */
