@@ -1,6 +1,6 @@
 // Изменения на диске сразу видны в боковой панели.
 import { useEffect } from 'react'
-import { useEditor } from '@/features/editor/model/store'
+import { currentWriteEpoch, useEditor } from '@/features/editor/model/store'
 import { inDir, isLocked } from '@/features/editor/model/helpers'
 
 const DELAY_MS = 500
@@ -40,8 +40,14 @@ export function useFolderWatch(): void {
       running = true
       const changed = [...pending]
       pending.clear()
+      const epoch = currentWriteEpoch()
       try {
         await state.refreshSource(changed, true)
+        // пока читали, файлы записали или переименовали, и чтение отброшено: повторяем, чтобы не потерять изменения
+        if (currentWriteEpoch() !== epoch) {
+          for (const dir of useEditor.getState().folders) pending.add(dir)
+          schedule()
+        }
         await useEditor.getState().checkLoose()
       } finally {
         running = false

@@ -138,6 +138,10 @@ export function currentReadEpoch(): number {
   return readEpoch
 }
 
+export function currentWriteEpoch(): number {
+  return writeEpoch
+}
+
 // Папки, закрытые во время чтения: чтение остальных не прерывается, а их файлы из пачек отбрасываются.
 const closedWhileLoading = new Set<string>()
 
@@ -202,7 +206,7 @@ export const hasExportPlan = (state: Pick<EditorState, 'fileMask' | 'fileDir' | 
   Boolean(state.fileMask || state.fileDir || state.fileClean.length || Object.keys(state.fileNumbers).length)
 
 /** Правка маски, папки или чистки имени относится к файлам, выделенным в этот момент. */
-/** Растёт при каждой записи на диск: чтение, начатое раньше, не должно перетирать её результат. */
+/** Растёт при каждой записи и переименовании на диске: чтение, начатое раньше, не должно перетирать их результат. */
 let writeEpoch = 0
 // пока копия пишется (или открыт диалог), повторное нажатие «Копия» ничего не делает
 let copying = false
@@ -298,11 +302,14 @@ export const useEditor = create<EditorState>((set, get) => ({
       showToast({ kind: 'err', text: 'Дождитесь окончания чтения или записи' })
       return
     }
+    // и до, и после: устаревшим считается чтение, начатое как раньше переименования, так и во время него
+    writeEpoch += 1
     const result = await api.renamePath(from, name, kind)
     if (!result.ok) {
       showToast({ kind: 'err', text: result.error })
       return
     }
+    writeEpoch += 1
     if (kind === 'folder') renameRecentFolder(from, result.path)
     set((state) => renamed(state, kind, from, result.path))
   },

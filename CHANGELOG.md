@@ -39,11 +39,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Blue accent colour (hue 210°).
 - Settings window rebuilt: full-height sidebar with icons and three tab groups, a title bar over the content area, no dividers or card outlines.
 - Typography values (weight, line height, letter spacing) moved to CSS variables; better wrapping of headings and paragraphs.
-- Package builds run only for `v*` tags, one job per system; the separate Windows and macOS test job was removed.
+- Package builds run only for `v*` tags, one job per system; the separate macOS test job was removed, and Windows tests now block package builds.
 
 ### Fixed
 
 - Saving tags to a WMA file no longer overwrites the audio data.
+- WAV: the artist from RIFF INFO is read and written as Artist rather than Album artist; trailing null characters are removed.
+- Rename errors and the "Missing on disk" mark are translated.
+- Renaming during a background folder refresh no longer brings the old name back or marks the renamed file as missing.
 - "Save copy" works for a read-only file.
 - A folder opened through a symbolic link or junction stays in the folder list, so refresh and watching work.
 - Undo after writing restores a replaced or removed cover.

@@ -20,15 +20,20 @@ import { describeMedia } from './file-facts'
 import { InputError } from './paths'
 
 const require = createRequire(import.meta.url)
-const { ByteVector: Bytes, File, Picture, PictureType } = require('node-taglib-sharp') as typeof import('node-taglib-sharp')
+const { ByteVector: Bytes, File, Picture, PictureType, TagTypes } = require('node-taglib-sharp') as typeof import('node-taglib-sharp')
 
 function numOrNull(value: number | undefined): number | null {
   if (!value || value <= 0) return null
   return value
 }
 
+// Строки RIFF INFO приходят с завершающим нулевым символом.
 function text(value: string | undefined): string {
-  return value ?? ''
+  return (value ?? '').replace(/\0+$/, '')
+}
+
+function list(values: string[] | undefined): string[] {
+  return (values ?? []).map(text).filter(Boolean)
 }
 
 function errorSnapshot(filePath: string, error: unknown): TrackSnapshot {
@@ -78,7 +83,7 @@ export function readCoverOnly(filePath: string): CoverArt | null {
 }
 
 function joinText(values: string[] | undefined): string {
-  return (values ?? []).map((item) => item.trim()).filter(Boolean).join(', ')
+  return list(values).map((item) => item.trim()).filter(Boolean).join(', ')
 }
 
 function gainText(label: string, gain: number, peak: number): string {
@@ -110,15 +115,15 @@ function readExtra(tag: TagFile['tag']): Record<ExtraField, string> {
   const source = tag as unknown as Record<string, unknown>
   return Object.fromEntries(EXTRA_TAGS.map(([key, kind]) => {
     const raw = source[key]
-    if (kind === 'a') return [key, Array.isArray(raw) ? raw.join('; ') : '']
+    if (kind === 'a') return [key, Array.isArray(raw) ? joinList(raw) : '']
     if (kind === 'n') return [key, typeof raw === 'number' && Number.isFinite(raw) && raw !== 0 ? String(Math.round(raw * 1e6) / 1e6) : '']
-    return [key, typeof raw === 'string' ? raw : '']
+    return [key, typeof raw === 'string' ? text(raw) : '']
   })) as Record<ExtraField, string>
 }
 
 // Несколько значений показываются через «; » и так же разбираются обратно, чтобы правка не теряла остальные.
 function joinList(values: string[] | undefined): string {
-  return (values ?? []).join('; ')
+  return list(values).join('; ')
 }
 
 function splitList(value: string): string[] {
@@ -145,13 +150,51 @@ function writeExtra(tag: TagFile['tag'], patch: WriteJob['patch']): void {
   }
 }
 
-function readTags(tag: TagFile['tag']): TrackTags {
+// WAV: исполнитель в RIFF INFO по общему соглашению лежит в IART, а библиотека считает IART исполнителем альбома
+// (исполнителя она пишет в ISTR). Поэтому оба поля разбираются здесь. Для остальных форматов ничего не меняется.
+function readArtists(file: TagFile): { artists: string[]; albumArtists: string[] } {
+  const info = file.getTag(TagTypes.RiffInfo, false)
+  if (!info) return { artists: list(file.tag.performers), albumArtists: list(file.tag.albumArtists) }
+  const id3 = file.getTag(TagTypes.Id3v2, false)
+  const ownArtists = list(id3?.performers)
+  const ownAlbumArtists = list(id3?.albumArtists)
+  const iart = list(info.albumArtists)
+  const istr = list(info.performers)
+  const artists = ownArtists.length ? ownArtists : istr.length ? istr : iart
+  // Открывая WAV без ID3v2, библиотека сама копирует IART в исполнителя альбома нового тега: это не он.
+  const copied = !ownArtists.length && !istr.length && ownAlbumArtists.join() === iart.join()
+  // IART рядом с отдельным ISTR — исполнитель альбома, записанный прежними версиями
+  const albumArtists = copied ? [] : ownAlbumArtists.length ? ownAlbumArtists : istr.length && iart.join() !== artists.join() ? iart : []
+  return { artists, albumArtists }
+}
+
+function writeArtists(file: TagFile, patch: WriteJob['patch'], before: ReturnType<typeof readArtists>): void {
+  const artists = patch.artist === undefined ? before.artists : splitList(patch.artist)
+  const albumArtists = patch.albumArtist === undefined ? before.albumArtists : splitList(patch.albumArtist)
+  const info = file.getTag(TagTypes.RiffInfo, false)
+  // в WAV поля раскладываются при любой записи: иначе копия IART осталась бы в исполнителе альбома
+  if (!info) {
+    if (patch.artist !== undefined) file.tag.performers = artists
+    if (patch.albumArtist !== undefined) file.tag.albumArtists = albumArtists
+    return
+  }
+  const id3 = file.getTag(TagTypes.Id3v2, true)
+  id3.performers = artists
+  id3.albumArtists = albumArtists
+  // IART и ISTR получают исполнителя; отдельного поля исполнителя альбома в INFO нет, он остаётся в ID3v2
+  info.albumArtists = artists
+  info.performers = artists
+}
+
+function readTags(file: TagFile): TrackTags {
+  const tag = file.tag
+  const { artists, albumArtists } = readArtists(file)
   return {
     ...readExtra(tag),
     title: text(tag.title),
-    artist: joinList(tag.performers),
+    artist: artists.join('; '),
     album: text(tag.album),
-    albumArtist: joinList(tag.albumArtists),
+    albumArtist: albumArtists.join('; '),
     genre: joinList(tag.genres),
     year: numOrNull(tag.year),
     trackNumber: numOrNull(tag.track),
@@ -191,7 +234,7 @@ export function readTrack(filePath: string, lite = false, cover: 'lazy' | 'full'
     return {
       path: filePath,
       format: extname(filePath).toLowerCase(),
-      tags: readTags(file.tag),
+      tags: readTags(file),
       detailed: !lite,
       cover: cover === 'none' ? null : coverFromPictures(file.tag.pictures, cover === 'lazy', filePath),
       tech: {
@@ -239,10 +282,10 @@ export function readTrack(filePath: string, lite = false, cover: 'lazy' | 'full'
 function applyPatch(file: TagFile, job: WriteJob): void {
   const tag = file.tag
   const patch = job.patch
+  const artistsBefore = readArtists(file)
   if (patch.title !== undefined) tag.title = patch.title
-  if (patch.artist !== undefined) tag.performers = splitList(patch.artist)
   if (patch.album !== undefined) tag.album = patch.album
-  if (patch.albumArtist !== undefined) tag.albumArtists = splitList(patch.albumArtist)
+  writeArtists(file, patch, artistsBefore)
   if (patch.genre !== undefined) tag.genres = splitList(patch.genre)
   if (patch.year !== undefined) tag.year = patch.year ?? 0
   if (patch.trackNumber !== undefined) tag.track = patch.trackNumber ?? 0
