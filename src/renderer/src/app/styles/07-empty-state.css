@@ -22,15 +22,6 @@
   animation: stage-hero-in 280ms var(--ease) both;
 }
 
-.empty-stage.is-leaving {
-  animation: stage-hero-out 170ms ease-in both;
-  pointer-events: none;
-}
-
-/* Редактор после стартового окна: шапка и форма выезжают снизу с небольшой задержкой друг за другом. */
-.editor.is-opening > .track-head { animation: stage-rise 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.editor.is-opening > .stage { animation: stage-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both; }
-
 @keyframes stage-hero-in {
   from {
     opacity: 0;
@@ -38,25 +29,18 @@
   }
 }
 
-@keyframes stage-hero-out {
-  to {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.97);
-  }
-}
-
-@keyframes stage-rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .empty-stage,
-  .empty-stage.is-leaving,
-  .editor.is-opening > .track-head,
-  .editor.is-opening > .stage { animation: none; }
+  .empty-stage { animation: none; }
+}
+
+/* Чтение выбранной папки или файлов: индикатор по центру вместо недавних. */
+.empty-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--spinner-track);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: cmd-spin 0.7s linear infinite;
 }
 
 .editor:has(.player:not(.player-off)) .empty-stage {
@@ -278,7 +262,7 @@
   font-size: var(--fs-2xs);
   line-height: var(--lh-tight);
   color: var(--muted);
-  transition: max-height var(--recent-dur) var(--recent-ease), opacity var(--recent-dur) var(--recent-ease), filter var(--recent-dur) var(--recent-ease);
+  transition: max-height var(--recent-dur) var(--recent-ease), opacity var(--recent-dur) var(--recent-ease);
 }
 
 /* ── Кнопка справа ──
@@ -337,21 +321,19 @@
 .recent-glyph > svg {
   grid-area: 1 / 1;
   display: block;
-  transition: opacity var(--recent-dur) var(--ease), transform var(--recent-dur) var(--ease), filter var(--recent-dur) var(--ease);
+  transition: opacity var(--recent-dur) var(--ease), transform var(--recent-dur) var(--ease);
 }
 
 /* Булавка и «открепить» лежат друг на друге и перетекают при наведении или фокусе. */
 .recent-glyph-unpin,
 .recent-action[data-pinned='true']:is(:hover, :focus-visible) .recent-glyph-pin {
   opacity: 0;
-  filter: blur(3px);
   transform: scale(0.6);
   pointer-events: none;
 }
 
 .recent-action[data-pinned='true']:is(:hover, :focus-visible) .recent-glyph-unpin {
   opacity: 1;
-  filter: none;
   transform: none;
 }
 
@@ -380,7 +362,6 @@
   .recent-path {
     max-height: 0;
     opacity: 0;
-    filter: blur(5px);
     pointer-events: none;
   }
 }
@@ -403,14 +384,12 @@
     grid-template-rows: 1fr;
     margin-top: var(--sp-4);
     opacity: 1;
-    filter: blur(0);
   }
 
   to {
     grid-template-rows: 0fr;
     margin-top: 0;
     opacity: 0;
-    filter: blur(5px);
   }
 }
 
@@ -418,7 +397,6 @@
   from {
     grid-template-rows: 0fr;
     opacity: 0;
-    filter: blur(5px);
   }
 
   to {
@@ -431,13 +409,11 @@
   from {
     grid-template-rows: 1fr;
     opacity: 1;
-    filter: blur(0);
   }
 
   to {
     grid-template-rows: 0fr;
     opacity: 0;
-    filter: blur(5px);
   }
 }
 
@@ -449,13 +425,11 @@
 @keyframes recent-glyph {
   from {
     opacity: 0;
-    filter: blur(3px);
     transform: scale(0.6);
   }
 
   to {
     opacity: 1;
-    filter: none;
     transform: none;
   }
 }

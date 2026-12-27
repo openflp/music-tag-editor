@@ -211,8 +211,8 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
         if (Math.abs(dy) < 0.5) continue
         item.animate(
           [
-            { transform: `translateY(${dy}px)`, filter: 'blur(3px)' },
-            { transform: 'translateY(0)', filter: 'blur(0)' }
+            { transform: `translateY(${dy}px)` },
+            { transform: 'translateY(0)' }
           ],
           { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
         )

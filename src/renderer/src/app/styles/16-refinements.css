@@ -22,6 +22,7 @@
   /* Индикаторы загрузки сохраняют анимацию, но замедленную. */
   .list-spinner,
   .cmd-spinner,
+  .empty-spinner,
   .info-spinner,
   .st-spin {
     animation-duration: 1.6s !important;

@@ -1,20 +1,30 @@
 // Пустое состояние редактора (нет открытых файлов).
 // Кнопок «Открыть файлы / папку» и подписи «Перетащите…» здесь нет: открытие — кнопка «Новый» в sidebar,
 // перетаскивание работает на всём окне (DragOverlay). По центру — недавние папки; если их нет, только знак приложения.
+// Пока читается выбранное, вместо них — только индикатор загрузки.
+import { useI18n } from '@/shared/i18n'
 import { useRecentFolders } from '@/features/editor/lib/recent-folders'
 import { RecentFolders } from './recent-folders'
 
 export function EmptyStage({
-  leaving = false,
+  loading = false,
   onOpenRecent
 }: {
-  /** идёт переход в редактор: окно гаснет и не принимает нажатий */
-  leaving?: boolean
+  /** читаются выбранные папки или файлы */
+  loading?: boolean
   onOpenRecent: (path: string) => void
 }) {
+  const { pack } = useI18n()
   const hasRecent = useRecentFolders().length > 0
+  if (loading) {
+    return (
+      <div className="empty-stage">
+        <span className="empty-spinner" role="status" aria-label={pack.reading} />
+      </div>
+    )
+  }
   return (
-    <div className={leaving ? 'empty-stage is-leaving' : 'empty-stage'} aria-hidden={leaving || undefined}>
+    <div className="empty-stage">
       {/* Знак лежит поверх по центру и не влияет на раскладку: список недавних остаётся ровно по центру,
           а при удалении последней папки знак проявляется, пока список сворачивается. */}
       <div className="empty-mark" data-on={hasRecent ? undefined : ''} aria-hidden="true">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { coverFromFile, languagePackFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode, type TextDropField } from '@/features/editor/lib/drop'
 import { isFolderDrop } from '@/features/editor/lib/recent-folders'
 import { useEditorBindings, settingsOpen } from '@/features/editor/lib/use-bindings'
@@ -57,16 +57,6 @@ function dropInfo(data: DataTransfer | null, y: number): { files: boolean; mode:
   return { files, mode, count: items.length }
 }
 
-// Переход из стартового окна в редактор: стартовое окно гаснет (HERO_OUT_MS), затем редактор выезжает.
-const HERO_OUT_MS = 170
-const EDITOR_IN_MS = 520
-
-type StagePhase = 'empty' | 'leaving' | 'editor'
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 /**
  * Корневой компонент приложения: заголовок окна, боковая панель, редактор, плеер,
  * диалоги и командная палитра. Здесь же обрабатывается перетаскивание файлов в окно.
@@ -89,47 +79,6 @@ export function App() {
   const [sidebar, setSidebar] = useState(readSidebarWidth)
   const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen)
   const [playerOpen, setPlayerOpen] = useState(readPlayerOpen)
-  const [phase, setPhase] = useState<StagePhase>(hasTracks ? 'editor' : 'empty')
-  const [opening, setOpening] = useState(false)
-  const phaseRef = useRef(phase)
-  phaseRef.current = phase
-  const stageTimers = useRef<number[]>([])
-
-  // Плавный переход «стартовое окно → редактор». Обратно (список очищен) стартовое окно просто появляется.
-  useEffect(() => {
-    const clear = () => {
-      stageTimers.current.forEach((timer) => window.clearTimeout(timer))
-      stageTimers.current = []
-    }
-    if (!hasTracks) {
-      clear()
-      setPhase('empty')
-      setOpening(false)
-      return
-    }
-    if (phaseRef.current !== 'empty') return
-    if (prefersReducedMotion()) {
-      setPhase('editor')
-      return
-    }
-    clear()
-    setPhase('leaving')
-    stageTimers.current = [
-      window.setTimeout(() => {
-        setPhase('editor')
-        setOpening(true)
-      }, HERO_OUT_MS),
-      window.setTimeout(() => setOpening(false), HERO_OUT_MS + EDITOR_IN_MS)
-    ]
-  }, [hasTracks])
-
-  useEffect(
-    () => () => {
-      stageTimers.current.forEach((timer) => window.clearTimeout(timer))
-    },
-    []
-  )
-
   // Первичная инициализация: локаль, сочетания клавиш и настройки приложения.
   useEffect(() => {
     syncLocale()
@@ -373,15 +322,15 @@ export function App() {
         <div className={sidebarOpen ? 'workspace' : 'workspace sidebar-closed'}>
           <TrackSidebar loading={loading} collapsed={!sidebarOpen} onPalette={() => setPalette(true)} />
           <SidebarResizer width={sidebar} onWidth={setSidebar} onOpenChange={setSidebarOpen} collapsed={!sidebarOpen} />
-          <div className={`${playerOpen ? 'editor player-on' : 'editor'}${opening ? ' is-opening' : ''}`}>
-            {phase === 'editor' ? (
+          <div className={playerOpen ? 'editor player-on' : 'editor'}>
+            {hasTracks ? (
               <>
                 <TrackHeader />
                 <MetadataForm />
               </>
             ) : (
               <EmptyStage
-                leaving={phase === 'leaving'}
+                loading={loading}
                 onOpenRecent={(path) => void openRecentFolder(path)}
               />
             )}

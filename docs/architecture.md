@@ -30,5 +30,5 @@ Writing copies the file to a temporary file, edits the copy and replaces the ori
 
 - Typing in a field is one undo step per burst (`pushFieldUndo` in the store). The labels of the undo and redo menus are computed only when the menu is open, so the cost of a keystroke does not depend on the length of the file list.
 - Only the dependencies that the main process loads at run time (`electron-store`, `music-metadata`, `node-taglib-sharp`, `custom-electron-titlebar`) are in `dependencies`. Everything the renderer needs is bundled by Vite, so it stays in `devDependencies` and does not end up in `app.asar` a second time.
-- Menus, selects and the transition from the start window to the editor use CSS animations (`menu-pop-in`, `stage-rise`) and are turned off by `prefers-reduced-motion`.
+- Menus and selects use CSS animations (`menu-pop-in`) and are turned off by `prefers-reduced-motion`.
 

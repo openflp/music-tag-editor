@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-27
+
+### Changed
+
+- When you open a folder or files, recent folders are immediately replaced by a centered loading spinner.
+- The editor opens without a transition animation as soon as the first tracks are read.
+- Removed the blur from the recent folders list animations.
+
+### Fixed
+
+- Linux: the `.deb` package now includes icons in multiple sizes (16×16 to 512×512).
+- Linux: fixed system theme detection.
+
 ## [0.1.2] - 2026-12-27
 
 ### Added
