@@ -49,7 +49,11 @@ mac:
   hardenedRuntime: false
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
 linux:
-  icon: src/renderer/public/icon.png
+  # Набор размеров: одну картинку 1024x1024 многие окружения Linux не находят.
+  icon: build/icons
+  desktop:
+    entry:
+      StartupWMClass: music-tag-editor
   target:
     - AppImage
     - deb

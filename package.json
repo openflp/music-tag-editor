@@ -17,6 +17,7 @@
     "node": ">=22.12.0"
   },
   "main": "./out/main/index.js",
+  "desktopName": "music-tag-editor.desktop",
   "type": "module",
   "scripts": {
     "dev": "electron-vite dev",
