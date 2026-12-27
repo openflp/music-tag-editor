@@ -26,6 +26,19 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Informational: the package job does not wait for it.
+  test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   package:
     name: ${{ matrix.name }}
     needs: check
@@ -120,7 +133,7 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME}"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --title "$tag" --generate-notes
+            gh release create "$tag" --draft --title "$tag" --generate-notes
           fi
           shopt -s nullglob
           files=(installers/*)

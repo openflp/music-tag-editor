@@ -1,0 +1,13 @@
+diff --git a/node_modules/node-taglib-sharp/dist/asf/asfFile.js b/node_modules/node-taglib-sharp/dist/asf/asfFile.js
+index a23f1ab..9c06575 100644
+--- a/node_modules/node-taglib-sharp/dist/asf/asfFile.js
++++ b/node_modules/node-taglib-sharp/dist/asf/asfFile.js
+@@ -64,7 +64,7 @@ class AsfFile extends file_1.File {
+             // Write the updated header to the file
+             const output = header.render();
+             const diff = output.length - header.originalSize;
+-            super.insert(output, 0, header.originalSize + diff);
++            super.insert(output, 0, header.originalSize);
+         }
+         finally {
+             this.mode = file_1.FileAccessMode.Closed;

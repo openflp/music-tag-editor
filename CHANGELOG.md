@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Saving tags to a WMA file no longer overwrites the audio data.
 - "Save copy" works for a read-only file.
 - A folder opened through a symbolic link or junction stays in the folder list, so refresh and watching work.
 - Undo after writing restores a replaced or removed cover.

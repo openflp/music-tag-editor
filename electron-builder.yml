@@ -9,7 +9,13 @@ files:
   - package.json
   - LICENSE
   - THIRD_PARTY_NOTICES.md
+  - licenses/**
 asar: true
+extraFiles:
+  - from: licenses
+    to: licenses
+  - from: THIRD_PARTY_NOTICES.md
+    to: licenses/THIRD_PARTY_NOTICES.md
 # essentia.js WASM: the module is embedded in the worker, the separate .wasm is unpacked because Chromium cannot read it from asar.
 asarUnpack:
   - "**/*.wasm"
