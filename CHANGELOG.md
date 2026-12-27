@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Information tab: tempo, key and Camelot can be written to tags separately, or tempo and key together; "Scan again" computes them from the audio, ignoring the tags.
 - Write preview window with a folder tree / list view; files and folders have "undo changes" and "do not write" buttons.
 - Settings → Appearance: theme, interface font and window scale (80–150%).
 - Light theme, with a choice of system (default), light or dark. Theme switching is animated.
@@ -42,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- "Save copy" works for a read-only file.
 - A folder opened through a symbolic link or junction stays in the folder list, so refresh and watching work.
 - Undo after writing restores a replaced or removed cover.
 - The "Maximum files" limit applies to the whole list, not to one addition; refreshing loaded files and saving covers to folders are not limited by it.

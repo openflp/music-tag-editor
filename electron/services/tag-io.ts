@@ -1,4 +1,4 @@
-import { copyFile, access, link, lstat, mkdir, open, readdir, realpath, rename, symlink, unlink, constants, stat } from 'node:fs/promises'
+import { chmod, copyFile, access, link, lstat, mkdir, open, readdir, realpath, rename, symlink, unlink, constants, stat } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, basename, join, extname, resolve } from 'node:path'
@@ -448,6 +448,8 @@ export async function writeTrack(job: WriteJob, { copy = false, type = '' } = {}
       await removeStaleTemps(dirname(dest))
     }
     await copyFile(job.path, tempPath)
+    // копия наследует «только для чтения», а в неё ещё писать теги
+    if (copy) await chmod(tempPath, (await stat(tempPath)).mode | 0o200)
     const file = File.createFromPath(tempPath, type || mimeFor(job.path))
     try {
       applyPatch(file, job)

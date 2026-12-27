@@ -7,7 +7,7 @@ English | [Русский](README.ru.md)
 
 A free desktop editor for audio file tags and cover art. It runs on Windows, macOS and Linux and is built with Electron, React and TypeScript.
  
-![Music Tag Editor: a five-track album open in the editor](docs/images/screenshot.png)
+![Music Tag Editor: a track open in the editor, light theme](docs/images/screenshot.png)
 
 Drop a folder or a few files onto the window, edit the tags of one track or of the whole selection, and save. Only the fields you actually changed are written to disk, so the rest of the file stays untouched.
 
@@ -52,10 +52,8 @@ The window has a file list on the left and the editor on the right.
 
 1. **Add files.** Drag audio files or folders onto the window, use the **+** button, or press `Ctrl+O` (files) or `Ctrl+Shift+O` (folder). On Windows you can also use the "Open with" entry in Explorer. By default the list holds up to 5000 files; the limit is configurable in the settings, and `0` removes it.
 2. **Select tracks.** Click a track, or select several with `Shift` / `Ctrl` and `Ctrl+A`. Hold the pointer over a file for a second to see a preview card with its cover, tags and path. The list can be filtered, and the file name badge shows the format.
-3. **Edit tags.** The editor has five tabs:
-   - **Main**: cover art, title, artist, genre, track number and total, album, album artist, year, disc number and total.
-   - **Comment**: a free-text comment with a code-style editor.
-   - **Lyrics**: song lyrics.
+3. **Edit tags.** The editor has three tabs:
+   - **Main**: cover art, title, artist, genre, track number and total, album, album artist, year, disc number and total, comment, lyrics and additional tags (composers, publisher, ReplayGain, MusicBrainz IDs and others).
    - **Information**: details about the file (size, format, bit rate, sample rate, duration), the audio stream, rhythm (BPM and key) and the raw tags. Sections can be reordered.
    - **Export**: file information, covers, renaming by template and ZIP archives.
 4. **Edit many files at once.** With several files selected, the checkbox next to a field means "apply this value to every selected file". If it is off, each file keeps its own value. `Ctrl+click` on a checkbox toggles all of them. Text operators and sequential numbering help with renaming titles and numbering tracks in bulk.
@@ -113,7 +111,7 @@ Turn it on in **Settings → Application → Low memory mode** and restart the a
 - the cover thumbnail and full cover caches are much smaller (80 and 2 entries instead of 600 and 6);
 - Chromium runs without a separate audio process and with a smaller young generation in V8.
 
-In a test with three tracks the application used about 10 MB less when idle, about 70 MB less with the Comment tab open and about 85 MB less after analyzing a track, which is roughly 20%. With a list of 300 files the saving was about 20 MB. Numbers depend on the system, so treat them as an estimate. Hardware acceleration is a separate setting and is not changed by this mode.
+In a test with three tracks the application used about 10 MB less when idle and about 85 MB less after analyzing a track, which is roughly 20%. With a list of 300 files the saving was about 20 MB. Numbers depend on the system, so treat them as an estimate. Hardware acceleration is a separate setting and is not changed by this mode.
 
 ### Privacy and security
 
@@ -139,7 +137,7 @@ All shortcuts can be changed in the settings. The list below shows the defaults;
 | Command palette            | `Ctrl+K`             |
 | Rename file or folder      | `F2`                 |
 | Settings                   | `Ctrl+,`             |
-| Switch tab                 | `Ctrl+1` ... `Ctrl+5`, `Ctrl+Tab` |
+| Switch tab                 | `Ctrl+1`, `Ctrl+3`, `Ctrl+4`, `Ctrl+Tab` |
 | Show or hide the sidebar   | `Ctrl+B`             |
 | Show or hide the player    | `Ctrl+Shift+B`       |
 | Reveal file in folder      | `Ctrl+Shift+E`       |

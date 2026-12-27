@@ -204,6 +204,8 @@ export const hasExportPlan = (state: Pick<EditorState, 'fileMask' | 'fileDir' | 
 /** Правка маски, папки или чистки имени относится к файлам, выделенным в этот момент. */
 /** Растёт при каждой записи на диск: чтение, начатое раньше, не должно перетирать её результат. */
 let writeEpoch = 0
+// пока копия пишется (или открыт диалог), повторное нажатие «Копия» ничего не делает
+let copying = false
 
 const mixedField = (tracks: TrackVm[], field: (typeof APPLY_FIELDS)[number]): boolean =>
   uniformField(tracks.map((track) => track.draft[field]), sameValue).mixed
@@ -1575,15 +1577,17 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   saveCopy: async (path) => {
-    if (!window.musicTagEditor) return
+    if (!window.musicTagEditor || copying) return
     const state = scoped(get())
     const job = buildJobs(state.tracks.map(planOf), planState(state)).find((item) => item.path === path)
     if (!job) return
+    copying = true
     let sendJob = job
     try {
       sendJob = (await withFullCovers([job], state.tracks)).send[0]
     } catch (error) {
       showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось прочитать обложку' })
+      copying = false
       return
     }
     let result: WriteResult
@@ -1592,6 +1596,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     } catch (error) {
       showToast({ kind: 'err', text: error instanceof Error ? error.message : 'Не удалось сохранить копию' })
       return
+    } finally {
+      copying = false
     }
     if (result.code === 'cancelled') return
     showToast(result.ok ? { kind: 'ok', text: 'Копия сохранена' } : { kind: 'err', text: result.error ?? 'Не удалось сохранить копию' })

@@ -1,4 +1,4 @@
-import { link, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, link, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -38,6 +38,22 @@ async function wav(): Promise<string> {
 }
 
 describe('запись тегов', () => {
+  it('сохраняет копию файла «только для чтения», не трогая оригинал', async () => {
+    const path = await wav()
+    const target = join(dirname(path), 'copy.wav')
+    await chmod(path, 0o444)
+    try {
+      const result = await writeTrack({ path, targetPath: target, patch: { title: 'Копия' } }, { copy: true })
+      expect(result.ok).toBe(true)
+      expect(readTrack(target).tags.title).toBe('Копия')
+      expect(readTrack(path).tags.title).toBe('')
+      expect((await stat(path)).mode & 0o200).toBe(0)
+    } finally {
+      // в Windows файл «только для чтения» не удалится вместе с папкой
+      await chmod(path, 0o644)
+    }
+  })
+
   it('пишет дробный темп целым', async () => {
     const path = await wav()
     expect((await writeTrack({ path, patch: {}, rhythm: { bpm: 127.5, initialKey: 'Am' } })).ok).toBe(true)
