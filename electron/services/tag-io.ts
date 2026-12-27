@@ -228,7 +228,11 @@ export function readTrack(filePath: string, lite = false, cover: 'lazy' | 'full'
   } catch (error) {
     return errorSnapshot(filePath, error)
   } finally {
-    file?.dispose()
+    try {
+      file?.dispose()
+    } catch {
+      /* ignore */
+    }
   }
 }
 

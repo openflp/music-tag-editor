@@ -10,4 +10,4 @@ alwaysApply: true
 - В `WriteJob` клади только изменённые поля и обложку. Не перезаписывай исходные теги целиком.
 - Аргументы IPC проверяй в `electron/services/validate.ts`.
 - Не отключай `contextIsolation`, `sandbox` и не включай `nodeIntegration`.
-- Стили окна — переменные в `src/renderer/src/app/styles.css`. Inline-стили ломают прод-CSP.
+- Стили окна — переменные в `src/renderer/src/app/styles.css`. Inline-стили в коде проекта не добавляй: CSP разрешает их только ради библиотек интерфейса.

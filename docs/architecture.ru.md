@@ -15,7 +15,7 @@
 - Доступ к файлам и тегам есть только в `electron/`. Renderer вызывает `window.musicTagEditor`.
 - Окно использует `contextIsolation: true`, `nodeIntegration: false` и `sandbox: true`.
 - Пути и задания проходят через `electron/services/validate.ts`. Обложка ограничена 8 МБ.
-- В релизных сборках действует CSP без `unsafe-inline`, поэтому стили берутся из CSS-переменных в `src/renderer/src/app/styles.css`, а не из inline-стилей.
+- В релизных сборках CSP запрещает встроенные скрипты. Встроенные стили разрешены, так как они нужны библиотекам интерфейса, но стили проекта всё равно берутся из CSS-переменных в `src/renderer/src/app/styles.css`, а не из inline-стилей.
 
 ## Слои renderer
 

@@ -4,6 +4,8 @@ English | [Русский](README.ru.md)
 
 [![CI](https://github.com/openflp/music-tag-editor/actions/workflows/ci.yml/badge.svg)](https://github.com/openflp/music-tag-editor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/openflp/music-tag-editor)](https://github.com/openflp/music-tag-editor/releases/latest)
+[![Stars](https://img.shields.io/github/stars/openflp/music-tag-editor?style=flat)](https://github.com/openflp/music-tag-editor/stargazers)
 
 A free desktop editor for audio file tags and cover art. It runs on Windows, macOS and Linux and is built with Electron, React and TypeScript.
  
@@ -50,7 +52,7 @@ MP3, WAV, OGG, OGA, Opus, FLAC, M4A, AAC, AIF, AIFF and WMA.
 
 The window has a file list on the left and the editor on the right.
 
-1. **Add files.** Drag audio files or folders onto the window, use the **+** button, or press `Ctrl+O` (files) or `Ctrl+Shift+O` (folder). On Windows you can also use the "Open with" entry in Explorer. By default the list holds up to 5000 files; the limit is configurable in the settings, and `0` removes it.
+1. **Add files.** Drag audio files or folders onto the window, use the **+** button, or press `Ctrl+O` (files) or `Ctrl+Shift+O` (folder). On Windows you can also use the "Open with" entry in Explorer. By default the number of files is not limited. To set a limit, turn on **Settings → Application → Limit the number of files** and choose the maximum.
 2. **Select tracks.** Click a track, or select several with `Shift` / `Ctrl` and `Ctrl+A`. Hold the pointer over a file for a second to see a preview card with its cover, tags and path. The list can be filtered, and the file name badge shows the format.
 3. **Edit tags.** The editor has three tabs:
    - **Main**: cover art, title, artist, genre, track number and total, album, album artist, year, disc number and total, comment, lyrics and additional tags (composers, publisher, ReplayGain, MusicBrainz IDs and others).
@@ -72,6 +74,38 @@ Hover over the cover to replace, remove, view or save it. Supported image format
 ### Undo and redo
 
 Every edit goes into a history. Use `Ctrl+Z` to undo, `Ctrl+Y` to redo (`Ctrl+Shift+Z` on macOS) and `Ctrl+Alt+Z` to undo all unsaved changes at once.
+
+### Renaming and templates
+
+The **Renaming** section of the **Export** tab builds new file names from tags. The new names are applied when you save.
+
+- **Mask** sets the file name. The extension is kept.
+- **Folder** moves the file. A relative path such as `%artist%/%album%` starts from the file's own folder. Leave it empty to keep the file where it is.
+- Fields: `%artist%`, `%title%`, `%album%`, `%albumartist%`, `%genre%`, `%year%`, `%track%` (two digits), `%disc%`, `%filename%` (current name) and `%n%` (sequential number). You can also define your own operators in the settings.
+- Options: replace spaces with `_`, convert to lowercase, transliterate Cyrillic.
+- Built-in templates:
+
+| Template       | Mask                 | Folder             |
+| -------------- | -------------------- | ------------------ |
+| 01. Title      | `%track%. %title%`   |                    |
+| Artist - Title | `%artist% - %title%` |                    |
+| Artist / Album | `%track%. %title%`   | `%artist%/%album%` |
+
+You can save the current mask and folder as your own template, then update, rename or delete it.
+
+An existing file is never overwritten.
+
+### Exporting lists and covers
+
+Choose all files or only the selected ones, then save the list as **M3U8**, **CSV** or **TXT**. The toolbar also copies the list to the clipboard and saves covers into the track folders (`cover`, `folder` or `front`). Existing images are not overwritten.
+
+### ZIP archive
+
+The **ZIP archive** section packs the tracks as they are on disk, so save your changes first.
+
+- **Folders**: keep the folder structure or put everything in one level. Files with the same name get a number.
+- **Images**: optionally add the images found in the track folders.
+- **Playlist**: optionally add `playlist.m3u8`.
 
 ### BPM, musical key and detune
 
@@ -100,7 +134,7 @@ The interface is available in English and Russian. You can also load your own la
 - theme, interface font and scale;
 - efficiency mode on Windows 11;
 - confirmation before writing several files;
-- maximum number of files in the list;
+- optional limit on the number of files in the list;
 - keyboard shortcuts for every command.
 
 ### Low memory mode
@@ -116,7 +150,7 @@ In a test with three tracks the application used about 10 MB less when idle and 
 ### Privacy and security
 
 - The application works offline. The only network request is the optional update check, which asks GitHub for the list of releases. Nothing is downloaded or installed automatically.
-- The window runs with `contextIsolation` and `sandbox` enabled and `nodeIntegration` disabled, and the Content Security Policy does not allow inline scripts or styles.
+- The window runs with `contextIsolation` and `sandbox` enabled and `nodeIntegration` disabled, and the Content Security Policy does not allow inline scripts; inline styles are allowed because UI libraries need them.
 - All file paths and write jobs are validated in the main process before they are used.
 
 ## Keyboard shortcuts

@@ -633,6 +633,7 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
     let child: UtilityProcess | undefined
     let settled = false
     let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const finish = (error?: Error) => {
       if (settled) return
       settled = true
@@ -649,17 +650,22 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
         finish(new ReadCancelled())
       }
     }
-    const timer = setTimeout(() => finish(new Error('Чтение заняло слишком много времени')), 10 * 60 * 1000)
+    // срок отсчитывается от последнего сообщения: долгое чтение большой библиотеки не обрывается
+    const arm = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => finish(new Error('Чтение заняло слишком много времени')), 10 * 60 * 1000)
+    }
     try {
       child = utilityProcess.fork(workerPath, [], { serviceName: 'tag-reader', stdio: 'pipe' })
     } catch (error) {
-      clearTimeout(timer)
       reject(error instanceof Error ? error : new Error('Не удалось прочитать файлы'))
       return
     }
     readers.add(entry)
+    arm()
     child.on('message', (message: { type?: string; tracks?: TrackSnapshot[]; items?: CoverItem[]; message?: string; truncated?: boolean }) => {
-      if (cancelled) return
+      if (cancelled || settled) return
+      arm()
       if (message?.type === 'batch' && Array.isArray(message.tracks)) onBatch(message.tracks)
       else if (message?.type === 'covers' && Array.isArray(message.items)) onCovers?.(message.items)
       else if (message?.type === 'done') {
