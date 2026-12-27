@@ -516,11 +516,23 @@ async function createWindow(): Promise<void> {
   win.on('close', (event) => {
     if (!win) return
     const pageReady = !win.webContents.isLoading() && !win.webContents.isCrashed()
-    if (allowClose || !pageReady) {
+    if (allowClose) {
       rememberBounds()
       return
     }
     event.preventDefault()
+    if (!pageReady) {
+      // спросить некого, но начатая запись должна закончиться
+      const exiting = quitting
+      quitting = false
+      dropPausedWrites()
+      void writes.idle().then(() => {
+        allowClose = true
+        if (exiting) app.quit()
+        else win?.close()
+      })
+      return
+    }
     pendingQuit = quitting
     quitting = false
     if (win.isMinimized()) win.restore()
@@ -534,7 +546,10 @@ async function createWindow(): Promise<void> {
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('render-process-gone', (_event, details) => {
-    if (!win || crashDialog || details.reason === 'clean-exit') return
+    if (!win || details.reason === 'clean-exit') return
+    // продолжить паузу будет некому: иначе очередь записи зависнет
+    dropPausedWrites()
+    if (crashDialog) return
     crashDialog = true
     const text = L()
     const body = `${details.reason}\nexit ${details.exitCode}`
@@ -608,6 +623,9 @@ async function writeAll(jobs: WriteJob[], control: WriteControl): Promise<WriteR
 type ReaderRequest = { kind: 'read'; inputs: string[]; limit: number } | { kind: 'details'; paths: string[] } | { kind: 'covers'; paths: string[] }
 type CoverItem = { path: string; cover: CoverArt | null }
 
+/** Процесс чтения не запустился: только тогда безопасно читать в main. */
+class ReaderNotStarted extends Error {}
+
 class ReadCancelled extends Error {
   constructor() {
     super('cancelled')
@@ -633,8 +651,11 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
     let child: UtilityProcess | undefined
     let settled = false
     let cancelled = false
+    let ready = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    const finish = (error?: Error) => {
+    const finish = (failure?: Error) => {
+      // упавший на файле процесс нельзя подменять чтением в main: там тот же файл уронит всё приложение
+      const error = failure && !ready && !(failure instanceof ReadCancelled) ? new ReaderNotStarted(failure.message) : failure
       if (settled) return
       settled = true
       readers.delete(entry)
@@ -658,7 +679,7 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
     try {
       child = utilityProcess.fork(workerPath, [], { serviceName: 'tag-reader', stdio: 'pipe' })
     } catch (error) {
-      reject(error instanceof Error ? error : new Error('Не удалось прочитать файлы'))
+      reject(new ReaderNotStarted(error instanceof Error ? error.message : 'Не удалось прочитать файлы'))
       return
     }
     readers.add(entry)
@@ -666,7 +687,8 @@ function readWithUtility(request: ReaderRequest, onBatch: (tracks: TrackSnapshot
     child.on('message', (message: { type?: string; tracks?: TrackSnapshot[]; items?: CoverItem[]; message?: string; truncated?: boolean }) => {
       if (cancelled || settled) return
       arm()
-      if (message?.type === 'batch' && Array.isArray(message.tracks)) onBatch(message.tracks)
+      if (message?.type === 'ready') ready = true
+      else if (message?.type === 'batch' && Array.isArray(message.tracks)) onBatch(message.tracks)
       else if (message?.type === 'covers' && Array.isArray(message.items)) onCovers?.(message.items)
       else if (message?.type === 'done') {
         if (message.truncated) onTruncated?.()
@@ -698,7 +720,7 @@ async function readAll(inputs: string[], onBatch: (tracks: TrackSnapshot[]) => v
   } catch (error) {
     if (cancelled() || error instanceof ReadCancelled) return
     // уже что-то отдали — повторять нельзя, иначе пойдут дубли
-    if (started) throw error
+    if (started || !(error instanceof ReaderNotStarted)) throw error
     console.error('Utility reader unavailable, reading in main', error)
     await readTracks(inputs, (tracks) => {
       if (!cancelled()) onBatch(tracks)
@@ -846,7 +868,7 @@ function registerIpc(): void {
         }
       )
     } catch (error) {
-      if (collected.length) throw error
+      if (collected.length || !(error instanceof ReaderNotStarted)) throw error
       console.error('Utility reader unavailable, reading covers in main', error)
       return paths.map((path) => ({ path, cover: readCoverOnly(path) }))
     }
@@ -863,7 +885,7 @@ function registerIpc(): void {
         for (const track of tracks) collected.push(track)
       })
     } catch (error) {
-      if (collected.length) throw error
+      if (collected.length || !(error instanceof ReaderNotStarted)) throw error
       console.error('Utility reader unavailable, reading details in main', error)
       return paths.map((filePath) => readTrack(filePath, false, 'none'))
     }
@@ -874,6 +896,8 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.writeTags, async (_event, payload: unknown, state: unknown) => {
     const { jobs, rejected } = assertWriteJobs(payload)
+    // путь задаёт только main; имя берётся исходное, даже если файл пишется через временное
+    if (readAppSettings().backupBeforeWrite) for (const job of jobs) job.backupPath = `${job.path}.bak`
     const control = createWriteControl(writeState(state))
     writeControls.add(control)
     try {

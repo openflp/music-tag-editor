@@ -178,6 +178,8 @@ export interface WriteJob {
   cover?: CoverArt | null
   targetPath?: string
   rhythm?: RhythmWrite
+  /** Куда положить копию файла до записи. Задаётся в main по настройке. */
+  backupPath?: string
 }
 
 export interface WriteResult {
@@ -272,6 +274,8 @@ export interface AppSettings {
   alwaysOnTop: boolean
   restoreBounds: boolean
   maxFiles: number
+  /** Перед записью тегов сохранять прежний файл рядом как .bak */
+  backupBeforeWrite: boolean
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -283,7 +287,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   efficiencyMode: false,
   alwaysOnTop: false,
   restoreBounds: true,
-  maxFiles: MAX_FILES_UNLIMITED
+  maxFiles: MAX_FILES_UNLIMITED,
+  backupBeforeWrite: false
 }
 
 export interface AppSettingsSnapshot {

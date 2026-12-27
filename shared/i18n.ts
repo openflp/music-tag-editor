@@ -231,6 +231,9 @@ const ru = {
   settingsThrottleHint: 'Когда окно свёрнуто, плеер может останавливаться. Выключите, если нужно играть в фоне.',
   settingsOnTop: 'Поверх других окон',
   settingsOnTopHint: 'Окно остаётся над остальными программами.',
+  settingsBackup: 'Резервная копия перед записью',
+  settingsBackupHint: 'Прежний файл остаётся рядом с расширением .bak. Занимает место на диске.',
+  errRestoreFailed: 'Файл повреждён при записи, прежняя версия сохранена: {0}',
   settingsRestore: 'Запоминать размер и положение',
   settingsRestoreHint: 'Следующий запуск откроет окно там, где оно было.',
   settingsFormatBadges: 'Значки расширения',
@@ -988,6 +991,9 @@ const en: Pack = {
   settingsThrottleHint: 'A minimized window may pause playback. Turn this off to keep playing.',
   settingsOnTop: 'Keep on top',
   settingsOnTopHint: 'The window stays above other programs.',
+  settingsBackup: 'Back up before writing',
+  settingsBackupHint: 'The previous file stays next to it with a .bak extension. Uses disk space.',
+  errRestoreFailed: 'The file was damaged while writing; the previous version is saved at: {0}',
   settingsRestore: 'Remember size and position',
   settingsRestoreHint: 'The next launch opens the window where you left it.',
   settingsFormatBadges: 'Format badges',
@@ -1661,7 +1667,8 @@ export function translate(message: string, locale: LocaleId, words: Pack = packF
     [/^Поле «(.+)» вне диапазона$/, 'errFieldRange', named],
     [/^Поле «(.+)» слишком длинное$/, 'errFieldLong', named],
     [/^Поле «(.+)» должно быть числом$/, 'errFieldNumber', named],
-    [/^Текст длиннее (\d+) символов$/, 'errTextLong']
+    [/^Текст длиннее (\d+) символов$/, 'errTextLong'],
+    [/^Файл повреждён при записи, прежняя версия сохранена: (.+)$/, 'errRestoreFailed']
   ]
   for (const [pattern, template, map] of patterns) {
     const found = pattern.exec(message)

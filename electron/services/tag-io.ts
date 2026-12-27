@@ -347,6 +347,23 @@ export async function replaceOriginal(tempPath: string, targetPath: string, move
   }
 }
 
+/** Копия до записи. Уже существующая не трогается: в ней самый ранний вариант файла. */
+async function keepBackup(source: string, backupPath: string): Promise<void> {
+  try {
+    await copyFile(source, backupPath, constants.COPYFILE_EXCL)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return
+    throw error
+  }
+  await chmod(backupPath, (await stat(backupPath)).mode | 0o200)
+  try {
+    await flushToDisk(backupPath)
+  } catch (error) {
+    await unlink(backupPath).catch(() => undefined)
+    throw error
+  }
+}
+
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /**
@@ -382,8 +399,12 @@ async function overwriteKeepingLinks(tempPath: string, targetPath: string): Prom
     await copyFile(tempPath, targetPath)
     await flushToDisk(targetPath)
   } catch (error) {
-    await copyFile(backup, targetPath)
-    await unlink(backup)
+    try {
+      await copyFile(backup, targetPath)
+    } catch {
+      throw new InputError(`Файл повреждён при записи, прежняя версия сохранена: ${backup}`)
+    }
+    await unlink(backup).catch(() => undefined)
     throw error
   }
   await unlink(backup).catch(() => undefined)
@@ -494,6 +515,7 @@ export async function writeTrack(job: WriteJob, { copy = false, type = '' } = {}
       sweptDirs.add(dirname(dest))
       await removeStaleTemps(dirname(dest))
     }
+    if (!copy && job.backupPath) await keepBackup(job.path, job.backupPath)
     await copyFile(job.path, tempPath)
     // копия наследует «только для чтения», а в неё ещё писать теги
     if (copy) await chmod(tempPath, (await stat(tempPath)).mode | 0o200)

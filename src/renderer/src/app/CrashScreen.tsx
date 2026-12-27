@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode, type RefObject } from 'react'
+import { Component, useEffect, type ErrorInfo, type ReactNode, type RefObject } from 'react'
 import { useI18n } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { restartInSafeMode } from './safe-mode'
@@ -33,6 +33,8 @@ export function CrashScreen({ info }: { info: CrashInfo }) {
   const { pack } = useI18n()
   const message = info.message || pack.crashUnknown
   const details = [message, info.stack].filter(Boolean).join('\n\n')
+  // App размонтирован вместе со своей подпиской: без этой окно было бы не закрыть
+  useEffect(() => window.musicTagEditor?.onCloseQuery(() => void window.musicTagEditor.confirmClose()), [])
   return (
     <div className="crash-screen" role="alert">
       <div className="crash-card">
@@ -96,8 +98,9 @@ function installCrashHooks(): void {
     if (!event.error && event.message?.startsWith('ResizeObserver loop')) return
     remember(event.error ?? event.message)
   })
+  // отклонённый промис не ломает отрисовку: несохранённые правки не должны пропадать из-за него
   window.addEventListener('unhandledrejection', (event) => {
-    remember(event.reason)
+    console.error('Unhandled rejection', event.reason)
   })
 }
 

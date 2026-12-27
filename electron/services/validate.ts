@@ -75,7 +75,7 @@ export function assertPathList(value: unknown, limit = readFileLimit()): string[
 
 const ACCELERATOR = /^(CmdOrCtrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Delete|Backspace|Enter|Space|Home|End|Up|Down|Left|Right|F([1-9]|1[0-2]))$/
 
-const APP_FLAGS = ['hardwareAcceleration', 'lowMemory', 'backgroundThrottling', 'efficiencyMode', 'alwaysOnTop', 'restoreBounds'] as const
+const APP_FLAGS = ['hardwareAcceleration', 'lowMemory', 'backgroundThrottling', 'efficiencyMode', 'alwaysOnTop', 'restoreBounds', 'backupBeforeWrite'] as const
 
 export function assertAppSettings(value: unknown): Partial<AppSettings> {
   if (!value || typeof value !== 'object') throw new InputError('Некорректные настройки')

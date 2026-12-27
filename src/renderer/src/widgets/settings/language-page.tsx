@@ -94,7 +94,7 @@ export function LanguagePage() {
             <button
               type="button"
               className="btn"
-              onClick={() => void window.musicTagEditor?.saveText({ text: languagePackTemplate(menuLocaleOf(locale)), name: 'language-pack.json' })}
+              onClick={() => void window.musicTagEditor?.saveText({ text: languagePackTemplate(menuLocaleOf(locale)), name: 'language-pack.json' }).catch(() => notify({ kind: 'err', text: pack.exportFail }))}
             >
               <SampleIcon />
               <span><Hl text={pack.settingsPackSample} /></span>

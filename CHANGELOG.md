@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Optional `.bak` backup before writing tags ("Settings → Writing"), off by default.
+- CI runs the tests on Linux, Windows and macOS.
 - Information tab: tempo, key and Camelot can be written to tags separately, or tempo and key together; "Scan again" computes them from the audio, ignoring the tags.
 - Write preview window with a folder tree / list view; files and folders have "undo changes" and "do not write" buttons.
 - Settings → Appearance: theme, interface font and window scale (80–150%).
@@ -43,6 +45,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The window can be closed from the crash screen.
+- An unhandled promise rejection no longer replaces the interface with the crash screen.
+- A paused write no longer blocks the queue after a renderer crash.
+- Closing while the window is loading or has crashed waits for active writes.
+- Files are read in the main process only if the reader process never started.
+- If restoring a hard-linked file fails, the error shows where the backup is.
 - Saving tags to a WMA file no longer overwrites the audio data.
 - WAV: the artist from RIFF INFO is read and written as Artist rather than Album artist; trailing null characters are removed.
 - Rename errors and the "Missing on disk" mark are translated.

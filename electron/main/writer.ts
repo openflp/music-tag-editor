@@ -98,6 +98,8 @@ function accept(payload: unknown): void {
   void run(jobs)
 }
 
+emit({ type: 'ready' })
+
 if (utility) {
   utility.on('message', (event) => accept(event.data))
 } else {

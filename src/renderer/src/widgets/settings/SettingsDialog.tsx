@@ -382,6 +382,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                           <SwitchRow title={pack.settingsConfirmReset} hint={pack.settingsConfirmResetHint} on={prefs.confirmReset} onChange={setConfirmReset} />
                           <SwitchRow title={pack.settingsConfirmClear} hint={pack.settingsConfirmClearHint} on={prefs.confirmClearLoad} onChange={setConfirmClearLoad} />
                           <SwitchRow title={pack.settingsConfirmClose} hint={pack.settingsConfirmCloseHint} on={prefs.confirmClose} onChange={setConfirmClose} />
+                          <SwitchRow title={pack.settingsBackup} hint={pack.settingsBackupHint} on={app.settings.backupBeforeWrite} onChange={(next) => setAppSetting('backupBeforeWrite', next)} />
                         </SettingsGroup>
                       </section>
                     ) : null}
