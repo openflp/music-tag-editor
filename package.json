@@ -37,7 +37,7 @@
     "custom-electron-titlebar": "^4.4.1",
     "electron-store": "^8.2.0",
     "koffi": "3.5.1",
-    "music-metadata": "^13.6.3",
+    "music-metadata": "^13.9.1",
     "node-taglib-sharp": "6.0.3",
     "yazl": "3.3.1"
   },
