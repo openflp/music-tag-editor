@@ -37,6 +37,7 @@ import { FadeText } from '@/shared/ui/fade-text'
 import { HeadCloseIcon, ExpandIcon, RestoreIcon, SearchIcon, ShrinkIcon } from './settings-icons'
 import { ClearCacheRow } from './clear-cache-row'
 import { ExportPage } from './export-page'
+import { LogsPage } from './logs-page'
 import { LanguagePage } from './language-page'
 import { OperatorsPage } from './operators-page'
 import {
@@ -110,7 +111,8 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
       { id: 'operators', title: pack.settingsOperators, items: sectionItems('operators', pack, tokenWords ? tokenWords.split('\n') : []) },
       { id: 'export', title: pack.export, items: sectionItems('export', pack, [...PRESETS.flatMap((item) => [item.name, item.mask]), ...(templateWords ? templateWords.split('\n') : [])]) },
       { id: 'playback', title: pack.settingsPlayback, items: sectionItems('playback', pack, []) },
-      { id: 'updates', title: pack.settingsUpdates, items: sectionItems('updates', pack, []) }
+      { id: 'updates', title: pack.settingsUpdates, items: sectionItems('updates', pack, []) },
+      { id: 'logs', title: pack.settingsLogs, items: sectionItems('logs', pack, []) }
     ]
     const counted = rows.map((row) => ({ id: row.id, title: row.title, count: needle ? row.items.filter((item) => item.toLowerCase().includes(needle)).length : 0 }))
     if (!needle) return counted
@@ -500,6 +502,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                       </section>
                     ) : null}
                     {section === 'updates' ? <UpdatePage /> : null}
+                    {section === 'logs' ? <LogsPage /> : null}
                     {section === 'export' ? <ExportPage /> : null}
                   </div>
                 )}

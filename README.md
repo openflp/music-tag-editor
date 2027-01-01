@@ -13,6 +13,9 @@ A free desktop editor for audio file tags and cover art. It runs on Windows, mac
 
 Drop a folder or a few files onto the window, edit the tags of one track or of the whole selection, and save. Only the fields you actually changed are written to disk, so the rest of the file stays untouched.
 
+> [!WARNING]
+> Versions **0.1.0–0.1.3** are not recommended. Install **0.2.0** or newer. Those versions cannot update themselves, so this one update is manual.
+
 ## Table of contents
 
 - [Features](#features)

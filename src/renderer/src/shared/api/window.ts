@@ -59,6 +59,8 @@ export interface MusicApi {
   /** Закрывает окно с обычными вопросами о несохранённом и ставит скачанное обновление. */
   /** Показывает файл журнала в файловом менеджере. */
   openLogs: () => Promise<void>
+  /** Конец журнала приложения. */
+  readLogs: () => Promise<string>
   /** Размер кэша приложения в байтах. */
   cacheSize: () => Promise<number>
   clearCache: () => Promise<{ size: number; freed: number }>

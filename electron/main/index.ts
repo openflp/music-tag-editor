@@ -1114,6 +1114,7 @@ function registerIpc(): void {
       throw error
     }
   })
+  ipcMain.handle(IPC.readLogs, () => log.tail())
   ipcMain.handle(IPC.openLogs, () => {
     // файл должен существовать, иначе показывать нечего
     log.info('Logs opened')

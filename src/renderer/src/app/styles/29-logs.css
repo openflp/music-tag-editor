@@ -1,0 +1,13 @@
+.st-log {
+  max-height: 24rem;
+  margin: 0;
+  padding: var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: monospace;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}

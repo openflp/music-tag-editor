@@ -183,3 +183,6 @@ export type UpdateState =
   | { status: 'unsupported' | 'idle' | 'error' }
   | { status: 'downloading'; percent: number }
   | { status: 'ready' | 'installing'; version: string }
+
+/** Версии ниже этой не рекомендуются (0.1.0–0.1.3). */
+export const FIRST_RECOMMENDED_VERSION = '0.2.0'

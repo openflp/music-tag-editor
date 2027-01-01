@@ -84,7 +84,9 @@ export function UpdateCard() {
       {update.status === 'downloading' ? (
         <div className="update-progress">
           <span>{pack.updateDownloading}: {update.percent}%</span>
-          <progress max={100} value={update.percent} aria-label={pack.updateDownloading} />
+          <div className="write-progress" role="progressbar" aria-label={pack.updateDownloading} aria-valuemin={0} aria-valuemax={100} aria-valuenow={update.percent}>
+            <div style={{ width: `${update.percent}%` }} />
+          </div>
         </div>
       ) : null}
       {update.status === 'error' ? <p className="update-error" role="alert">{pack.updateFailed}</p> : null}

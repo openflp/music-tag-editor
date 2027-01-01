@@ -13,6 +13,7 @@ describe('log', () => {
     log.info('next')
     expect(readFileSync(join(dir, 'main.old.log'), 'utf8')).toContain('~/Music')
     expect(readFileSync(log.file, 'utf8')).toContain('[info] next')
+    expect(log.tail(1_000)).toContain('[info] next')
     rmSync(dir, { recursive: true, force: true })
   })
 })

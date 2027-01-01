@@ -11,6 +11,7 @@ import {
   IconFileDownload,
   IconHeadphones,
   IconKeyboard,
+  IconFileText,
   IconPalette,
   IconLanguage,
   IconPencil,
@@ -32,6 +33,7 @@ export const ExportIcon = tablerIcon(IconFileDownload)
 export const DesktopIcon = tablerIcon(IconDeviceDesktop)
 export const HeadphonesIcon = tablerIcon(IconHeadphones)
 export const ImportIcon = tablerIcon(IconUpload)
+export const LogsIcon = tablerIcon(IconFileText)
 export const KeyboardIcon = tablerIcon(IconKeyboard)
 export const LanguageIcon = tablerIcon(IconLanguage)
 export const MoreIcon = tablerIcon(IconDots)

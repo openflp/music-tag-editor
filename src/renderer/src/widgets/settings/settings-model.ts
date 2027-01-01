@@ -1,16 +1,16 @@
 import { NAME_TOKENS } from '@shared/filename'
 import type { Pack } from '@shared/i18n'
 import type { ShortcutId } from '@/features/settings/prefs'
-import { BracesIcon, DesktopIcon, PaletteIcon, ExportIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
+import { LogsIcon, BracesIcon, DesktopIcon, PaletteIcon, ExportIcon, HeadphonesIcon, KeyboardIcon, LanguageIcon, PencilIcon, RefreshIcon } from './settings-icons'
 
 export const SIDE_MIN = 176
 export const SIDE_MAX = 300
 export const SEARCH_DELAY = 200
 
-export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'export' | 'system' | 'updates' | 'appearance'
+export type SettingsSection = 'language' | 'shortcuts' | 'operators' | 'writing' | 'playback' | 'export' | 'system' | 'updates' | 'appearance' | 'logs'
 
 const SECTION_KEY = 'mte.settings.section'
-export const SECTION_IDS: readonly SettingsSection[] = ['system', 'appearance', 'language', 'shortcuts', 'writing', 'operators', 'export', 'playback', 'updates']
+export const SECTION_IDS: readonly SettingsSection[] = ['system', 'appearance', 'language', 'shortcuts', 'writing', 'operators', 'export', 'playback', 'updates', 'logs']
 
 /** Иконка и группа каждой вкладки: между соседними вкладками разных групп рисуется разделитель. */
 export const NAV_META: Record<SettingsSection, { icon: typeof KeyboardIcon; group: number }> = {
@@ -22,7 +22,8 @@ export const NAV_META: Record<SettingsSection, { icon: typeof KeyboardIcon; grou
   operators: { icon: BracesIcon, group: 1 },
   export: { icon: ExportIcon, group: 1 },
   playback: { icon: HeadphonesIcon, group: 1 },
-  updates: { icon: RefreshIcon, group: 2 }
+  updates: { icon: RefreshIcon, group: 2 },
+  logs: { icon: LogsIcon, group: 2 }
 }
 
 export function readStoredSection(): SettingsSection {
@@ -110,6 +111,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
   if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmReset, pack.settingsConfirmClear, pack.settingsConfirmClose, pack.settingsBackup]
   if (id === 'playback') return [pack.settingsPlayback, pack.settingsThrottle, pack.settingsSmooth, pack.settingsRememberVolume]
   if (id === 'export') return ['Экспорт', 'Export', 'ZIP', 'Шаблоны', 'Templates', 'M3U8', 'CSV', ...extra]
+  if (id === 'logs') return [pack.settingsLogs, pack.logsRefresh, pack.logsCopy, pack.openLogs]
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,

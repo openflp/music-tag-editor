@@ -101,6 +101,7 @@ const api = {
   openLogs: (): Promise<void> => ipcRenderer.invoke(IPC.openLogs),
   cacheSize: (): Promise<number> => ipcRenderer.invoke(IPC.cacheSize),
   clearCache: (): Promise<{ size: number; freed: number }> => ipcRenderer.invoke(IPC.cacheClear),
+  readLogs: (): Promise<string> => ipcRenderer.invoke(IPC.readLogs),
   installUpdate: (): Promise<void> => ipcRenderer.invoke(IPC.updateInstall),
   onUpdateState: (callback: (state: UpdateState) => void): (() => void) => {
     const listener = (_event: unknown, state: UpdateState) => callback(state)

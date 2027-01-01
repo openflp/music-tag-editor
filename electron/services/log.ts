@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { format } from 'node:util'
 
@@ -21,6 +21,16 @@ export function createLog(file: string, home: string, limit = LIMIT) {
   }
   return {
     file,
+    /** Последние байты журнала; обрезанная первая строка отбрасывается. */
+    tail(bytes = 200_000): string {
+      try {
+        const data = readFileSync(file)
+        const text = data.subarray(Math.max(0, data.length - bytes)).toString('utf8')
+        return data.length > bytes ? text.slice(text.indexOf('\n') + 1) : text
+      } catch {
+        return ''
+      }
+    },
     info: (...parts: unknown[]) => write('info', ...parts),
     warn: (...parts: unknown[]) => write('warn', ...parts),
     error: (...parts: unknown[]) => write('error', ...parts)

@@ -361,6 +361,7 @@ export const IPC = {
   updateCancel: 'update:cancel',
   updateInstall: 'update:install',
   openLogs: 'shell:open-logs',
+  readLogs: 'app:read-logs',
   cacheSize: 'app:cache-size',
   cacheClear: 'app:cache-clear',
   updateChanged: 'update:changed',

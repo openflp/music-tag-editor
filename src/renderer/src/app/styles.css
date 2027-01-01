@@ -46,3 +46,4 @@
 @import "./styles/26-find-bar.css"; /* Поиск по странице (Ctrl+F) */
 @import "./styles/27-fonts.css"; /* Метрики системных шрифтов */
 @import "./styles/28-update-card.css"; /* Карточка новой версии */
+@import "./styles/29-logs.css"; /* Журнал в настройках */

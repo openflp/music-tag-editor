@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { compareVersions, type ReleaseInfo } from '@shared/update'
+import { compareVersions, FIRST_RECOMMENDED_VERSION, type ReleaseInfo } from '@shared/update'
 import { Hint } from '@/components/ui/tooltip'
 import { setCheckUpdates, usePrefs } from '@/features/settings/prefs'
 import { useUpdateState } from '@/features/update/use-update-state'
@@ -129,8 +129,11 @@ export function UpdatePage() {
 
   const noteOf = (item: ReleaseInfo) => {
     if (item.prerelease) return pack.settingsUpdatePrerelease
-    if (current && compareVersions(item.version, current) === 0) return pack.settingsUpdateCurrentBadge
-    return ''
+    const notes = [
+      current && compareVersions(item.version, current) === 0 ? pack.settingsUpdateCurrentBadge : '',
+      compareVersions(item.version, FIRST_RECOMMENDED_VERSION) < 0 ? pack.settingsUpdateOutdated : ''
+    ]
+    return notes.filter(Boolean).join(' · ')
   }
 
   const checkButton = (primary: boolean) => (
@@ -178,16 +181,16 @@ export function UpdatePage() {
               </button>
             </Hint>
           ) : null}
-          <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openLogs()}>
-            <span>{pack.openLogs}</span>
-          </button>
           {checkButton(tone !== 'new' && update.status !== 'ready' && update.status !== 'error')}
-          <Hint label={pack.settingsUpdateOpenHint} side="top" align="start">
-            <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
-              <OpenExternalIcon />
-              <span><Hl text={pack.settingsUpdateOpen} /></span>
-            </button>
-          </Hint>
+          {/* при новой версии уже есть «Открыть релиз»: вторая похожая кнопка не нужна */}
+          {tone === 'new' ? null : (
+            <Hint label={pack.settingsUpdateOpenHint} side="top" align="start">
+              <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
+                <OpenExternalIcon />
+                <span><Hl text={pack.settingsUpdateOpen} /></span>
+              </button>
+            </Hint>
+          )}
         </div>
       </div>
       <SettingsGroup>
