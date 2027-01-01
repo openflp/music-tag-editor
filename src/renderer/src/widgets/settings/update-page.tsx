@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { compareVersions, FIRST_RECOMMENDED_VERSION, type ReleaseInfo } from '@shared/update'
 import { Hint } from '@/components/ui/tooltip'
+import { FadeText } from '@/shared/ui/fade-text'
 import { setCheckUpdates, usePrefs } from '@/features/settings/prefs'
 import { useUpdateState } from '@/features/update/use-update-state'
 import { menuLocaleOf, useI18n } from '@/shared/i18n'
@@ -205,7 +206,7 @@ export function UpdatePage() {
               <div key={item.tag} className={newer ? 'st-row st-release is-new' : item.version === current ? 'st-row st-release is-current' : 'st-row st-release'}>
                 <span className="st-version">{item.version}</span>
                 <span className="st-date">{dateOf(item.publishedAt)}</span>
-                <span className="st-note-cell">{newer ? <span className="st-tag">{pack.settingsUpdateAhead}</span> : note}</span>
+                <FadeText className="st-note-cell">{newer ? <span className="st-tag">{pack.settingsUpdateAhead}</span> : note}</FadeText>
                 <Hint label={`${pack.settingsUpdateRelease} ${item.version}`} side="left">
                   <button type="button" className="icon-btn" aria-label={`${pack.settingsUpdateRelease} ${item.version}`} onClick={() => void window.musicTagEditor?.openRelease(item.tag)}>
                     <OpenExternalIcon />

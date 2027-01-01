@@ -176,6 +176,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex: none; /* при крупном масштабе список прокручивается, а не сплющивает вкладки */
   gap: 10px;
   width: 100%;
   min-width: 0;
@@ -711,8 +712,10 @@
 
 .st-version { font-variant-numeric: tabular-nums; font-weight: 500; }
 
-.st-date,
-.st-note-cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.st-date { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+
+/* Не поместившийся текст уходит в тень (FadeText), без многоточия. */
+.st-note-cell { min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; color: var(--muted); }
 
 .st-release.is-current .st-version { color: var(--link); }
 

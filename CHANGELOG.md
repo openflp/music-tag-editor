@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Updates tab: a release note that does not fit fades out instead of ending with an ellipsis.
+- Logs tab: the log fills the whole page and has line numbers and highlighting; Refresh, Copy and Show file are grouped like the toolbar buttons.
+
+### Fixed
+
+- Settings sidebar items are no longer squashed at a large interface scale; the list scrolls instead.
+
 ## [0.2.0] - 2027-01-01
 
 Versions 0.1.0–0.1.3 are not recommended; update to 0.2.0.

@@ -1,13 +1,62 @@
+/* Журнал в настройках: панель кнопок, поле на всю высоту страницы, номера строк и подсветка. */
+.st-logs { height: 100%; gap: var(--sp-3); }
+
+.st-logs-bar { display: flex; flex: none; justify-content: flex-end; }
+
+/* Кнопки как в toolbar редактора: пилюля со скользящей подсветкой. */
+.st-logs-bar .toolbar-group .icon-btn { position: relative; z-index: 1; width: 28px; height: 24px; border-radius: var(--r-btn); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
+.st-logs-bar .toolbar-group .icon-btn:not(:disabled):is(:hover, :focus-visible) { color: var(--on-accent); box-shadow: none; outline: none; }
+.st-logs-bar .toolbar-group .icon-btn:not(:disabled):active { scale: 0.92; }
+.st-logs-bar .toolbar-group .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
+
 .st-log {
-  max-height: 24rem;
-  margin: 0;
-  padding: var(--sp-3);
+  flex: 1;
+  min-height: 8rem; /* в очень низком окне прокручивается вся страница */
+  padding: var(--sp-3) 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: var(--fs-sm);
+  line-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  counter-reset: log-line;
   user-select: text;
 }
+
+.st-log:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset-in); }
+
+.st-log-empty { padding: 0 var(--sp-3); color: var(--muted); }
+
+.st-log-line { position: relative; padding: 0 var(--sp-3) 0 calc(5ch + var(--sp-3) * 2); counter-increment: log-line; }
+
+.st-log-line::before {
+  content: counter(log-line);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: content-box;
+  width: 5ch;
+  padding-right: var(--sp-3);
+  border-right: 1px solid var(--line);
+  color: var(--faint);
+  text-align: right;
+  user-select: none;
+}
+
+.st-log-line:hover { background: var(--fill-1); }
+.st-log-line.is-warn { background: color-mix(in srgb, var(--warn) 9%, transparent); }
+.st-log-line.is-error { background: var(--danger-bg-soft); }
+
+.lg-time,
+.lg-stack { color: var(--muted); }
+.lg-level { color: var(--link); font-weight: var(--fw-semibold); }
+.is-warn .lg-level { color: var(--warn); }
+.is-error .lg-level,
+.is-error .lg-text { color: var(--danger); }
+.lg-string { color: var(--ok); }
+.lg-path { color: var(--link); }
+.lg-number { color: var(--warn); }
