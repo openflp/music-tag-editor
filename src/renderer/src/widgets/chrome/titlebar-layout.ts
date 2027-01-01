@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { TITLEBAR_CENTER_ID, TITLEBAR_RIGHT_ID } from '@shared/titlebar'
 import { getAppSettings, subscribeAppSettings } from '@/features/settings/app-settings'
 import { isFullScreen, subscribeFullScreen } from '@/shared/lib/fullscreen'
+import { snapPx } from '@/shared/lib/snap'
 import { whenTitlebar } from './titlebar-host'
 
 const OVERLAY_FLOOR_PX = 138
@@ -47,7 +48,8 @@ export function useStableOverlay(): void {
         if (!(rect.width > 0) || width < 0 || width > OVERLAY_MAX_PX) return null
         value = Math.max(width, floor)
       }
-      return Math.round(value)
+      // Вверх: правая группа не должна залезать под системные кнопки даже на долю пикселя.
+      return snapPx(value, (px) => Math.ceil(px - 0.01))
     }
     // Разворот окна и диалог дают промежуточные прямоугольники overlay. Значение принимается,
     // только если оно совпало в двух кадрах подряд при неизменной ширине окна.
@@ -89,6 +91,53 @@ export function useStableOverlay(): void {
   }), [])
 }
 
+// Кнопка меню стоит на одной вертикали с иконками «Новый» и «Поиск». Позиция не задаётся числом, а измеряется:
+// расчёт по отступам в CSS на Windows при 150% расходился с тем, что на экране. Цель считается от .workspace и
+// отступов, а не по самой иконке: sidebar и его содержимое при сворачивании и открытии едут.
+export function useMenuAlign(): void {
+  useEffect(() => whenTitlebar((bar) => {
+    let frame = 0
+    const align = (): void => {
+      frame = 0
+      const left = bar.querySelector('#mte-titlebar-left')
+      const menu = bar.querySelector('#mte-titlebar-menu-host svg')
+      const workspace = document.querySelector('.workspace')
+      const sidebar = document.querySelector('.sidebar')
+      const button = document.querySelector('.sidebar-new')
+      const icon = button?.querySelector('svg')
+      if (!(left instanceof HTMLElement) || !menu || !workspace || !sidebar || !button || !icon) return
+      const px = (value: string): number => Number.parseFloat(value) || 0
+      const target =
+        workspace.getBoundingClientRect().left +
+        px(getComputedStyle(document.documentElement).getPropertyValue('--editor-gap')) +
+        px(getComputedStyle(sidebar).paddingLeft) +
+        px(getComputedStyle(button).paddingLeft) +
+        px(getComputedStyle(icon).width) / 2
+      const box = menu.getBoundingClientRect()
+      const delta = target - (box.left + box.width / 2)
+      observer.disconnect()
+      if (Math.abs(delta) < 0.25) return
+      const nudge = px(left.style.getPropertyValue('--mte-menu-nudge'))
+      left.style.setProperty('--mte-menu-nudge', `${nudge + delta}px`)
+    }
+    const schedule = (): void => {
+      if (!frame) frame = requestAnimationFrame(align)
+    }
+    // Кнопка меню и sidebar появляются позже заголовка: ждём их, после первого замера наблюдатель не нужен.
+    const observer = new MutationObserver(schedule)
+    observer.observe(document.body, { childList: true, subtree: true })
+    window.addEventListener('resize', schedule)
+    const offSettings = subscribeAppSettings(schedule)
+    schedule()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      offSettings()
+      window.removeEventListener('resize', schedule)
+    }
+  }), [])
+}
+
 export const TITLE_HOST_ID = 'mte-titlebar-title-host'
 
 const TITLE_GAP_PX = 8
@@ -118,9 +167,9 @@ export function useTitleAnchor(): void {
       const wanted = editor instanceof HTMLElement ? editor.getBoundingClientRect().left + inset : floor
       const limit = (panels ?? right)?.getBoundingClientRect().left ?? window.innerWidth
       const x = Math.max(floor, wanted)
-      host.style.left = `${Math.round(x - center.getBoundingClientRect().left)}px`
+      host.style.left = `${snapPx(x - center.getBoundingClientRect().left)}px`
       // Правый край задаётся отдельно от левого: затухание стоит у кнопок справа и не едет вместе с названием.
-      host.style.right = `${Math.round(center.getBoundingClientRect().right - limit + TITLE_GAP_PX)}px`
+      host.style.right = `${snapPx(center.getBoundingClientRect().right - limit + TITLE_GAP_PX)}px`
       host.dataset.placed = ''
     }
     const schedule = () => {

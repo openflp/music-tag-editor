@@ -74,6 +74,7 @@
 /* Иконки приложения в заголовке нет: на её месте стоит меню. cet подставляет <link rel="icon"> сам,
    поэтому элемент скрыт принудительно. */
 .cet-icon {
+  /* stylelint-disable-next-line declaration-no-important -- значок cet скрыт принудительно */
   display: none !important;
 }
 
@@ -114,12 +115,14 @@
 /* Windows: кнопки окна рисует ОС (titleBarOverlay). Встроенные кнопки cet скрыты навсегда: на каждую смену фокуса
    cet на миг делает их видимыми (show) до ответа main, и правая группа прыгала на 138px. !important перекрывает inline display. */
 :root[data-platform="win32"] .cet-window-controls {
+  /* stylelint-disable-next-line declaration-no-important -- перекрывает inline display от cet */
   display: none !important;
 }
 
 /* Полосы изменения размера cet сам показывает и прячет при maximize; границу окна обрабатывает Electron,
    поэтому полосы всегда скрыты (иначе состояние зависело от того, разворачивали ли окно). */
 .cet-resizer {
+  /* stylelint-disable-next-line declaration-no-important -- перекрывает inline display от cet */
   display: none !important;
 }
 
@@ -142,9 +145,9 @@
 #mte-titlebar-left {
   gap: 0;
   top: 1px;
-  /* Иконка меню стоит ровно над иконками «Новый» и «Поиск» в sidebar: отступ sidebar (--editor-gap) + поле sidebar 10px
-     + поле кнопки «Новый» 10px − поле иконки в кнопке меню 6px ((28 − 16) / 2). На macOS перекрывается правилом ниже. */
-  padding-left: calc(var(--editor-gap) + 14px);
+  /* Иконка меню стоит ровно над иконками «Новый» и «Поиск» в sidebar: отступ sidebar (--editor-gap) + поле sidebar 6px
+     + поле кнопки «Новый» 10px − поле иконки в кнопке меню 3px ((22 − 16) / 2) Остаток расхождения добирает useMenuAlign (--mte-menu-nudge). На macOS перекрывается правилом ниже. */
+  padding-left: calc(var(--editor-gap) + 13px + var(--mte-menu-nudge, 0px));
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -196,8 +199,8 @@
 }
 
 .title-file-nav .icon-btn {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   margin: 0;
   -webkit-app-region: no-drag;
 }
@@ -215,7 +218,7 @@
 
 #mte-titlebar-nav-host .icon-btn,
 #mte-titlebar-panels-host .icon-btn {
-  width: 28px;
+  width: 22px;
   height: 22px;
   margin: 0;
   -webkit-app-region: no-drag;
@@ -223,8 +226,8 @@
 }
 
 #mte-titlebar-nav-host .title-file-nav .icon-btn {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 /* Вид списка (дерево / список): у правого края сайдбара. fixed, потому что левая группа обрезает содержимое
@@ -252,7 +255,7 @@
   display: flex;
   flex: 1;
   justify-content: flex-end;
-  padding-right: 10px;
+  padding-right: 6px;
   clip-path: inset(0 0 0 0);
   transition: clip-path 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
 }
@@ -365,8 +368,8 @@
 }
 
 .mte-titlebar-menubar .mte-menu-overflow.is-menu {
-  width: 28px;
-  min-width: 28px;
+  width: 22px;
+  min-width: 22px;
   height: 22px;
   border-radius: var(--r-btn-sm);
 }

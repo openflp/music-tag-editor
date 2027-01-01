@@ -272,14 +272,16 @@
 
 .recent-action {
   position: absolute;
-  top: 50%;
+  top: 0;
+  bottom: 0;
   right: var(--recent-action-inset);
   z-index: 1;
   display: grid;
   place-items: center;
   width: var(--recent-action);
   height: var(--recent-action);
-  margin: 0;
+  margin-block: auto;
+  margin-inline: 0;
   padding: 0;
   border: 0;
   border-radius: var(--r-sm);
@@ -287,7 +289,6 @@
   color: var(--muted);
   cursor: pointer;
   opacity: 0;
-  transform: translateY(-50%);
   transition: opacity var(--dur-1) var(--ease-std), background var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
 }
 

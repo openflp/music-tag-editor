@@ -13,6 +13,7 @@ import { DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { ShortcutKeys } from '@/components/ui/kbd'
 import { Hint } from '@/components/ui/tooltip'
+import { snapPx } from '@/shared/lib/snap'
 import { ClearListIcon, CopyIcon, EyeOffIcon, FileIcon, FilterIcon, FolderIcon, PlusIcon, RefreshStopIcon, SearchIcon } from '@/shared/ui/icons'
 import { useI18n, intlLocale } from '@/shared/i18n'
 import { virtualRange } from '@/shared/ui/scroll-metrics'
@@ -177,7 +178,7 @@ export function TrackSidebar({ loading, collapsed = false, onPalette }: { loadin
       if (canvas.style.height !== height) canvas.style.height = height
     }
     if (win) {
-      const shift = `translate3d(0, ${start * ROW}px, 0)`
+      const shift = `translateY(${snapPx(start * ROW)}px)`
       if (win.style.transform !== shift) win.style.transform = shift
     }
   }

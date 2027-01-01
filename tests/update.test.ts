@@ -82,3 +82,18 @@ describe('release list', () => {
     expect(releasePageUrl('../secret')).toBeNull()
   })
 })
+
+describe('описание релиза', () => {
+  it('берёт название и Markdown как есть', () => {
+    const [release] = parseReleaseList([{ tag_name: 'v1.2.0', name: ' Большое обновление ', body: '## Новое\n- **Поиск**\n' }])
+    expect(release?.name).toBe('Большое обновление')
+    expect(release?.notes).toBe('## Новое\n- **Поиск**')
+  })
+
+  it('достаёт их из Atom-ленты', () => {
+    const feed = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><link href="https://github.com/openflp/music-tag-editor/releases/tag/v1.2.0"/><title>Весна</title><content type="html">&lt;ul&gt;\n&lt;li&gt;&lt;a href="https://example.com/a"&gt;Поиск&lt;/a&gt;&lt;/li&gt;\n&lt;/ul&gt;</content></entry></feed>'
+    const release = parseAtomFeed(feed)?.[0]
+    expect(release?.name).toBe('Весна')
+    expect(release?.notes).toBe('- [Поиск](https://example.com/a)')
+  })
+})

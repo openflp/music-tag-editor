@@ -7,6 +7,7 @@ import { CoverImg } from '@/entities/track/cover-thumb'
 import { Command, CommandDialog, CommandInput, CommandList } from '@/components/ui/command'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { ShortcutKeys } from '@/components/ui/kbd'
+import { snapPx } from '@/shared/lib/snap'
 import { FadeText } from '@/shared/ui/fade-text'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CoverIcon } from '@/shared/ui/icons'
@@ -227,7 +228,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       `.command-glass .cmd-virtual{height:${total}px}`,
       // секции ставятся через top, а не transform: sticky считает положение по раскладке
       `.command-glass .cmd-vsec-files{top:${filesTop}px;height:${fileBlock}px}`,
-      `.command-glass .cmd-vrows{transform:translateY(${rowsY}px);clip-path:inset(${filesCut}px 0 0 0)}`,
+      `.command-glass .cmd-vrows{transform:translateY(${snapPx(rowsY)}px);clip-path:inset(${filesCut}px 0 0 0)}`,
       `.command-glass .cmd-vcmds{clip-path:inset(${cmdsCut}px 0 0 0)}`,
       `.command-glass .cmd-vsec-cmds{top:${cmdsTop}px;height:${cmdBlock}px}`
     ].join('')

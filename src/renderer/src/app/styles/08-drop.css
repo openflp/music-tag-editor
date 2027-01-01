@@ -306,12 +306,15 @@
 .rename-input {
   flex: 1;
   min-width: 0;
-  padding: 2px 6px;
   border: 1px solid var(--accent);
-  background: var(--panel);
   color: var(--text);
   font: inherit;
   user-select: text;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--card);
+  line-height: 20px;
 }
 .menu-key { margin-left: auto; padding-left: 16px; color: var(--faint); }
 
@@ -332,7 +335,6 @@
 .write-errors li > span { flex: 1; min-width: 0; }
 
 /* Поле имени в строке: одна рамка, без перетаскивания строки и без кнопок папки поверх текста. */
-.rename-input { height: 22px; padding: 0 6px; border-radius: var(--r-sm); background: var(--card); line-height: 20px; }
 .rename-input,
 .rename-input:focus,
 .rename-input:focus-visible { outline: none; box-shadow: none; }

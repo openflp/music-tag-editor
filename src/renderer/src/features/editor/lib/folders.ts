@@ -65,6 +65,11 @@ export function hiddenBy(path: string, closed: readonly string[], folders: reado
   return closed.some((dir) => (dir === WORKSPACE ? groupOf(path, folders, key) === WORKSPACE : under(own, dir)))
 }
 
+/** Файлы папки вместе с подпапками, в порядке `paths`. Их отдаёт перетаскивание строки папки. */
+export function filesIn(paths: readonly string[], dir: string, folders: readonly string[], key: Key): string[] {
+  return paths.filter((path) => hiddenBy(path, [dir], folders, key))
+}
+
 /** Одна папка внутри строки: ключ (для closed), имя и настоящий путь в файловой системе (пусто у рабочей области). */
 export interface FolderSegment {
   dir: string

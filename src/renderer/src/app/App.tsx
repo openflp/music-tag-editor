@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { coverFromFile, languagePackFromFile, plainTextFromFile, takeDrop, textDropField, type DropMode, type TextDropField } from '@/features/editor/lib/drop'
-import { isFolderDrop } from '@/features/editor/lib/recent-folders'
+import { isFolderDrop, recentKey } from '@/features/editor/lib/recent-folders'
+import { filesIn } from '@/features/editor/lib/folders'
 import { useEditorBindings, settingsOpen } from '@/features/editor/lib/use-bindings'
 import { useEditor, rememberOpened } from '@/features/editor/model/store'
 import { isLocked } from '@/features/editor/model/helpers'
@@ -15,6 +16,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useQuickPick } from '@/widgets/chrome/quick-pick'
 import { CommandPalette, DragOverlay, EmptyStage, SidebarResizer, TitleBar } from '@/widgets/chrome/Chrome'
 import { EditMenu } from '@/widgets/chrome/edit-menu'
+import { FindBar } from '@/widgets/find-bar/FindBar'
+import { UpdateCard } from '@/widgets/update-card/UpdateCard'
 import {
   readPlayerOpen,
   readSidebarOpen,
@@ -162,6 +165,20 @@ export function App() {
     }
     const onStart = (event: DragEvent) => {
       const target = event.target
+      const folder = target instanceof Element ? target.closest('[data-drag-dir]') : null
+      if (folder instanceof HTMLElement) {
+        event.preventDefault()
+        const state = useEditor.getState()
+        // пока идёт чтение или запись, состав и имена файлов меняются: неполный набор не отдаём
+        if (isLocked(state) || state.loading || state.loadingDirs.length) return
+        const skip = new Set(state.tracks.filter((track) => track.missing || (state.hideBroken && track.error)).map((track) => track.path))
+        const files = filesIn(state.listOrder, folder.dataset.dragDir ?? '', state.folders, recentKey).filter((path) => !skip.has(path))
+        if (!files.length) return
+        window.musicTagEditor?.dragFiles(files)
+        selfDrag = true
+        hide()
+        return
+      }
       const row = target instanceof Element ? target.closest('.track-row') : null
       if (!(row instanceof HTMLElement)) return
       // выделение текста мышью в поле имени не должно уносить файл
@@ -334,11 +351,13 @@ export function App() {
                 onOpenRecent={(path) => void openRecentFolder(path)}
               />
             )}
+            <FindBar />
             <Player hidden={!playerOpen} />
             <SaveDialogs />
             <Toaster />
           </div>
         </div>
+        <UpdateCard />
         <DragOverlay mode={dropMode} count={dropCount} />
         <WriteOverlay />
         <EditMenu />

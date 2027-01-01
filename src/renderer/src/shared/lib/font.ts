@@ -6,11 +6,11 @@ const FALLBACK = '"Segoe UI", system-ui, sans-serif'
 
 export const FONTS = [
   { id: 'inter', name: 'Inter', stack: `Inter, ${FALLBACK}` },
-  { id: 'system', name: '', stack: `system-ui, ${FALLBACK}` },
-  { id: 'arial', name: 'Arial', stack: `Arial, ${FALLBACK}` },
-  { id: 'verdana', name: 'Verdana', stack: `Verdana, ${FALLBACK}` },
-  { id: 'tahoma', name: 'Tahoma', stack: `Tahoma, ${FALLBACK}` },
-  { id: 'georgia', name: 'Georgia', stack: `Georgia, serif` }
+  { id: 'system', name: '', stack: `"MTE Segoe", system-ui, ${FALLBACK}` },
+  { id: 'arial', name: 'Arial', stack: `"MTE Arial", Arial, ${FALLBACK}` },
+  { id: 'verdana', name: 'Verdana', stack: `"MTE Verdana", Verdana, ${FALLBACK}` },
+  { id: 'tahoma', name: 'Tahoma', stack: `"MTE Tahoma", Tahoma, ${FALLBACK}` },
+  { id: 'georgia', name: 'Georgia', stack: `"MTE Georgia", Georgia, serif` }
 ] as const
 
 export type FontId = (typeof FONTS)[number]['id']

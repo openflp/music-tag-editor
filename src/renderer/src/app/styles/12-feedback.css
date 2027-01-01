@@ -259,7 +259,7 @@
 
 /* Вьюпорт shadcn/base-ui. Стопка, свайп и таймер живут в компоненте;
    здесь только место на экране. Полоса ниже синхронизирована с TOAST_MS (3.2 с)
-   ERROR_TOAST_MS (6 с) и UPDATE_TOAST_MS (10 с) в сторе. */
+   и ERROR_TOAST_MS (6 с) в сторе. */
 [data-slot="toast-viewport"] {
   position: fixed;
   right: 8px;
@@ -417,7 +417,6 @@ body:has(.player:not(.player-off)) [data-slot="toast"][data-ending-style]:not([d
 }
 
 [data-slot="toast"][data-type="error"] [data-slot="toast-bar"] { animation-duration: 6s; }
-[data-slot="toast"][data-type="update"] [data-slot="toast-bar"] { animation-duration: 10s; }
 
 /* В стопке видна полоса только переднего тоста; в развёрнутом виде — у каждого. */
 [data-slot="toast-viewport"]:not([data-expanded]) [data-slot="toast"] ~ [data-slot="toast"] [data-slot="toast-bar"] {

@@ -612,7 +612,7 @@ label.menu-item { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: calc(var(--titlebar-h) + 10px) 10px 0;
+  padding: calc(var(--titlebar-h) + 10px) 6px 0;  /* боковые отступы как в yt-uploader */
   /* Область перетаскивания окна. Список лежит позже заголовка в дереве и унаследованным no-drag
      вычитал бы её из заголовка; здесь он не задаёт область вовсе, и окно двигается за заголовок. */
   -webkit-app-region: initial;

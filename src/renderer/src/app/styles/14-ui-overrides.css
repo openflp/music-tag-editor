@@ -199,6 +199,9 @@
 .icon-btn,
 .icon-check { border-radius: var(--r-btn); }
 
+/* Крестики — круглые везде, кроме окна настроек: там класс не ставится. */
+:root button.x-round { border-radius: 50%; }
+
 /* ── Поля ввода ── */
 
 .fld,

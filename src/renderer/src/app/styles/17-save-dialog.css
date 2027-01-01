@@ -109,6 +109,8 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+
+  --tree-indent: 20px;
 }
 
 .save-preview::-webkit-scrollbar { display: none; }
@@ -158,13 +160,16 @@
 }
 
 /* ── Строка папки (вид «дерево») ── высота 32px, как ROW в расчёте виртуального списка. */
-.save-preview { --tree-indent: 20px; }
 .save-folder { gap: var(--sp-2); padding-right: 0; }
 .save-folder .folder-toggle { margin-left: 0; padding-left: var(--sp-2); }
 /* В списке файлы стоят по левому краю поля поиска; в дереве отступ задаётся по глубине в разметке. */
-.save-file { padding-inline: 0; }
+.save-file {
+  position: relative;
+  padding: var(--save-file-pad) 0;
+  box-sizing: border-box;
+}
 /* Прикреплённые папки: фон диалога (--edge-surface здесь --panel), без боковых отступов списка сайдбара. */
-.save-preview .track-sticky { --edge-surface: var(--surface); --list-pad: 0px; }
+.save-preview .track-sticky { --edge-surface: var(--surface); --list-pad: 0px; --list-pad-x: 0px; }
 
 /* ── Файл ── */
 
@@ -180,13 +185,13 @@
   will-change: transform;
 }
 
-.save-file {
+.save-file-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--save-row-h);
   position: relative;
-  padding: var(--save-file-pad) 0;
-  box-sizing: border-box;
 }
-
-.save-file-head { display: flex; align-items: center; gap: var(--sp-2); height: var(--save-row-h); }
 
 .save-file-head b {
   flex: 1;
@@ -210,6 +215,7 @@
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
+  transition: opacity 90ms var(--ease-std);
 }
 
 .save-file ul {
@@ -295,7 +301,6 @@
 .save-list:is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) :is(.save-folder, .save-file)::before { opacity: 1; }
 
 /* ── Кнопки строки: появляются при наведении, как у папок в боковой панели ── */
-.save-file-head { position: relative; }
 .save-actions { position: absolute; top: 0; right: 4px; bottom: 0; display: flex; align-items: center; gap: 2px; pointer-events: none; }
 .save-actions .save-act { margin: 0; }
 .save-actions > * {
@@ -327,7 +332,6 @@
 .save-actions:has([aria-haspopup="menu"][aria-expanded="true"]) > :disabled { opacity: 0.4; }
 /* Имя уступает место кнопкам, счётчик гаснет. */
 .save-folder, .save-file-head { transition: padding-right 180ms var(--ease-panel); }
-.save-file-count { transition: opacity 90ms var(--ease-std); }
 :is(.save-folder, .save-file-head):is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) { padding-right: calc(var(--save-row-h) * 3 - 20px); }
 :is(.save-folder, .save-file-head):is(:hover, :focus-within, :has([aria-haspopup="menu"][aria-expanded="true"])) .save-file-count { opacity: 0; }
 /* У папки кнопок две, а не три. */

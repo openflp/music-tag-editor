@@ -76,7 +76,7 @@ export function SidebarStatus() {
             </Hint>
           ) : null}
           <Hint label={pack.close} align="end">
-            <button type="button" className="icon-btn" aria-label={pack.close} onClick={() => setClosed(session)}>
+            <button type="button" className="icon-btn x-round" aria-label={pack.close} onClick={() => setClosed(session)}>
               <CloseIcon />
             </button>
           </Hint>

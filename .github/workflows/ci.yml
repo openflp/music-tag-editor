@@ -23,6 +23,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint:css
+      - run: npm run lint:consistency
       - run: npm run build
 
   test:

@@ -106,7 +106,6 @@ export function TrackHeader() {
             onStep={(index) => redoTo(redoCount - 1 - index)}
           />
         </ToolbarGroup>
-        <span className="tool-sep" />
         <div id={TOOLBAR_SLOT_ID} className="toolbar-slot" />
         <SplitButton
           label={pack.reset}

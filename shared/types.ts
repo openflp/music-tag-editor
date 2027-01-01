@@ -347,6 +347,7 @@ export const IPC = {
   openRepository: 'shell:open-repository',
   openReleases: 'shell:open-releases',
   openRelease: 'shell:open-release',
+  openLink: 'shell:open-link',
   openIssues: 'shell:open-issues',
   reloadWindow: 'window:reload',
   setFullScreen: 'window:set-fullscreen',

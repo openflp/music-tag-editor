@@ -3,8 +3,7 @@ import { Toast as ToastPrimitive } from "@base-ui/react/toast"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { Hint } from "@/components/ui/tooltip"
-import { AlertIcon, CheckIcon, CloseIcon, OpenExternalIcon } from "@/shared/ui/icons"
+import { AlertIcon, CheckIcon, CloseIcon } from "@/shared/ui/icons"
 import { useI18n } from "@/shared/i18n"
 
 const toast = ToastPrimitive.createToastManager()
@@ -134,7 +133,7 @@ function ToastClose({
     <ToastPrimitive.Close
       data-slot="toast-close"
       aria-label={pack.closeToast}
-      className={cn("icon-btn", className)}
+      className={cn("icon-btn x-round", className)}
       {...props}
     >
       {children ?? <CloseIcon size={16} aria-hidden="true" />}
@@ -180,19 +179,7 @@ function ToastList() {
           <ToastDescription />
         </div>
         <div className="toast-tools">
-          {toastItem.type === "update" && toastItem.actionProps ? (
-            <Hint label={pack.settingsUpdateRelease} side="top" align="end" pass>
-              <ToastAction
-                className="icon-btn"
-                render={<button type="button" />}
-                aria-label={pack.settingsUpdateRelease}
-              >
-                <OpenExternalIcon size={16} aria-hidden="true" />
-              </ToastAction>
-            </Hint>
-          ) : (
-            <ToastAction />
-          )}
+          <ToastAction />
           <ToastClose />
         </div>
         {toastItem.timeout === 0 ? null : (

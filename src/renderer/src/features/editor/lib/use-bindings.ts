@@ -177,7 +177,7 @@ export function useEditorBindings(): void {
         const newer = result.versions.find((item) => !item.prerelease && compareVersions(item.version, result.current) > 0)
         if (!newer) return
         updateAnnounced = true
-        useEditor.getState().notify({ kind: 'update', text: newer.version, tag: newer.tag })
+        window.dispatchEvent(new CustomEvent('mte-update-available', { detail: { current: result.current, release: newer } }))
       }).catch(() => undefined)
     }
     // Запоздавшее событие (оно сбрасывается по таймеру) не должно вернуть прогресс после конца записи:

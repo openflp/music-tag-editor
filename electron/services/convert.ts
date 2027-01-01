@@ -19,6 +19,7 @@ export function convertArgs(source: string, target: string, format: ConvertForma
     '-map', '0:a:0',
     ...(cover ? ['-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic'] : []),
     '-map_metadata', meta,
+    '-map_chapters', '-1',
     '-c:a', CODEC[format],
     ...(lossy ? ['-b:a', `${bitrate}k`] : []),
     target

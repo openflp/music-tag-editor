@@ -312,3 +312,15 @@ html body[data-scroll-locked] {
     scale var(--press-dur) var(--press-ease) var(--press-delay),
     translate var(--press-dur) var(--press-ease) var(--press-delay);
 }
+
+/* Кнопки заголовка держат свой слой композитора постоянно. Без этого после анимации нажатия Chromium убирает слой
+   и перерисовывает кнопку с другим округлением: при дробном масштабе она подпрыгивает на пиксель. */
+:where(
+  #mte-titlebar-nav-host .icon-btn,
+  #mte-titlebar-panels-host .icon-btn,
+  #mte-titlebar-view-host button,
+  .mte-titlebar-menubar [data-slot="menubar-trigger"]:not([aria-hidden="true"]),
+  .mte-titlebar-menubar .mte-menu-overflow
+) {
+  will-change: scale, translate;
+}

@@ -98,7 +98,7 @@ function DialogContent({
               <button
                 type="button"
                 aria-label={closeLabel}
-                className="icon-btn absolute top-2.5 right-2.5"
+                className="icon-btn x-round absolute top-2.5 right-2.5"
               >
                 <XIcon aria-hidden="true" />
               </button>

@@ -81,8 +81,6 @@ let playSeq = 0
 // Длительности совпадают с анимацией [data-slot="toast-bar"] в styles.css.
 const TOAST_MS = 3200
 
-const UPDATE_TOAST_MS = 10000
-
 const ERROR_TOAST_MS = 6000
 
 let errorToast: { text: string; id: string } | null = null
@@ -96,22 +94,6 @@ function sameNameText(blocked: readonly { path: string }[]): string {
 function showToast(item: Toast): void {
   const pack = getPack()
   const description = tr(item.text)
-  if (item.kind === 'update') {
-    pushToast.add({
-      title: pack.settingsUpdateNewer,
-      description,
-      type: 'update',
-      timeout: UPDATE_TOAST_MS,
-      actionProps: item.tag
-        ? {
-            onClick() {
-              if (item.tag) void window.musicTagEditor?.openRelease(item.tag)
-            }
-          }
-        : undefined
-    })
-    return
-  }
   if (item.kind === 'err') {
     // Ошибка висит дольше обычного уведомления: её надо успеть прочитать. Повтор того же текста
     // заменяет прежнее уведомление, иначе одинаковые ошибки копились бы стопкой.
@@ -875,7 +857,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     const state = get()
     const dir = state.closeFolderAsk
     if (dir === null) return
-    if (state.loading) {
+    // у рабочей области нет пути, поэтому отменять чтение по ней нечего
+    if (state.loading && dir !== WORKSPACE) {
       // Если читается только эта папка, отменяем чтение целиком, чтобы не нагружать диск впустую.
       const onlyThis = activeAdds.size === activeLoads && [...activeAdds].every(({ inputs }) => inputs.every((input) => inDir(input, dir)))
       if (onlyThis) get().cancelLoad()

@@ -746,7 +746,7 @@
 .st-choice { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--muted); }
 
 /* Select в строке настроек: тот же, что на вкладке «Экспорт», фиксированной ширины. */
-.st-select { display: flex; flex: none; width: 140px; }
+.st-select { display: flex; flex: none; width: 180px; }
 
 /* Шаблоны переименования: название, маска, папка. */
 .st-op.st-tpl { grid-template-columns: 140px minmax(0, 1fr) minmax(0, 0.7fr) 28px; }

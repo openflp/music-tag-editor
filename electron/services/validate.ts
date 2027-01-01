@@ -3,6 +3,7 @@ import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { EXTRA_TAGS } from '@shared/extra-tags'
 import { releasePageUrl } from '@shared/update'
+import { safeLink } from '@shared/markdown'
 import { ISSUES_URL, MAX_COVER_BYTES, MAX_FILES_CAP, MAX_LYRICS_CHARS, MAX_TEXT_CHARS, RELEASES_URL, REPOSITORY_URL, UI_SCALES, clampMaxFiles, fileCap, type AppSettings, type CoverArt, type RhythmWrite, type WriteJob, type WriteResult } from '@shared/types'
 import { InputError, extensionOf, isAudioPath, isImagePath } from './paths'
 import { readFileLimit } from './settings'
@@ -33,6 +34,13 @@ export function assertReleasesUrl(value: unknown): string {
 export function assertReleaseTag(value: unknown): string {
   if (typeof value !== 'string') throw new InputError('Некорректная ссылка')
   const url = releasePageUrl(value)
+  if (!url) throw new InputError('Некорректная ссылка')
+  return url
+}
+
+/** Ссылка из описания релиза: только https. */
+export function assertLinkUrl(value: unknown): string {
+  const url = typeof value === 'string' ? safeLink(value) : null
   if (!url) throw new InputError('Некорректная ссылка')
   return url
 }

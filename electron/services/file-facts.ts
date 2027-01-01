@@ -2,8 +2,8 @@ import { createRequire } from 'node:module'
 import type { File as TagFile } from 'node-taglib-sharp'
 import type { TrackFact } from '@shared/types'
 
-const require = createRequire(import.meta.url)
-const { TagTypes } = require('node-taglib-sharp') as typeof import('node-taglib-sharp')
+const nodeRequire = createRequire(import.meta.url)
+const { TagTypes } = nodeRequire('node-taglib-sharp') as typeof import('node-taglib-sharp')
 
 const MAX_VALUE = 8000
 const MAX_FACTS = 300

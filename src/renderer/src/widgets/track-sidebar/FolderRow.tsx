@@ -2,7 +2,7 @@
 import { type CSSProperties, type ReactNode } from 'react'
 import { copyFolderPath, openFolderPath } from '@/features/editor/lib/copy'
 import { useEditor } from '@/features/editor/model/store'
-import { WORKSPACE, buildRows, type FolderSegment } from '@/features/editor/lib/folders'
+import { buildRows, type FolderSegment } from '@/features/editor/lib/folders'
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
@@ -134,7 +134,7 @@ export function FolderRow({
   const toggle = useEditor((state) => state.toggleFolder)
   const close = useEditor((state) => state.requestCloseFolder)
   const { pack } = useI18n()
-  const closable = row.root && row.dir !== WORKSPACE
+  const closable = row.root
   const buttons = (row.root ? toolCount : 0) + (closable ? 1 : 0)
   const style = {
     paddingLeft: indentOf(row.depth),
@@ -162,6 +162,9 @@ export function FolderRow({
             </div>
           ) : (
           <button type="button" className="folder-toggle" aria-expanded={row.open}
+            // Папку с файлами можно вынести за окно (App: onStart). Пустую не тянем.
+            draggable={row.count > 0}
+            data-drag-dir={row.dir}
             data-loading={loading ? '' : undefined}
             tabIndex={stuck ? -1 : item?.tabIndex}
             role={item ? 'treeitem' : undefined}
@@ -206,7 +209,7 @@ export function FolderRow({
               {row.root ? tools : null}
               {closable ? (
                 <Hint label={pack.closeFolder} align="end">
-                  <button type="button" className="icon-btn" aria-label={`${pack.closeFolder}: ${row.name}`} onClick={() => close(row.dir)}>
+                  <button type="button" className="icon-btn x-round" aria-label={`${pack.closeFolder}: ${row.name}`} onClick={() => close(row.dir)}>
                     <CloseIcon />
                   </button>
                 </Hint>

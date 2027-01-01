@@ -26,7 +26,7 @@ import { saveFolderCovers } from '../services/export-files'
 import { exportZip } from '../services/zip-export'
 import { buildCsv, buildM3u, buildTxt } from '@shared/export-lists'
 import { fetchVersions } from '../services/updates'
-import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertStringPath, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
+import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertLinkUrl, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertStringPath, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -192,19 +192,11 @@ function paintWindow(): void {
 
 nativeTheme.on('updated', paintWindow)
 
-// Вместе с масштабом растут минимальный размер окна (не больше экрана) и высота системных кнопок.
+// Масштаб меняет только содержимое и высоту системных кнопок. Размер окна и его минимум остаются прежними.
 function applyScale(scale: number): void {
   if (!win || win.isDestroyed()) return
   const zoom = scale / 100
   win.webContents.setZoomFactor(zoom)
-  const area = screen.getDisplayMatching(win.getBounds()).workAreaSize
-  const minWidth = Math.min(Math.round(WINDOW_MIN_WIDTH * zoom), area.width)
-  const minHeight = Math.min(Math.round(WINDOW_MIN_HEIGHT * zoom), area.height)
-  win.setMinimumSize(minWidth, minHeight)
-  if (!win.isMaximized() && !win.isFullScreen()) {
-    const [width = minWidth, height = minHeight] = win.getSize()
-    if (width < minWidth || height < minHeight) win.setSize(Math.max(width, minWidth), Math.max(height, minHeight))
-  }
   if (process.platform === 'darwin') win.setWindowButtonPosition({ x: 14, y: Math.round((TITLEBAR_OVERLAY_HEIGHT * zoom - 12) / 2) })
   paintWindow()
 }
@@ -405,8 +397,8 @@ function installCsp(): void {
   // В dev Vite вставляет inline-преамбулу React Refresh. В сборке воркеры
   // могут подниматься через blob, а стили дописываются в <style>.
   const policy = dev
-    ? "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media: ws: http://localhost:*"
-    : "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src media: data:; connect-src 'self' media:; object-src 'none'; base-uri 'self'; frame-src 'none'"
+    ? "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://github.com https://*.githubusercontent.com; font-src 'self' data:; media-src media: data:; connect-src 'self' media: ws: http://localhost:*"
+    : "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://github.com https://*.githubusercontent.com; font-src 'self' data:; media-src media: data:; connect-src 'self' media:; object-src 'none'; base-uri 'self'; frame-src 'none'"
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -1052,6 +1044,10 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.openRelease, async (_event, payload: unknown) => {
     await shell.openExternal(assertReleaseTag(payload))
+  })
+
+  ipcMain.handle(IPC.openLink, async (_event, payload: unknown) => {
+    await shell.openExternal(assertLinkUrl(payload))
   })
 
   ipcMain.handle(IPC.appVersion, () => app.getVersion())

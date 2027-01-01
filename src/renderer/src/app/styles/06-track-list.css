@@ -9,7 +9,7 @@
   margin: 0;
   /* Сверху и снизу одинаковый отступ 10px внутри прокрутки; TrackSidebar читает оба (metrics.head / tail). */
   --list-pad: 10px;
-  padding: var(--list-pad);
+  padding: var(--list-pad) var(--list-pad-x, 6px);
   /* Только вертикальная прокрутка: горизонтальной в sidebar нет, глубокие строки дерева умещаются по ширине,
      длинные имена затухают (FadeText). */
   overflow: hidden auto;
@@ -46,8 +46,8 @@
   position: absolute;
   z-index: var(--z-sticky-edge);   /* выше слотов (до STICKY_MAX = 6) */
   top: calc(-1 * var(--list-pad));
-  right: calc(-1 * var(--list-pad));
-  left: calc(-1 * var(--list-pad));
+  right: calc(-1 * var(--list-pad-x, 6px));
+  left: calc(-1 * var(--list-pad-x, 6px));
   height: calc(var(--list-pad) + 1px);   /* +1px внахлёст на первый слот */
   background: var(--edge-surface);
   pointer-events: auto;
@@ -55,20 +55,19 @@
 
 .sticky-slot {
   position: absolute;
-  left: -10px;
-  right: -10px;
+  left: -6px;
+  right: -6px;
   height: 32px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 6px;
   list-style: none;
   background: var(--edge-surface);
   pointer-events: auto;
-  will-change: transform;
+  box-shadow: 0 -1px var(--edge-surface);
 }
 
 /* Против щели между слотами при дробной прокрутке: фон выступает на 1px только вверх. Там он лежит под родителем
    (z-index ниже) и виден лишь в самой щели; выступ вниз разрывал бы направляющие линии следующего слота. */
-.sticky-slot { box-shadow: 0 -1px var(--edge-surface); }
 
 /* Своей тени у прикреплённых папок нет: тень списка (05-sidebar.css) в «дереве» начинается прямо под ними
    (--sticky-h из StickyFolders) — со скруглёнными верхними углами, переходящими в боковые тени без излома. */
@@ -91,7 +90,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  will-change: transform;
 }
 
 .drag-line {
@@ -118,13 +116,21 @@
   display: grid;
   grid-template-rows: 1fr;
   margin-bottom: 2px;
+
+  --item-gap: 2px;
 }
 
 .track-clip { min-width: 0; min-height: 0; }
 
 /* Дерево папок: строка папки той же высоты, что строка файла (окно списка считает по ROW). */
 .folder-item { display: grid; grid-template-rows: 1fr; --item-gap: 0px; }
-.folder-row { display: flex; align-items: center; height: 32px; min-width: 0; }
+.folder-row {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  min-width: 0;
+  position: relative;
+}
 .folder-toggle,
 .folder-close {
   display: flex;
@@ -135,7 +141,19 @@
   color: var(--text-2);
 }
 /* Слева 10px (4px margin вне подсветки и 6px padding внутри), как у кнопок «Новый» и «Поиск»: шеврон папки на одной вертикали с их иконками, имя — с их подписью. */
-.folder-toggle { flex: 1; gap: var(--sp-2); height: 30px; min-width: 0; margin-left: 4px; padding: 0 var(--sp-2) 0 6px; text-align: left; }
+.folder-toggle {
+  flex: 1;
+  gap: var(--sp-2);
+  height: 30px;
+  min-width: 0;
+  margin-left: 4px;
+  padding: 0 var(--sp-2) 0 6px;
+  text-align: left;
+  transition:
+    padding-right 180ms var(--ease-panel) 70ms,
+    background-color 140ms var(--ease-std),
+    color 140ms var(--ease-std);
+}
 .folder-toggle:hover,
 .folder-close:hover { background: var(--fill-1); color: var(--text); }
 .folder-toggle svg,
@@ -182,16 +200,19 @@
    а у каждого сегмента своё контекстное меню (путь и имя этой папки). Левый край блока сдвинут на 4px,
    чтобы текст остался на месте (отступы сегмента задаются настоящим padding, отрицательные margin обрезались бы
    краем overflow у FadeText). */
-.folder-name.compact { margin-left: -4px; line-height: 22px; }
+.folder-name.compact {
+  margin-left: -4px;
+  line-height: 22px;
+  color: var(--text-2);
+}
 .folder-seg {
   display: inline-block;
   padding: 0 4px;
   border-radius: var(--r-sm);
+  transition: color 140ms var(--ease-std);
 }
 .folder-sep { color: var(--faint); font-weight: var(--fw-regular); }
 /* В цепочке при наведении светлеет только имя под курсором, а не вся строка. */
-.folder-name.compact { color: var(--text-2); }
-.folder-seg { transition: color 140ms var(--ease-std); }
 .folder-seg:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .folder-seg[data-picked] { background: var(--accent); color: var(--on-accent); }
 /* Действия строки папки: поверх правого края, видны при наведении, фокусе внутри строки и пока открыто меню.
@@ -200,7 +221,6 @@
             со ступенькой 30 мс после небольшой паузы 40 мс (чтобы при быстром проводе курсора по строкам не мигало);
      уход:  кнопки гаснут вместе и быстро (110 мс), имя возвращается, счётчик появляется последним.
    Всё идёт свойствами opacity, translate и scale: контейнер кнопок не двигается целиком, как раньше. */
-.folder-row { position: relative; }
 .folder-actions {
   position: absolute;
   top: 0;
@@ -240,12 +260,6 @@
     scale 240ms var(--ease-panel) var(--enter-delay, 0ms);
 }
 /* Имя освобождает место под кнопки (на уходе чуть позже кнопок), счётчик уступает им место. */
-.folder-toggle {
-  transition:
-    padding-right 180ms var(--ease-panel) 70ms,
-    background-color 140ms var(--ease-std),
-    color 140ms var(--ease-std);
-}
 .folder-row:is(:hover, :focus-within) .folder-toggle,
 .folder-row:has(.folder-actions [data-state="open"]) .folder-toggle {
   padding-right: var(--folder-actions-w, 0);
@@ -309,7 +323,6 @@
 /* ── Появление и скрытие строк ──
    Спокойно и коротко: высота и отступ сворачиваются (grid 1fr ↔ 0fr) вместе с прозрачностью, без сдвигов,
    каскада и задержек. Скрытие чуть быстрее появления; 160 мс укладываются в TRACK_MS (200) в TrackSidebar. */
-.track-item { --item-gap: 2px; }
 
 .track-item.track-in,
 .folder-item.track-in {
@@ -444,6 +457,10 @@
   padding: 0 8px 0 3px;
   color: var(--text);
   border-radius: calc(var(--r-sm) + 3px);
+
+  --press-scale: 1;
+  --press-shift: 0px;
+  transition: background-color 160ms var(--ease-std), color 160ms var(--ease-std);
 }
 
 .track-row * { -webkit-user-drag: none; }
@@ -456,13 +473,12 @@
 /* Состояния строки (наведение, выбор) переключаются плавно. Эффект нажатия (scale и сдвиг на 1px) для строк отключён:
    пока строка смещается, браузер выносит её на отдельный слой и текст перерисовывается в оттенках серого,
    из-за чего буквы «разъезжаются» и выглядят мыльными. Нажатие обозначает фон. */
-.track-row {
-  --press-scale: 1;
-  --press-shift: 0px;
-  transition: background-color 160ms var(--ease-std), color 160ms var(--ease-std);
-}
 
-.track-row .thumb { transition: background-color 160ms var(--ease-std), color 160ms var(--ease-std), border-color 160ms var(--ease-std); }
+.track-row .thumb {
+  transition: background-color 160ms var(--ease-std), color 160ms var(--ease-std), border-color 160ms var(--ease-std);
+  width: 24px;
+  height: 24px;
+}
 .track-row .track-sub,
 .track-row .dirty,
 .track-row .badge { transition: color 160ms var(--ease-std), background-color 160ms var(--ease-std), border-color 160ms var(--ease-std); }
@@ -480,8 +496,6 @@
   overflow: hidden;
   border-radius: var(--r-sm);
 }
-
-.track-row .thumb { width: 24px; height: 24px; }
 
 .track-row.selected .thumb { background: var(--on-accent-fill); color: var(--on-accent); }
 

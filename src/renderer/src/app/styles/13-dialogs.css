@@ -25,21 +25,14 @@
   background: var(--cmd-glass-bg);
   -webkit-backdrop-filter: var(--cmd-glass-blur);
   backdrop-filter: var(--cmd-glass-blur);
-}
-
-:is(
-  [data-slot="dialog-content"].cover-dialog,
-  [data-slot="dialog-content"].ask-dialog
-) { background: var(--surface); }
-
-[data-slot="dialog-content"].command-glass {
-  inset: 50% auto auto 50%;
+  /* Без translate(-50%): при дробном масштабе он даёт полпикселя и мыльный текст (как у .ask-dialog). */
+  inset: 0;
   width: min(640px, calc(100% - 32px));
   max-width: min(640px, calc(100% - 32px));
   max-height: min(560px, calc(100vh - 48px));
-  height: auto;
-  margin: 0;
-  translate: -50% -50%;
+  height: fit-content;
+  margin: auto;
+  translate: none;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -47,6 +40,11 @@
 
   --cmd-solid: var(--surface);
 }
+
+:is(
+  [data-slot="dialog-content"].cover-dialog,
+  [data-slot="dialog-content"].ask-dialog
+) { background: var(--surface); }
 
 [data-slot="dialog-content"].command-glass[data-state="open"] {
   animation: cmd-in 180ms var(--ease) both;
@@ -181,7 +179,11 @@
 }
 
 .command-glass .cmd-vrows,
-.command-glass .cmd-vcmds { top: 32px; }
+.command-glass .cmd-vcmds {
+  top: 32px;
+  display: flex;
+  flex-direction: column;
+}
 
 /* Заголовок секции прилипает к верху списка, пока секция видна; следующий его выталкивает. */
 .command-glass .cmd-vhead {
@@ -197,12 +199,6 @@
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--muted);
-}
-
-.command-glass .cmd-vrows,
-.command-glass .cmd-vcmds {
-  display: flex;
-  flex-direction: column;
 }
 
 .command-glass .cmd-row {
@@ -521,14 +517,14 @@
 .dialog-foot { justify-content: flex-end; border-top: 1px solid var(--line); }
 
 [data-slot="dialog-content"].cover-dialog {
-  top: 50%;
-  left: 50%;
+  inset: 0;
+  height: fit-content;
   width: min(440px, calc(100% - 32px));
   max-width: min(440px, calc(100% - 32px));
-  margin: 0;
+  margin: auto;
   padding: 0;
   gap: 0;
-  translate: -50% -50%;
+  translate: none;
   overflow: hidden;
 }
 

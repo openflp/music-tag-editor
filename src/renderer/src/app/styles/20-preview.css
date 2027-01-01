@@ -238,7 +238,17 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .track-head.with-toolbar .head-copy { flex: none; width: 100%; }
 .track-head.with-toolbar .head-actions .icon-btn { width: 24px; height: 24px; }
 .track-head.with-toolbar .head-actions svg { width: 16px; height: 16px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; font-size: var(--fs-sm); color: inherit; border-radius: var(--r-btn); }
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+  color: inherit;
+  border-radius: var(--r-btn);
+  white-space: nowrap;
+}
 .tool-btn:hover:enabled { background: var(--fill-1); }
 .tool-btn.accent { color: var(--on-accent); background: var(--accent); }
 .tool-btn.accent:hover:enabled { background: var(--accent-hover); }
@@ -255,12 +265,9 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 .editor .stage .info-pane .info-scroll .cmd-edge.top { background: linear-gradient(var(--edge-shade), transparent); }
 .editor .stage .info-pane > :not(.info-scroll) { padding-inline: 11px; }
 .toolbar-slot { display: flex; align-items: center; gap: 2px; flex: 1 1 0; min-width: 24px; flex-wrap: nowrap; overflow: clip; overflow-clip-margin: 2px; }
-.track-head.with-toolbar .head-actions > .tool-sep,
 .track-head.with-toolbar .head-actions > .hint-host { flex: none; }
-.tool-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--line); }
 .track-head.with-toolbar .head-actions > *, .toolbar-slot > * { flex: none; }
 .track-head.with-toolbar .head-spacer { flex: 0 0 0; }
-.tool-btn { white-space: nowrap; }
 /* Строки таблиц не выезжают за край в узком окне */
 .tag-grid .form-row > * { min-width: 0; }
 /* Плавные переходы состояний кнопок toolbar: наведение, доступность, акцент */
@@ -273,25 +280,20 @@ input[data-fade-r="true"][data-fade-l] { --ir: 20px; }
 /* Пока тянут разделитель панели, курсор остаётся col-resize везде, даже когда сам разделитель скрылся вместе с боковой панелью. */
 html.col-resizing,
 html.col-resizing * {
+  /* stylelint-disable-next-line declaration-no-important -- курсор перетаскивания перекрывает курсоры всех элементов */
   cursor: col-resize !important;
   user-select: none;
 }
 
-/* Тулбар редактора при сжатии панелями: сначала убираются подписи, затем разделители, в крайнем случае перенос. */
+/* Тулбар редактора при сжатии панелями: сначала убираются подписи, в крайнем случае перенос. */
 .editor { min-width: 240px; }
 
 /* Правая панель уступает место редактору. */
 
 /* Слот занимает всё свободное место между историей и правой группой; его ширину и измеряет ToolbarActions. */
 .track-head.with-toolbar .head-actions > .toolbar-slot { flex: 1 1 0; }
-/* Вкладка «Экспорт» без действий: слот пуст, разделитель перед ним не нужен. */
-.head-actions > .tool-sep:has(+ .toolbar-slot:empty) { display: none; }
 
 @container editor (max-width: 560px) {
   .head-actions .tool-btn > span { display: none; }
   .head-actions .tool-btn { padding-inline: 5px; }
-}
-
-@container editor (max-width: 420px) {
-  .head-actions .tool-sep { display: none; }
 }

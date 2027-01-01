@@ -123,7 +123,7 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
         <Hint label={actionLabel} side="top" pass>
           <button
             type="button"
-            className="recent-action"
+            className="recent-action x-round"
             data-pinned={row.pinned}
             aria-label={`${actionLabel}: ${row.name}`}
             disabled={out}

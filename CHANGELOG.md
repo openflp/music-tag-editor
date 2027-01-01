@@ -6,6 +6,39 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2027-01-01
+
+### Added
+
+- Find on page in the editor (`Ctrl+F`).
+- A folder can be dragged from the sidebar out of the window, together with its subfolders.
+
+### Changed
+
+- A new version is announced by a card in the bottom left corner instead of a toast: picture, release name and an expandable description with links.
+- Smaller title bar buttons; the menu button is aligned with the sidebar icons.
+- Narrower side padding in the sidebar.
+- The separator after undo/redo in the editor toolbar is removed.
+- Close (X) buttons are round everywhere except the Settings window.
+- Theme switching is a cross-fade instead of an expanding circle.
+- The zoom bubble appears at the bottom of the editor.
+- Changing the interface scale no longer changes the window size or its minimum size.
+- Wider drop-down lists in Settings.
+- The workspace folder row can be closed.
+- Converted files no longer keep chapters.
+- Updated dependencies, including `electron-store` 8 → 12, `vitest` 4 → 5 and `@fontsource/inter` 5 → 6.
+
+### Fixed
+
+- Windows: the application icon in the Explorer context menu (`icon.ico` now stores small sizes as BMP).
+- At fractional interface scales: dialog and recent-folder button positioning, title bar and list offsets are snapped to physical pixels.
+- Title bar buttons moving by a pixel after the press animation.
+- Find bar and zoom bubble appearance animations.
+- The workspace folder row could not be handled while files were loading.
+- CSS linter warnings.
+- Text moving vertically when the interface font is changed.
+- Blurry text and lines in the sidebar track list.
+
 ## [0.1.3] - 2026-12-27
 
 ### Changed

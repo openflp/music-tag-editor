@@ -8,7 +8,7 @@ import { useI18n } from '@/shared/i18n'
 import { AboutHost, SettingsHost } from './titlebar-dialogs'
 import { FileHistoryNav, LayoutButton, PlayerToggle, SettingsButton, SidebarToggle, SidebarViewSwitch } from './titlebar-buttons'
 import { IconMenu } from './titlebar-menus'
-import { TITLE_HOST_ID, useCalmTitlebar, useStableOverlay, useTitleAnchor } from './titlebar-layout'
+import { TITLE_HOST_ID, useCalmTitlebar, useMenuAlign, useStableOverlay, useTitleAnchor } from './titlebar-layout'
 import { TitlebarHost } from './titlebar-host'
 import { ZoomBubble } from './zoom-bubble'
 import { syncZoomVar } from '@/features/settings/zoom'
@@ -82,6 +82,7 @@ export function TitleBar({
   useStableOverlay()
   useCalmTitlebar()
   useTitleAnchor()
+  useMenuAlign()
   useElevatedNotice()
   useSafeModeNotice()
   useLaunchPaths()

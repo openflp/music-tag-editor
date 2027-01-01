@@ -1,0 +1,102 @@
+/* Метрики системных шрифтов приведены к Inter, чтобы при смене шрифта текст не смещался по вертикали:
+   общая высота 121 %, а ascent − descent равен высоте прописных, то есть прописные стоят по центру строки.
+   Если шрифта в системе нет (Linux, macOS), берётся следующий из списка в shared/lib/font.ts. */
+
+@font-face {
+  font-family: "MTE Segoe";
+  font-weight: 400 500;
+  src: local("Segoe UI");
+  ascent-override: 95.50%;
+  descent-override: 25.50%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Segoe";
+  font-weight: 600;
+  src: local("Segoe UI Semibold");
+  ascent-override: 95.50%;
+  descent-override: 25.50%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Segoe";
+  font-weight: 700 900;
+  src: local("Segoe UI Bold");
+  ascent-override: 95.50%;
+  descent-override: 25.50%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Arial";
+  font-weight: 400 500;
+  src: local("Arial");
+  ascent-override: 96.30%;
+  descent-override: 24.70%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Arial";
+  font-weight: 600 900;
+  src: local("Arial Bold");
+  ascent-override: 96.30%;
+  descent-override: 24.70%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Verdana";
+  font-weight: 400 500;
+  src: local("Verdana");
+  ascent-override: 96.85%;
+  descent-override: 24.15%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Verdana";
+  font-weight: 600 900;
+  src: local("Verdana Bold");
+  ascent-override: 96.85%;
+  descent-override: 24.15%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Tahoma";
+  font-weight: 400 500;
+  src: local("Tahoma");
+  ascent-override: 96.85%;
+  descent-override: 24.15%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Tahoma";
+  font-weight: 600 900;
+  src: local("Tahoma Bold");
+  ascent-override: 96.85%;
+  descent-override: 24.15%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Georgia";
+  font-weight: 400 500;
+  src: local("Georgia");
+  ascent-override: 95.15%;
+  descent-override: 25.85%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "MTE Georgia";
+  font-weight: 600 900;
+  src: local("Georgia Bold");
+  ascent-override: 95.15%;
+  descent-override: 25.85%;
+  line-gap-override: 0%;
+}

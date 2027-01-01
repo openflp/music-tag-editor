@@ -45,11 +45,9 @@ export interface UndoSnap {
 }
 
 export interface Toast {
-  kind: 'ok' | 'err' | 'update'
+  kind: 'ok' | 'err'
   text: string
   id?: number
-  /** Тег релиза: у тоста обновления открывает страницу этой версии. */
-  tag?: string
 }
 
 /** «current» — выбранные файлы, «all» — все файлы группы */

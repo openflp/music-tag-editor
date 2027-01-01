@@ -24,8 +24,8 @@ interface StoreLike<T> {
   set<K extends keyof T>(key: K, value: T[K]): void
 }
 
-const require = createRequire(import.meta.url)
-const Store = require('electron-store') as new (options?: { name?: string; cwd?: string; defaults?: Persisted; clearInvalidConfig?: boolean }) => StoreLike<Persisted>
+const nodeRequire = createRequire(import.meta.url)
+type StoreClass = new (options?: { name?: string; cwd?: string; defaults?: Persisted; clearInvalidConfig?: boolean }) => StoreLike<Persisted>
 
 let store: StoreLike<Persisted> | null = null
 
@@ -46,6 +46,9 @@ function backupBrokenConfig(file: string): void {
 function getStore(): StoreLike<Persisted> {
   if (!store) {
     backupBrokenConfig(join(app.getPath('userData'), 'music-tag-editor.json'))
+    // electron-store с версии 9 — ESM: nodeRequire возвращает объект модуля, класс лежит в default.
+    // Загрузка здесь, а не при импорте файла: тестам без Electron пакет не нужен.
+    const Store = (nodeRequire('electron-store') as { default: StoreClass }).default
     store = new Store({
       name: 'music-tag-editor',
       cwd: app.getPath('userData'),

@@ -19,8 +19,8 @@ import { EXTRA_TAGS, type ExtraField } from '@shared/extra-tags'
 import { describeMedia } from './file-facts'
 import { InputError } from './paths'
 
-const require = createRequire(import.meta.url)
-const { ByteVector: Bytes, File, Picture, PictureType, TagTypes } = require('node-taglib-sharp') as typeof import('node-taglib-sharp')
+const nodeRequire = createRequire(import.meta.url)
+const { ByteVector: Bytes, File, Picture, PictureType, TagTypes } = nodeRequire('node-taglib-sharp') as typeof import('node-taglib-sharp')
 
 function numOrNull(value: number | undefined): number | null {
   if (!value || value <= 0) return null

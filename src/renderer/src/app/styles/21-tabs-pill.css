@@ -80,11 +80,11 @@
   gap: 2px;
   min-height: 0;
   overflow: hidden;
+  padding-left: 4px;
 }
 
 /* Плоский список: слева кнопки списка (их иконки на одной вертикали с иконками «Новый» и «Поиск»: 4 + 6 = 10px),
    справа индикатор чтения. */
-.view-tools { padding-left: 4px; }
 .view-tools .list-head-label { flex: 1; justify-content: flex-end; padding-right: 10px; }
 
 .view-switch {

@@ -7,6 +7,7 @@ import { useEditor, dirtyFolders } from '@/features/editor/model/store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Hint } from '@/components/ui/tooltip'
+import { snapPx } from '@/shared/lib/snap'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { fileHeight, fileRange, offsetsOf, readSaveMetrics } from './save-layout'
 import { saveItems, type SaveItem } from './save-tree'
@@ -58,7 +59,7 @@ function SaveActions({ revertLabel, skipLabel, canRevert, disabled, onRevert, on
         </button>
       </Hint>
       <Hint label={skipLabel} side="top" align="end" pass>
-        <button type="button" className="icon-btn save-act" aria-label={skipLabel} disabled={disabled} onClick={onSkip}>
+        <button type="button" className="icon-btn save-act x-round" aria-label={skipLabel} disabled={disabled} onClick={onSkip}>
           <CloseIcon />
         </button>
       </Hint>
@@ -236,7 +237,7 @@ function SaveDialog() {
     if (canvasRef.current) canvasRef.current.style.height = `${layout[layout.length - 1] ?? 0}px`
   }, [layout])
   useLayoutEffect(() => {
-    if (windowRef.current) windowRef.current.style.transform = `translateY(${layout[range.start] ?? 0}px)`
+    if (windowRef.current) windowRef.current.style.transform = `translateY(${snapPx(layout[range.start] ?? 0)}px)`
   }, [layout, range.start])
   // Новый поиск или новое превью — список с начала.
   useLayoutEffect(() => {

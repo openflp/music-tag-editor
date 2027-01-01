@@ -61,10 +61,10 @@ function Action({ icon, label, hint, onClick, disabled, primary }: { icon: React
   )
 }
 
-function IconAction({ icon, hint, onClick, disabled }: { icon: ReactNode; hint: string; onClick: () => void; disabled?: boolean }) {
+function IconAction({ icon, hint, onClick, disabled, round }: { icon: ReactNode; hint: string; onClick: () => void; disabled?: boolean; round?: boolean }) {
   return (
     <Hint label={hint} side="top">
-      <button type="button" className="icon-btn" aria-label={hint} disabled={disabled} onClick={onClick}>{icon}</button>
+      <button type="button" className={round ? 'icon-btn x-round' : 'icon-btn'} aria-label={hint} disabled={disabled} onClick={onClick}>{icon}</button>
     </Hint>
   )
 }
@@ -311,7 +311,7 @@ export function ExportPane({ disabled }: { disabled: boolean }) {
               }} />
             </div>
             <IconAction icon={<CheckIcon />} hint={taken ? pack.uiThisNameIsTaken : pack.uiDone} disabled={!typed || taken} onClick={submitName} />
-            <IconAction icon={<CloseIcon />} hint={pack.uiCancel} onClick={closeName} />
+            <IconAction round icon={<CloseIcon />} hint={pack.uiCancel} onClick={closeName} />
           </Row>
         )}
         <Row label={pack.mask}>

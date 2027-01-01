@@ -49,6 +49,7 @@ export interface MusicApi {
   openRepository: () => Promise<void>
   openReleases: () => Promise<void>
   openRelease: (tag: string) => Promise<void>
+  openLink: (url: string) => Promise<void>
   appVersion: () => Promise<string>
   checkUpdates: () => Promise<{ current: string; versions: ReleaseInfo[] }>
   openIssues: (details: string) => Promise<void>

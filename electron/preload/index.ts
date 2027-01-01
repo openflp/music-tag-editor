@@ -92,6 +92,7 @@ const api = {
   openRepository: (): Promise<void> => ipcRenderer.invoke(IPC.openRepository, REPOSITORY_URL),
   openReleases: (): Promise<void> => ipcRenderer.invoke(IPC.openReleases, RELEASES_URL),
   openRelease: (tag: string): Promise<void> => ipcRenderer.invoke(IPC.openRelease, tag),
+  openLink: (url: string): Promise<void> => ipcRenderer.invoke(IPC.openLink, url),
   appVersion: (): Promise<string> => ipcRenderer.invoke(IPC.appVersion),
   checkUpdates: (): Promise<{ current: string; versions: ReleaseInfo[] }> => ipcRenderer.invoke(IPC.checkUpdates),
   openIssues: (details: string): Promise<void> => ipcRenderer.invoke(IPC.openIssues, details),

@@ -1,4 +1,4 @@
-/* Смена темы: новый снимок окна раскрывается кругом от места клика (shared/lib/theme.ts). */
+/* Смена темы: новый снимок окна плавно проявляется поверх старого (shared/lib/theme.ts). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -6,7 +6,7 @@
 }
 
 ::view-transition-new(root) {
-  animation: theme-reveal 480ms var(--ease-std) both;
+  animation: theme-fade 320ms ease-in-out both;
 }
 
 /* Собственные переходы цвета на это время выключены: иначе в снимок попал бы промежуточный цвет. */
@@ -17,7 +17,6 @@
   transition: none !important;
 }
 
-@keyframes theme-reveal {
-  from { clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 50%)); }
-  to { clip-path: circle(var(--theme-r, 150%) at var(--theme-x, 50%) var(--theme-y, 50%)); }
+@keyframes theme-fade {
+  from { opacity: 0; }
 }

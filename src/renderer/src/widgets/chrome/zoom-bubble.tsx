@@ -51,6 +51,7 @@ export function ZoomBubble() {
       <button type="button" className="zoom-step" aria-label={pack.zoomIn} disabled={scale >= (UI_SCALES.at(-1) ?? 100)} onClick={() => stepZoom(1)}>+</button>
       <button type="button" className="zoom-reset" disabled={scale === 100} onClick={resetZoom}>{pack.zoomResetShort}</button>
     </div>,
-    document.body
+    // внутри редактора: так окошко центрируется по нему, а не по всему окну
+    document.querySelector('.editor') ?? document.body
   )
 }
