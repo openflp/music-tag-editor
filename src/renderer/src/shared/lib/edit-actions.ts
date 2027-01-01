@@ -15,6 +15,8 @@ export type EditActions = {
   canPaste: boolean
   canRemove: boolean
   canSelectAll: boolean
+  /** Текст нельзя менять: в меню только «Копировать» и «Выделить всё». */
+  readOnly?: boolean
 }
 
 const TEXT = new Set(['text', 'search', 'url', 'tel', 'password', 'email', 'number'])
@@ -81,6 +83,7 @@ function inputActions(el: HTMLInputElement | HTMLTextAreaElement): EditActions {
     el.setSelectionRange(start, end, direction)
   }
   return {
+    readOnly,
     canUndo: !readOnly && canUndoHistory(history),
     canRedo: !readOnly && canRedoHistory(history),
     canCut: picked && !readOnly && !secret,
@@ -146,6 +149,38 @@ function richActions(el: HTMLElement): EditActions {
   }
 }
 
+/** Нередактируемый текст (журнал): копируется то, что было выделено в момент вызова меню. */
+function staticActions(el: HTMLElement): EditActions {
+  const selection = window.getSelection()
+  const range = selection && !selection.isCollapsed && el.contains(selection.anchorNode) && el.contains(selection.focusNode)
+    ? selection.getRangeAt(0).cloneRange()
+    : null
+  const select = (next: Range) => {
+    el.focus({ preventScroll: true })
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(next)
+  }
+  const none = () => {}
+  return {
+    readOnly: true,
+    undo: none, redo: none, cut: none, paste: none, remove: none,
+    canUndo: false, canRedo: false, canCut: false, canPaste: false, canRemove: false,
+    canCopy: range !== null,
+    canSelectAll: (el.textContent ?? '').length > 0,
+    copy: () => {
+      if (!range) return
+      select(range)
+      command('copy')
+    },
+    selectAll: () => {
+      const all = document.createRange()
+      all.selectNodeContents(el)
+      select(all)
+      requestAnimationFrame(() => select(all))
+    }
+  }
+}
+
 export type EditHit = { actions: EditActions; field: HTMLElement }
 
 export function editHitFrom(target: EventTarget | null): EditHit | null {
@@ -164,5 +199,7 @@ export function editHitFrom(target: EventTarget | null): EditHit | null {
   }
   if (field) return field.disabled ? null : { actions: inputActions(field), field }
   if (rich) return { actions: richActions(rich), field: rich }
+  const plain = target instanceof Node ? (target instanceof Element ? target : target.parentElement)?.closest<HTMLElement>('[data-readonly-text]') : null
+  if (plain) return { actions: staticActions(plain), field: plain }
   return null
 }

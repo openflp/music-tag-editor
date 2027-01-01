@@ -111,7 +111,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
   if (id === 'writing') return [pack.settingsWriting, pack.settingsConfirmWrite, pack.settingsConfirmReset, pack.settingsConfirmClear, pack.settingsConfirmClose, pack.settingsBackup]
   if (id === 'playback') return [pack.settingsPlayback, pack.settingsThrottle, pack.settingsSmooth, pack.settingsRememberVolume]
   if (id === 'export') return ['Экспорт', 'Export', 'ZIP', 'Шаблоны', 'Templates', 'M3U8', 'CSV', ...extra]
-  if (id === 'logs') return [pack.settingsLogs, pack.logsRefresh, pack.logsCopy, pack.openLogs]
+  if (id === 'logs') return [pack.settingsLogs, pack.logsRefresh, pack.logsCopy, pack.openLogs, pack.logsSearch]
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,

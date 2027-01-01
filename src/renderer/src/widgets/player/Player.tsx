@@ -348,6 +348,12 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
       end: () => {
         // Пока пользователь держит ползунок, конец трека не переключает файл: решит applySeek.
         if (seekingRef.current) return
+        // Паузу нажали, а трек успел доиграть во время затухания: повтор и следующий файл не запускаем.
+        if (!playingRef.current) {
+          positionRef.current = totalRef.current
+          paintRef.current(totalRef.current, totalRef.current)
+          return
+        }
         if (repeat === 'one') {
           restart()
           return

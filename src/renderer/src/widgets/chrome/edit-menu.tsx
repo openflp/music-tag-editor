@@ -110,13 +110,21 @@ export function EditMenu() {
           run?.()
         }}
       >
-        <Item label={pack.undo} shortcut={formatChord(shortcutOf('undo'))} icon={<UndoIcon />} disabled={!actions?.canUndo} onSelect={later(actions ? () => actions.undo() : undefined)} />
-        <Item label={pack.redo} shortcut={formatChord(shortcutOf('redo'))} icon={<RedoIcon />} disabled={!actions?.canRedo} onSelect={later(actions ? () => actions.redo() : undefined)} />
-        <DropdownMenuSeparator />
-        <Item label={pack.cut} shortcut={formatChord('Ctrl+X')} icon={<CutIcon />} disabled={!actions?.canCut} onSelect={later(actions ? () => actions.cut() : undefined)} />
+        {actions?.readOnly ? null : (
+          <>
+            <Item label={pack.undo} shortcut={formatChord(shortcutOf('undo'))} icon={<UndoIcon />} disabled={!actions?.canUndo} onSelect={later(actions ? () => actions.undo() : undefined)} />
+            <Item label={pack.redo} shortcut={formatChord(shortcutOf('redo'))} icon={<RedoIcon />} disabled={!actions?.canRedo} onSelect={later(actions ? () => actions.redo() : undefined)} />
+            <DropdownMenuSeparator />
+            <Item label={pack.cut} shortcut={formatChord('Ctrl+X')} icon={<CutIcon />} disabled={!actions?.canCut} onSelect={later(actions ? () => actions.cut() : undefined)} />
+          </>
+        )}
         <Item label={pack.clipboardCopy} shortcut={formatChord('Ctrl+C')} icon={<CopyIcon />} disabled={!actions?.canCopy} onSelect={later(actions ? () => actions.copy() : undefined)} />
-        <Item label={pack.paste} shortcut={formatChord('Ctrl+V')} icon={<PasteIcon />} disabled={!actions?.canPaste} onSelect={later(actions ? () => actions.paste() : undefined)} />
-        <Item label={pack.remove} shortcut={isMac ? '⌦' : 'Del'} icon={<TrashIcon />} disabled={!actions?.canRemove} onSelect={later(actions ? () => actions.remove() : undefined)} />
+        {actions?.readOnly ? null : (
+          <>
+            <Item label={pack.paste} shortcut={formatChord('Ctrl+V')} icon={<PasteIcon />} disabled={!actions?.canPaste} onSelect={later(actions ? () => actions.paste() : undefined)} />
+            <Item label={pack.remove} shortcut={isMac ? '⌦' : 'Del'} icon={<TrashIcon />} disabled={!actions?.canRemove} onSelect={later(actions ? () => actions.remove() : undefined)} />
+          </>
+        )}
         <DropdownMenuSeparator />
         <Item
           label={pack.selectAll}

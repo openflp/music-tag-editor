@@ -1,7 +1,8 @@
 /* Журнал в настройках: панель кнопок, поле на всю высоту страницы, номера строк и подсветка. */
 .st-logs { height: 100%; gap: var(--sp-3); }
 
-.st-logs-bar { display: flex; flex: none; justify-content: flex-end; }
+.st-logs-bar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.st-logs-bar .st-search { flex: 1; min-width: 0; margin: 0; }
 
 /* Кнопки как в toolbar редактора: пилюля со скользящей подсветкой. */
 .st-logs-bar .toolbar-group .icon-btn { position: relative; z-index: 1; width: 28px; height: 24px; border-radius: var(--r-btn); background: transparent; color: var(--muted); transition: color 200ms var(--ease-std), scale 160ms var(--ease-panel); }
@@ -9,10 +10,20 @@
 .st-logs-bar .toolbar-group .icon-btn:not(:disabled):active { scale: 0.92; }
 .st-logs-bar .toolbar-group .icon-btn:disabled { opacity: 0.4; pointer-events: none; }
 
+.st-log-box {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 8rem; /* в очень низком окне прокручивается вся страница */
+}
+
+/* свой ползунок поверх текста, системный скрыт */
+.st-log-box > .cmd-rail-y { top: 2px; right: 2px; bottom: 2px; }
+.st-log::-webkit-scrollbar { display: none; }
+
 .st-log {
   flex: 1;
-  min-height: 8rem; /* в очень низком окне прокручивается вся страница */
-  padding: var(--sp-3) 0;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line);
@@ -22,7 +33,6 @@
   line-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  counter-reset: log-line;
   user-select: text;
 }
 
@@ -30,10 +40,10 @@
 
 .st-log-empty { padding: 0 var(--sp-3); color: var(--muted); }
 
-.st-log-line { position: relative; padding: 0 var(--sp-3) 0 calc(5ch + var(--sp-3) * 2); counter-increment: log-line; }
+.st-log-line { position: relative; padding: 0 var(--sp-3) 0 calc(5ch + var(--sp-3) * 2); }
 
 .st-log-line::before {
-  content: counter(log-line);
+  content: attr(data-line);
   position: absolute;
   top: 0;
   bottom: 0;
