@@ -22,6 +22,11 @@ asarUnpack:
   # koffi: native module for Windows efficiency mode.
   - "**/node_modules/@koromix/**"
 npmRebuild: false
+# Update feed: latest*.yml next to the installers and app-update.yml inside the app. Uploading is done by CI, not by electron-builder.
+publish:
+  provider: github
+  owner: openflp
+  repo: music-tag-editor
 win:
   icon: src/renderer/public/icon.ico
   # The Explorer context menu entries point to this file (build/installer.nsh), not to an icon resource inside the exe.
@@ -30,7 +35,7 @@ win:
       to: icon.ico
   target:
     - nsis
-  artifactName: ${productName}-${version}-win-${arch}.${ext}
+  artifactName: Music-Tag-Editor-${version}-win-${arch}.${ext}
 nsis:
   oneClick: false
   perMachine: false
@@ -47,7 +52,7 @@ mac:
   # signature it blocks the Electron frameworks from loading.
   identity: "-"
   hardenedRuntime: false
-  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+  artifactName: Music-Tag-Editor-${version}-mac-${arch}.${ext}
 linux:
   # Набор размеров: одну картинку 1024x1024 многие окружения Linux не находят.
   icon: build/icons
@@ -58,7 +63,7 @@ linux:
     - AppImage
     - deb
   category: Audio
-  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+  artifactName: Music-Tag-Editor-${version}-linux-${arch}.${ext}
   maintainer: Music Tag Editor
 
 # Explicit dependencies: each list replaces the electron-builder defaults and is checked by CI in a clean container.

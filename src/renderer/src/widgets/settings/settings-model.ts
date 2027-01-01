@@ -113,6 +113,7 @@ export function sectionItems(id: SettingsSection, pack: Pack, extra: string[]): 
   if (id === 'updates') return [pack.settingsUpdates, pack.settingsUpdateCurrent, pack.settingsUpdateStartup, pack.settingsUpdateCheck, pack.settingsUpdateOpen]
   return [
     pack.settingsSystem,
+    pack.settingsCache,
     pack.settingsWindow,
     pack.settingsOnTop,
     pack.settingsRestore,

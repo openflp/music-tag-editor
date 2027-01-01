@@ -121,6 +121,8 @@ export interface EditorState {
   /** Запрошено «для всех»: правки переносятся только после подтверждения. */
   saveSpread: boolean
   closeAsk: boolean
+  /** Окно закрывают ради установки обновления: у вопроса свой текст. */
+  closeForUpdate: boolean
   reloadAsk: boolean
   clearAsk: boolean
   removeAsk: string[] | null
@@ -186,7 +188,7 @@ export interface EditorState {
   requestReset: (scope?: SaveScope) => void
   confirmReset: () => void
   dismissReset: () => void
-  requestClose: () => void
+  requestClose: (forUpdate?: boolean) => void
   requestReload: () => void
   confirmReload: () => void
   dismissReload: () => void

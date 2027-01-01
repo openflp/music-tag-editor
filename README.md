@@ -41,7 +41,7 @@ Drop a folder or a few files onto the window, edit the tags of one track or of t
 - Text operators and sequential numbering for bulk edits.
 - Interface in English and Russian, plus custom language packs loaded from JSON files.
 - Configurable keyboard shortcuts.
-- Optional update check against GitHub releases. Nothing is downloaded automatically.
+- Optional update check against GitHub releases. The Windows installer build and the AppImage can download and install an update when you ask; other packages link to the release page.
 - Windows installer with optional "Open with" entries in the Explorer context menu for audio files and folders.
 
 ### Supported formats
@@ -149,7 +149,7 @@ In a test with three tracks the application used about 10 MB less when idle and 
 
 ### Privacy and security
 
-- The application works offline. The only network request is the optional update check, which asks GitHub for the list of releases. Nothing is downloaded or installed automatically.
+- The application works offline. Network requests are made only for updates: checking the list of releases on GitHub and, after you press **Download**, downloading the new version. Nothing is downloaded or installed without your action.
 - The window runs with `contextIsolation` and `sandbox` enabled and `nodeIntegration` disabled, and the Content Security Policy does not allow inline scripts; inline styles are allowed because UI libraries need them.
 - All file paths and write jobs are validated in the main process before they are used.
 
@@ -226,7 +226,7 @@ Available scripts:
 
 Installers are written to the `release` directory. Build each platform on its own operating system.
 
-Pushing a `v*` tag runs the CI builds for Windows, macOS (Intel and Apple Silicon), Ubuntu, Debian, Fedora and Arch Linux and publishes a release. The `.rpm` and pacman packages are built with `npx electron-builder --linux rpm pacman --x64` after `npm run build`.
+Pushing a `v*` tag runs the CI builds for Windows, macOS (Intel and Apple Silicon), Ubuntu, Debian, Fedora and Arch Linux and creates a draft release, which is published manually. The `.rpm` and pacman packages are built with `npx electron-builder --linux rpm pacman --x64` after `npm run build`.
 
 ## Project structure
 

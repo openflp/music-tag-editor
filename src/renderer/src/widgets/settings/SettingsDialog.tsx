@@ -35,6 +35,7 @@ import { languagePacks, useI18n } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { FadeText } from '@/shared/ui/fade-text'
 import { HeadCloseIcon, ExpandIcon, RestoreIcon, SearchIcon, ShrinkIcon } from './settings-icons'
+import { ClearCacheRow } from './clear-cache-row'
 import { ExportPage } from './export-page'
 import { LanguagePage } from './language-page'
 import { OperatorsPage } from './operators-page'
@@ -494,6 +495,7 @@ export function SettingsDialog({ open, onClose, section: requested }: { open: bo
                             on={app.settings.lowMemory}
                             onChange={(next) => setAppSetting('lowMemory', next)}
                           />
+                          <ClearCacheRow />
                         </SettingsGroup>
                       </section>
                     ) : null}

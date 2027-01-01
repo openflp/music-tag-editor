@@ -1,10 +1,10 @@
-# Проверка стабильности перед релизом 0.1.4
+# Проверка стабильности перед релизом 0.2.0
 
 ## Состояние репозитория на 01.01.2027
 
-- Ветка `main`, последний коммит `593ce67` (27.12.2026), тег `v0.1.3`. Изменения 0.1.4 не закоммичены.
+- Ветка `main`, последний коммит `593ce67` (27.12.2026), тег `v0.1.3`. Изменения 0.2.0 не закоммичены.
 - Открыты 10 веток Dependabot; их версии уже перенесены в `package.json`.
-- Тесты, typecheck, линтер и сборка на финальном коде 0.1.4 не подтверждены.
+- Тесты, typecheck, линтер и сборка на финальном коде 0.2.0 не подтверждены.
 - В новых файлах есть `widgets/find-bar/`, `shared/lib/snap.ts`, `styles/26-find-bar.css`, `tests/folder-drag.test.ts`: не забыть `git add`.
 
 ## Что в этом релизе рискованно
@@ -34,7 +34,7 @@ npm run build
 ```
 
 - [ ] Все команды прошли без ошибок.
-- [ ] `package-lock.json` обновлён, версия в нём `0.1.4`.
+- [ ] `package-lock.json` обновлён, версия в нём `0.2.0`.
 
 ## 2. Запуск и данные
 
@@ -79,12 +79,70 @@ npm run dist:win
 - [ ] Открытие файла и папки из меню работает.
 - [ ] Удаление убирает пункты меню.
 
+## Проверка автообновления (тестовый репозиторий)
+
+Делать в отдельной копии проекта, эти правки не коммитить в основной репозиторий.
+
+1. Создать публичный репозиторий `<вы>/mte-update-test`.
+2. В копии заменить `openflp/music-tag-editor` на свой репозиторий в `shared/update.ts` и `shared/types.ts`, а `owner` и `repo` в `electron-builder.yml`.
+3. `npm ci; npm run dist:win`. Установить получившийся `.exe` (это «старая» версия 0.2.0).
+4. Поставить версию `0.2.1` (`npm version 0.2.1 --no-git-tag-version`), снова `npm run dist:win`.
+5. Опубликовать (не черновиком):
+
+```powershell
+gh release create v0.2.1 --repo <вы>/mte-update-test --title v0.2.1 --notes test release/Music-Tag-Editor-0.2.1-win-x64.exe release/Music-Tag-Editor-0.2.1-win-x64.exe.blockmap release/latest.yml
+```
+
+6. В установленной 0.2.0: «Настройки» → обновления → «Проверить» → «Скачать».
+
+- [ ] Прогресс идёт, «Отмена» работает, повторное скачивание проходит.
+- [ ] Обрыв сети показывает ошибку, «Повторить» помогает.
+- [ ] С несохранённой правкой «Остаться» отменяет установку; обычное закрытие после этого ничего не ставит.
+- [ ] «Перезапустить и обновить» открывает версию 0.2.1.
+- [ ] Настройки, пункты меню Проводника и ярлыки сохранились.
+- [ ] То же для установки «для всех пользователей» (появится запрос UAC).
+- [ ] AppImage: то же на Linux с `npm run dist:linux` и файлом `latest-linux.yml` (в релиз положить AppImage и deb).
+
 ## 7. Выпуск
 
 - [ ] Даты и записи в `CHANGELOG.md` и `CHANGELOG.ru.md` верны.
 - [ ] Коммит отправлен в `main`, CI зелёный на Linux, Windows и macOS.
-- [ ] Только после этого: `git tag v0.1.4; git push origin v0.1.4`.
-- [ ] Задание `package` прошло, установщики приложены к черновику релиза.
+- [ ] Только после этого: `git tag v0.2.0; git push origin v0.2.0`.
+- [ ] Задание `package` прошло, установщики, `latest.yml` и `latest-linux.yml` приложены к черновику релиза.
 - [ ] Windows-установщик из черновика проверен, релиз опубликован.
 
 Релиз не выпускать, если не прошёл любой пункт разделов 1–3.
+
+## 8. winget и AUR
+
+Один раз перед включением:
+
+- winget: первую версию отправить вручную после публикации релиза: `winget install wingetcreate`, затем `wingetcreate new https://github.com/openflp/music-tag-editor/releases/download/v0.2.0/Music-Tag-Editor-0.2.0-win-x64.exe`, идентификатор `OpenFLP.MusicTagEditor`. Дождаться принятия PR в `microsoft/winget-pkgs`.
+- winget: сделать форк `microsoft/winget-pkgs` в аккаунте `openflp`, создать классический токен с правами `public_repo` и `workflow`, добавить секрет `WINGET_TOKEN` и переменную `PUBLISH_WINGET` = `true`.
+- AUR: завести аккаунт, добавить в него публичный SSH-ключ; в репозитории добавить секреты `AUR_USERNAME`, `AUR_EMAIL`, `AUR_SSH_PRIVATE_KEY` и переменную `PUBLISH_AUR` = `true`. Проверить, что имя `music-tag-editor-bin` свободно. Первый пуш можно сделать тем же workflow.
+
+Дальше после публикации релиза всё уходит само.
+
+- [ ] Задания `Packages` прошли.
+- [ ] `winget install OpenFLP.MusicTagEditor` ставит новую версию (после принятия PR).
+- [ ] `yay -S music-tag-editor-bin`: приложение запускается из меню и командой `music-tag-editor`.
+
+## 9. APT-репозиторий (Ubuntu, Mint, Debian, Kali)
+
+Один раз перед включением:
+
+- Создать ключ только для репозитория: `gpg --quick-gen-key "Music Tag Editor APT" rsa4096 sign never`. Приватную часть (`gpg --armor --export-secret-keys "Music Tag Editor APT"`) положить в секрет `APT_GPG_PRIVATE_KEY`, пароль в `APT_GPG_PASSPHRASE`. Сохранить резервную копию: при потере ключа пользователям придётся добавлять новый.
+- Settings → Pages → Source: **GitHub Actions**. Репозиторий займёт весь сайт Pages.
+- Settings → Environments → `github-pages` → Deployment branches and tags: добавить правило для тегов `v*`, иначе деплой по релизу будет отклонён.
+- Добавить переменную `PUBLISH_APT` = `true`.
+
+Установка для пользователя:
+
+```bash
+sudo curl -fsSLo /usr/share/keyrings/music-tag-editor.gpg https://openflp.github.io/music-tag-editor/music-tag-editor.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/music-tag-editor.gpg] https://openflp.github.io/music-tag-editor stable main" | sudo tee /etc/apt/sources.list.d/music-tag-editor.list
+sudo apt update && sudo apt install music-tag-editor
+```
+
+- [ ] Задание `apt` прошло, команды выше работают на чистой системе.
+- [ ] После следующего релиза `apt upgrade` ставит новую версию.

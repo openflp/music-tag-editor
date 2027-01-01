@@ -40,8 +40,8 @@ for (const dir of ['.', 'docs']) {
   for (const file of readdirSync(dir)) {
     if (!file.endsWith('.ru.md')) continue
     const pair = join(dir, file.replace(/\.ru\.md$/, '.md'))
-    // эти два документа ведутся только на русском
-    if (['logic-chains.ru.md', 'release-checklist.ru.md'].includes(file)) continue
+    // эти документы ведутся только на русском
+    if (['auto-update-plan.ru.md', 'logic-chains.ru.md', 'release-checklist.ru.md'].includes(file)) continue
     if (!existsSync(pair)) errors.push(`${join(dir, file)}: нет английской версии ${pair}`)
   }
 }

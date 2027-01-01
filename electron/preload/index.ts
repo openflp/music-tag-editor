@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { initCustomTitlebar, launchLocale } from './titlebar'
 import type { StoredRhythm } from '@shared/analysis'
 import type { LanguagePack } from '@shared/language-pack'
-import type { ReleaseInfo } from '@shared/update'
+import type { ReleaseInfo, UpdateState } from '@shared/update'
 import {
   IPC,
   RELEASES_URL,
@@ -95,6 +95,18 @@ const api = {
   openLink: (url: string): Promise<void> => ipcRenderer.invoke(IPC.openLink, url),
   appVersion: (): Promise<string> => ipcRenderer.invoke(IPC.appVersion),
   checkUpdates: (): Promise<{ current: string; versions: ReleaseInfo[] }> => ipcRenderer.invoke(IPC.checkUpdates),
+  getUpdateState: (): Promise<UpdateState> => ipcRenderer.invoke(IPC.updateState),
+  downloadUpdate: (): Promise<void> => ipcRenderer.invoke(IPC.updateDownload),
+  cancelUpdate: (): Promise<void> => ipcRenderer.invoke(IPC.updateCancel),
+  openLogs: (): Promise<void> => ipcRenderer.invoke(IPC.openLogs),
+  cacheSize: (): Promise<number> => ipcRenderer.invoke(IPC.cacheSize),
+  clearCache: (): Promise<{ size: number; freed: number }> => ipcRenderer.invoke(IPC.cacheClear),
+  installUpdate: (): Promise<void> => ipcRenderer.invoke(IPC.updateInstall),
+  onUpdateState: (callback: (state: UpdateState) => void): (() => void) => {
+    const listener = (_event: unknown, state: UpdateState) => callback(state)
+    ipcRenderer.on(IPC.updateChanged, listener)
+    return () => ipcRenderer.removeListener(IPC.updateChanged, listener)
+  },
   openIssues: (details: string): Promise<void> => ipcRenderer.invoke(IPC.openIssues, details),
   reloadWindow: (): Promise<void> => ipcRenderer.invoke(IPC.reloadWindow),
   setFullScreen: (on: boolean): Promise<boolean> => ipcRenderer.invoke(IPC.setFullScreen, on),
@@ -113,6 +125,7 @@ const api = {
   loadLanguagePack: (): Promise<LanguagePack | null> => ipcRenderer.invoke(IPC.loadLanguagePack),
   setShortcuts: (shortcuts: NativeShortcuts): Promise<void> => ipcRenderer.invoke(IPC.setShortcuts, shortcuts),
   confirmClose: (): Promise<void> => ipcRenderer.invoke(IPC.closeConfirm, true),
+  cancelClose: (): Promise<void> => ipcRenderer.invoke(IPC.closeCancel),
   // Пути из командной строки (пункты меню Проводника). Первый вызов забирает накопленные при запуске.
   takeLaunchPaths: (): Promise<string[]> => ipcRenderer.invoke(IPC.launchPaths),
   onOpenPaths: (callback: (paths: string[]) => void): (() => void) => {
@@ -121,8 +134,8 @@ const api = {
     return () => ipcRenderer.removeListener(IPC.openPaths, listener)
   },
   isElevated: (): Promise<boolean> => ipcRenderer.invoke(IPC.elevated),
-  onCloseQuery: (callback: () => void): (() => void) => {
-    const listener = () => callback()
+  onCloseQuery: (callback: (forUpdate: boolean) => void): (() => void) => {
+    const listener = (_event: unknown, forUpdate: unknown) => callback(forUpdate === true)
     ipcRenderer.on(IPC.closeQuery, listener)
     return () => ipcRenderer.removeListener(IPC.closeQuery, listener)
   },

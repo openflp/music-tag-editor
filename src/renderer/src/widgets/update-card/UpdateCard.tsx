@@ -2,6 +2,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { splitImage } from '@shared/markdown'
 import type { ReleaseInfo } from '@shared/update'
+import { useUpdateState } from '@/features/update/use-update-state'
 import { useI18n } from '@/shared/i18n'
 import { AxisScroll } from '@/shared/ui/axis-scroll'
 import { ChevronDownIcon, CloseIcon, OpenExternalIcon } from '@/shared/ui/icons'
@@ -19,6 +20,7 @@ export function UpdateCard() {
   const [offer, setOffer] = useState<Offer | null>(null)
   const [broken, setBroken] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const update = useUpdateState()
   useEffect(() => {
     const show = (event: Event) => {
       if (!(event instanceof CustomEvent)) return
@@ -79,21 +81,46 @@ export function UpdateCard() {
           </AxisScroll>
         </div>
       </div>
+      {update.status === 'downloading' ? (
+        <div className="update-progress">
+          <span>{pack.updateDownloading}: {update.percent}%</span>
+          <progress max={100} value={update.percent} aria-label={pack.updateDownloading} />
+        </div>
+      ) : null}
+      {update.status === 'error' ? <p className="update-error" role="alert">{pack.updateFailed}</p> : null}
       <div className="update-actions">
-        <button type="button" className="btn" onClick={close}>
-          <span>{pack.updateLater}</span>
-        </button>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
-            void window.musicTagEditor?.openRelease(release.tag)
-            close()
-          }}
-        >
-          <OpenExternalIcon />
-          <span>{pack.settingsUpdateRelease}</span>
-        </button>
+        {update.status === 'downloading' ? (
+          <button type="button" className="btn" onClick={() => void window.musicTagEditor?.cancelUpdate()}>
+            <span>{pack.cancel}</span>
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={close}>
+            <span>{pack.updateLater}</span>
+          </button>
+        )}
+        {update.status === 'unsupported' || update.status === 'error' ? (
+          <button
+            type="button"
+            className={update.status === 'unsupported' ? 'btn primary' : 'btn'}
+            onClick={() => {
+              void window.musicTagEditor?.openRelease(release.tag)
+              close()
+            }}
+          >
+            <OpenExternalIcon />
+            <span>{pack.settingsUpdateRelease}</span>
+          </button>
+        ) : null}
+        {update.status === 'idle' || update.status === 'error' ? (
+          <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.downloadUpdate()}>
+            <span>{update.status === 'error' ? pack.updateRetry : pack.updateDownload}</span>
+          </button>
+        ) : null}
+        {update.status === 'ready' || update.status === 'installing' ? (
+          <button type="button" className="btn primary" disabled={update.status === 'installing'} onClick={() => void window.musicTagEditor?.installUpdate()}>
+            <span>{update.status === 'installing' ? pack.updateInstalling : pack.updateInstall}</span>
+          </button>
+        ) : null}
       </div>
     </aside>
   )

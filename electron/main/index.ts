@@ -26,9 +26,24 @@ import { saveFolderCovers } from '../services/export-files'
 import { exportZip } from '../services/zip-export'
 import { buildCsv, buildM3u, buildTxt } from '@shared/export-lists'
 import { fetchVersions } from '../services/updates'
+import { createAutoUpdate, supportsAutoUpdate } from '../services/auto-update'
+import { createLog } from '../services/log'
+import { cacheDirs, pendingUpdateDir, removeDir, totalSize } from '../services/cache'
+import electronUpdater from 'electron-updater'
 import { assertAccelerator, assertAppSettings, assertAudioFilePath, assertCloseConfirm, assertCoverInput, assertDirectoryPath, assertDragFiles, assertLinkUrl, assertListExport, assertPathList, assertReleaseTag, assertReleasesUrl, assertRepositoryUrl, assertStringPath, assertTextExport, assertWriteJob, assertWriteJobs, extensionForMime, isAudioPath, isImagePath, issueReportUrl, mimeFromImagePath } from '../services/validate'
 
 const here = dirname(fileURLToPath(import.meta.url))
+
+const log = createLog(join(app.getPath('logs'), 'main.log'), app.getPath('home'))
+// всё, что службы пишут в консоль об ошибках, попадает и в файл
+for (const level of ['warn', 'error'] as const) {
+  const print = console[level].bind(console)
+  console[level] = (...parts: unknown[]) => {
+    print(...parts)
+    log[level](...parts)
+  }
+}
+process.on('uncaughtExceptionMonitor', (error) => log.error('Uncaught', error))
 
 const DRAG_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -96,6 +111,7 @@ let locale: LocaleId = installerLocale ?? 'en'
 let allowClose = false
 let quitting = false // идёт выход из приложения (Cmd+Q / app.quit)
 let pendingQuit = false // закрытие окна прервано подтверждением; после него надо дойти до выхода
+let installRequested = false // окно закрывают ради установки обновления
 let hardwareLive = true
 let lowMemoryLive = false
 
@@ -530,11 +546,13 @@ async function createWindow(): Promise<void> {
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
-    win.webContents.send(IPC.closeQuery)
+    win.webContents.send(IPC.closeQuery, installRequested)
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('did-start-loading', () => {
     rendererReady = false
+    // вопрос о закрытии пропал вместе со страницей
+    installRequested = false
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('render-process-gone', (_event, details) => {
@@ -1061,7 +1079,73 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.elevated, () => detectElevated())
 
-  ipcMain.handle(IPC.checkUpdates, async () => ({ current: app.getVersion(), versions: await fetchVersions() }))
+  ipcMain.handle(IPC.checkUpdates, async () => {
+    try {
+      const versions = await fetchVersions()
+      log.info('Update check', `current=${app.getVersion()}`, `latest=${versions[0]?.version ?? 'none'}`)
+      return { current: app.getVersion(), versions }
+    } catch (error) {
+      console.error('Update check failed', error)
+      throw error
+    }
+  })
+  // скачанное обновление не трогаем, пока оно качается или ждёт установки
+  const pendingUpdate = (): string | null => {
+    const { status } = autoUpdate.state()
+    if (status === 'downloading' || status === 'ready' || status === 'installing') return null
+    return pendingUpdateDir(process.platform, process.env, app.getPath('home'))
+  }
+  const cacheBytes = (): Promise<number> => totalSize(cacheDirs(app.getPath('sessionData'), pendingUpdate()))
+  ipcMain.handle(IPC.cacheSize, () => cacheBytes())
+  ipcMain.handle(IPC.cacheClear, async () => {
+    try {
+      const before = await cacheBytes()
+      // кэш Chromium чистится его же средствами: файлы открыты, удалять их напрямую нельзя
+      await session.defaultSession.clearCache()
+      await session.defaultSession.clearCodeCaches({})
+      await session.defaultSession.clearStorageData({ storages: ['shadercache', 'cachestorage'] })
+      const pending = pendingUpdate()
+      if (pending) await removeDir(pending)
+      const size = await cacheBytes()
+      log.info('Cache cleared', `before=${before}`, `after=${size}`)
+      return { size, freed: Math.max(0, before - size) }
+    } catch (error) {
+      console.error('Cache clear failed', error)
+      throw error
+    }
+  })
+  ipcMain.handle(IPC.openLogs, () => {
+    // файл должен существовать, иначе показывать нечего
+    log.info('Logs opened')
+    shell.showItemInFolder(log.file)
+  })
+
+  const updateSupported = supportsAutoUpdate(app.isPackaged, process.platform, process.env)
+  log.info('Start', app.getVersion(), process.platform, process.arch, `packaged=${app.isPackaged}`, `autoUpdate=${updateSupported}`)
+  const autoUpdate = createAutoUpdate({
+    supported: updateSupported,
+    log,
+    load: () => electronUpdater.autoUpdater,
+    onState: (state) => {
+      if (state.status !== 'downloading' || state.percent % 25 === 0) log.info('Update state', JSON.stringify(state))
+      if (win && !win.isDestroyed()) win.webContents.send(IPC.updateChanged, state)
+    }
+  })
+  ipcMain.handle(IPC.updateState, () => autoUpdate.state())
+  ipcMain.handle(IPC.updateDownload, () => {
+    void autoUpdate.download()
+  })
+  ipcMain.handle(IPC.updateCancel, () => autoUpdate.cancel())
+  // Сначала обычное закрытие окна с вопросом о несохранённом, установщик запускается только в closeConfirm.
+  ipcMain.handle(IPC.updateInstall, () => {
+    if (autoUpdate.state().status !== 'ready' || !win || win.webContents.isLoading() || win.webContents.isCrashed()) return
+    installRequested = true
+    win.close()
+  })
+  ipcMain.handle(IPC.closeCancel, () => {
+    installRequested = false
+    pendingQuit = false
+  })
 
   ipcMain.handle(IPC.openIssues, async (_event, payload: unknown) => {
     await shell.openExternal(issueReportUrl(payload, L().crashTitle))
@@ -1085,7 +1169,12 @@ function registerIpc(): void {
     dropPausedWrites()
     await writes.idle()
     allowClose = true
-    if (pendingQuit) {
+    if (installRequested) {
+      installRequested = false
+      pendingQuit = false
+      // не запустился установщик: окно остаётся и снова спрашивает перед закрытием
+      if (!autoUpdate.install()) allowClose = false
+    } else if (pendingQuit) {
       pendingQuit = false
       app.quit()
     } else win?.close()

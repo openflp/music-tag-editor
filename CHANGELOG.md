@@ -6,10 +6,13 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.4] - 2027-01-01
+## [0.2.0] - 2027-01-01
 
 ### Added
 
+- Clearing the app cache from Settings.
+- A log file for errors and updates, opened from Settings.
+- Updating from the app (Windows installer build and AppImage): download with progress and cancel, then restart and install. Unsaved changes are asked about first. Versions 0.1.x have to be updated manually once.
 - Find on page in the editor (`Ctrl+F`).
 - A folder can be dragged from the sidebar out of the window, together with its subfolders.
 

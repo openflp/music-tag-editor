@@ -1,6 +1,6 @@
 import type { LocaleId } from '@shared/i18n'
 import type { LanguagePack } from '@shared/language-pack'
-import type { ReleaseInfo } from '@shared/update'
+import type { ReleaseInfo, UpdateState } from '@shared/update'
 import type { StoredRhythm } from '@shared/analysis'
 import type { AppSettings, AppSettingsSnapshot, CoverArt, HistoryMap, MenuCommand, NativeShortcuts, ProgressEvent, RenameKind, RenameResult, TrackSnapshot, WriteJob, WriteState, WriteResult } from '@shared/types'
 
@@ -52,6 +52,18 @@ export interface MusicApi {
   openLink: (url: string) => Promise<void>
   appVersion: () => Promise<string>
   checkUpdates: () => Promise<{ current: string; versions: ReleaseInfo[] }>
+  getUpdateState: () => Promise<UpdateState>
+  /** Только запускает скачивание: ход и итог приходят в onUpdateState. */
+  downloadUpdate: () => Promise<void>
+  cancelUpdate: () => Promise<void>
+  /** Закрывает окно с обычными вопросами о несохранённом и ставит скачанное обновление. */
+  /** Показывает файл журнала в файловом менеджере. */
+  openLogs: () => Promise<void>
+  /** Размер кэша приложения в байтах. */
+  cacheSize: () => Promise<number>
+  clearCache: () => Promise<{ size: number; freed: number }>
+  installUpdate: () => Promise<void>
+  onUpdateState: (callback: (state: UpdateState) => void) => () => void
   openIssues: (details: string) => Promise<void>
   reloadWindow: () => Promise<void>
   setFullScreen: (on: boolean) => Promise<boolean>
@@ -63,10 +75,12 @@ export interface MusicApi {
   loadLanguagePack: () => Promise<LanguagePack | null>
   setShortcuts: (shortcuts: NativeShortcuts) => Promise<void>
   confirmClose: () => Promise<void>
+  /** Пользователь передумал закрывать окно. */
+  cancelClose: () => Promise<void>
   // Пути из командной строки: первый вызов забирает накопленные при запуске, затем они приходят событием.
   takeLaunchPaths: () => Promise<string[]>
   onOpenPaths: (callback: (paths: string[]) => void) => () => void
   isElevated: () => Promise<boolean>
-  onCloseQuery: (callback: () => void) => () => void
+  onCloseQuery: (callback: (forUpdate: boolean) => void) => () => void
   onMenu: (callback: (command: MenuCommand) => void) => () => void
 }

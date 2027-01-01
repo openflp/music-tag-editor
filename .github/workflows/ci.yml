@@ -53,12 +53,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: windows, name: Windows, os: windows-latest, args: --win nsis --x64, upload: true }
+          - { id: windows, name: Windows, os: windows-latest, args: --win nsis --x64, upload: true, feed: latest.yml }
           # Both macOS builds run on an Intel runner (arm64 is cross-built): hosted arm64 runners previously did not pick up jobs.
           - { id: mac-intel, name: macOS Intel, os: macos-15-intel, args: --mac dmg --x64, app: release/mac, cpu: x86_64, upload: true }
           - { id: mac-silicon, name: macOS Apple Silicon, os: macos-15-intel, args: --mac dmg --arm64, app: release/mac-arm64, cpu: arm64, upload: true }
           # Linux: the package is built on Ubuntu, then installed inside a container of the target distribution.
-          - { id: ubuntu, name: Linux Ubuntu, os: ubuntu-latest, args: --linux AppImage deb --x64, image: 'ubuntu:24.04', upload: true }
+          - { id: ubuntu, name: Linux Ubuntu, os: ubuntu-latest, args: --linux AppImage deb --x64, image: 'ubuntu:24.04', upload: true, feed: latest-linux.yml }
           # Debian gets the same deb as Ubuntu, so only the installation is checked and nothing is uploaded.
           - { id: debian, name: Linux Debian, os: ubuntu-latest, args: --linux deb --x64, image: 'debian:stable', upload: false }
           - { id: fedora, name: Linux Fedora, os: ubuntu-latest, args: --linux rpm --x64, image: 'fedora:latest', upload: true }
@@ -108,6 +108,10 @@ jobs:
             \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pacman' -o -name '*.blockmap' \) \
             -exec cp {} "$RUNNER_TEMP/installers/" \;
           test -n "$(ls -A "$RUNNER_TEMP/installers")"
+          # Only jobs with "feed" upload it: the other Linux jobs would overwrite the AppImage's latest-linux.yml.
+          if [ -n "${{ matrix.feed }}" ]; then
+            cp "release/${{ matrix.feed }}" "$RUNNER_TEMP/installers/"
+          fi
       - uses: actions/upload-artifact@v7
         if: matrix.upload
         with:

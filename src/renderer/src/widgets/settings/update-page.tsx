@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { compareVersions, type ReleaseInfo } from '@shared/update'
 import { Hint } from '@/components/ui/tooltip'
 import { setCheckUpdates, usePrefs } from '@/features/settings/prefs'
+import { useUpdateState } from '@/features/update/use-update-state'
 import { menuLocaleOf, useI18n } from '@/shared/i18n'
 import { OpenExternalIcon, RefreshIcon } from './settings-icons'
 import { Hl, SettingsGroup, SwitchRow } from './settings-ui'
@@ -24,6 +25,7 @@ const CHECK_COOLDOWN_MS = 4000
 export function UpdatePage() {
   const { pack, locale } = useI18n()
   const prefs = usePrefs()
+  const update = useUpdateState()
   const [current, setCurrent] = useState('')
   const [versions, setVersions] = useState<ReleaseInfo[]>([])
   const [checked, setChecked] = useState(false)
@@ -108,7 +110,17 @@ export function UpdatePage() {
             : versions.length === 0
               ? pack.settingsUpdateNone
               : pack.settingsUpdateLatest
+  const progress =
+    update.status === 'downloading'
+      ? `${pack.updateDownloading}: ${update.percent}%`
+      : update.status === 'installing'
+        ? pack.updateInstalling
+        : update.status === 'error'
+          ? pack.updateFailed
+          : ''
+
   const detail = [
+    progress,
     `${pack.settingsUpdateCurrent}: ${current || '—'}`,
     checkedAt && !checking ? pack.settingsUpdateCheckedAt.replace('{time}', timeOf(checkedAt)) : ''
   ]
@@ -138,15 +150,38 @@ export function UpdatePage() {
           <span>{detail}</span>
         </div>
         <div className="st-actions">
+          {update.status === 'idle' && tone === 'new' ? (
+            <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.downloadUpdate()}>
+              <span>{pack.updateDownload}</span>
+            </button>
+          ) : null}
+          {update.status === 'error' ? (
+            <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.downloadUpdate()}>
+              <span>{pack.updateRetry}</span>
+            </button>
+          ) : null}
+          {update.status === 'downloading' ? (
+            <button type="button" className="btn" onClick={() => void window.musicTagEditor?.cancelUpdate()}>
+              <span>{pack.cancel}</span>
+            </button>
+          ) : null}
+          {update.status === 'ready' ? (
+            <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.installUpdate()}>
+              <span>{pack.updateInstall}</span>
+            </button>
+          ) : null}
           {tone === 'new' && newest ? (
             <Hint label={pack.settingsUpdateReleaseHint} side="top" align="start">
-              <button type="button" className="btn primary" onClick={() => void window.musicTagEditor?.openRelease(newest.tag)}>
+              <button type="button" className={update.status === 'unsupported' ? 'btn primary' : 'btn'} onClick={() => void window.musicTagEditor?.openRelease(newest.tag)}>
                 <OpenExternalIcon />
                 <span><Hl text={pack.settingsUpdateRelease} /></span>
               </button>
             </Hint>
           ) : null}
-          {checkButton(tone !== 'new')}
+          <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openLogs()}>
+            <span>{pack.openLogs}</span>
+          </button>
+          {checkButton(tone !== 'new' && update.status !== 'ready' && update.status !== 'error')}
           <Hint label={pack.settingsUpdateOpenHint} side="top" align="start">
             <button type="button" className="btn" onClick={() => void window.musicTagEditor?.openReleases()}>
               <OpenExternalIcon />

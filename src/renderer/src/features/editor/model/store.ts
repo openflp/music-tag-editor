@@ -249,6 +249,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   resetOnly: null,
   saveOnly: null,
   closeAsk: false,
+  closeForUpdate: false,
   reloadAsk: false,
   clearAsk: false,
   removeAsk: null,
@@ -1284,7 +1285,8 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   dismissReset: () => set({ resetAsk: false, resetOnly: null }),
 
-  requestClose: () => {
+  requestClose: (forUpdate) => {
+    set({ closeForUpdate: forUpdate === true })
     const state = get()
     if (state.saving || (dirtyFolders(state).size > 0 && getPrefs().confirmClose)) {
       set({ closeAsk: true })
@@ -1298,7 +1300,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     void window.musicTagEditor?.confirmClose()
   },
 
-  dismissClose: () => set({ closeAsk: false }),
+  dismissClose: () => {
+    set({ closeAsk: false })
+    void window.musicTagEditor?.cancelClose?.()
+  },
 
   requestReload: () => {
     const state = get()

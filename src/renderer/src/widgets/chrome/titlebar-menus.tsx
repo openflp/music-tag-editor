@@ -152,7 +152,7 @@ function MenuItems({ id, onPalette, sidebarOpen, onToggleSidebar, playerOpen, on
           <MenuKey id="clear" />
         </MenubarItem>
         <MenubarSeparator />
-        <MenubarItem onSelect={requestClose}>
+        <MenubarItem onSelect={() => requestClose()}>
           <QuitIcon />
           {pack.nativeQuit}
           <MenuKey id="quit" />

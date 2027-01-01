@@ -177,3 +177,9 @@ export function releasePageUrl(tag: string): string | null {
   if (!TAG.test(clean) || !VERSION.test(clean)) return null
   return `${RELEASES_URL}/tag/${encodeURIComponent(clean)}`
 }
+
+/** Состояние скачивания обновления из приложения. */
+export type UpdateState =
+  | { status: 'unsupported' | 'idle' | 'error' }
+  | { status: 'downloading'; percent: number }
+  | { status: 'ready' | 'installing'; version: string }

@@ -1,0 +1,77 @@
+# Runs when a draft release is published by hand. Each job is switched on by a repository variable.
+name: Packages
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    if: vars.PUBLISH_WINGET == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: OpenFLP.MusicTagEditor
+          installers-regex: '-win-x64\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}
+
+  aur:
+    if: vars.PUBLISH_AUR == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: sed -i "s/^pkgver=.*/pkgver=${TAG#v}/" packaging/aur/PKGBUILD
+      - uses: KSXGitHub/github-actions-deploy-aur@v4.1.3
+        with:
+          pkgname: music-tag-editor-bin
+          pkgbuild: packaging/aur/PKGBUILD
+          updpkgsums: true
+          commit_username: ${{ secrets.AUR_USERNAME }}
+          commit_email: ${{ secrets.AUR_EMAIL }}
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: Update to ${{ github.event.release.tag_name }}
+
+  # APT repository on GitHub Pages. It takes over the whole Pages site and holds the latest version only.
+  apt:
+    if: vars.PUBLISH_APT == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the deb
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release download "$TAG" --pattern '*-linux-amd64.deb' --dir "$RUNNER_TEMP/debs"
+      - name: Build and sign the repository
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils
+          echo "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          export GPG_KEY_ID
+          bash scripts/build-apt-repo.sh "$RUNNER_TEMP/debs" "$RUNNER_TEMP/apt"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/apt
+      - id: deploy
+        uses: actions/deploy-pages@v5

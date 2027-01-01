@@ -188,7 +188,7 @@ export function useEditorBindings(): void {
       stopProgressEvents()
       progressFrame.cancel()
     }
-    const stopClose = api.onCloseQuery(() => useEditor.getState().requestClose())
+    const stopClose = api.onCloseQuery((forUpdate) => useEditor.getState().requestClose(forUpdate))
     const stopMenu = api.onMenu((command) => {
       // Ctrl+S приходит из системного меню и под открытым окном (настройки, вопросы): там он не действует.
       if (command === 'save' && document.querySelector('[data-slot="dialog-content"][data-state="open"]')) return

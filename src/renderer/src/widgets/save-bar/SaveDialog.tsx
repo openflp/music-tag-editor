@@ -406,6 +406,7 @@ export function SaveDialogs() {
   const { pack } = useI18n()
   const resetAsk = useEditor((state) => state.resetAsk)
   const closeAsk = useEditor((state) => state.closeAsk)
+  const closeForUpdate = useEditor((state) => state.closeForUpdate)
   const clearAsk = useEditor((state) => state.clearAsk)
   const confirmReset = useEditor((state) => state.confirmReset)
   const resetSome = useEditor((state) => state.resetOnly !== null)
@@ -526,7 +527,7 @@ export function SaveDialogs() {
       <Dialog open={closeAsk} onOpenChange={(open) => { if (!open) dismissClose() }}>
         <DialogContent className="ask-dialog" size="md" closeLabel={pack.close} data-no-track-nav="">
           <DialogHeader>
-            <DialogTitle>{pack.askCloseTitle}</DialogTitle>
+            <DialogTitle>{closeForUpdate ? pack.askUpdateTitle : pack.askCloseTitle}</DialogTitle>
             <DialogDescription>{pack.askCloseBody}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -535,7 +536,7 @@ export function SaveDialogs() {
             </button>
             <button type="button" className="btn danger" onClick={confirmClose}>
               <CloseIcon aria-hidden="true" />
-              <span>{pack.close}</span>
+              <span>{closeForUpdate ? pack.updateInstall : pack.close}</span>
             </button>
           </DialogFooter>
         </DialogContent>

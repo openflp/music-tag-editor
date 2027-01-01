@@ -1,0 +1,27 @@
+# Maintainer: Open FLP <https://github.com/openflp>
+# pkgver and sha256sums are filled in by .github/workflows/packages.yml on every published release.
+pkgname=music-tag-editor-bin
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Desktop editor for music file tags and cover art"
+arch=('x86_64')
+url="https://github.com/openflp/music-tag-editor"
+license=('MIT' 'AGPL-3.0-only')
+# Same list as pacman.depends in electron-builder.yml
+depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'util-linux-libs' 'libsecret' 'mesa' 'alsa-lib')
+provides=('music-tag-editor')
+conflicts=('music-tag-editor')
+options=('!strip' '!debug')
+source=("$pkgname-$pkgver.deb::$url/releases/download/v$pkgver/Music-Tag-Editor-$pkgver-linux-amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+  bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
+
+  local app="$pkgdir/opt/Music Tag Editor"
+  install -d "$pkgdir/usr/bin" "$pkgdir/usr/share/licenses/$pkgname"
+  ln -s "/opt/Music Tag Editor/music-tag-editor" "$pkgdir/usr/bin/music-tag-editor"
+  # What the deb does in its post-install script
+  chmod 4755 "$app/chrome-sandbox"
+  cp -r "$app/licenses/." "$pkgdir/usr/share/licenses/$pkgname/"
+}
