@@ -313,14 +313,23 @@ html body[data-scroll-locked] {
     translate var(--press-dur) var(--press-ease) var(--press-delay);
 }
 
-/* Кнопки заголовка держат свой слой композитора постоянно. Без этого после анимации нажатия Chromium убирает слой
-   и перерисовывает кнопку с другим округлением: при дробном масштабе она подпрыгивает на пиксель. */
+/* Кнопки держат свой слой композитора постоянно. Без этого после анимации нажатия Chromium убирает слой
+   и перерисовывает кнопку с другим округлением: при дробном масштабе она подпрыгивает на пиксель.
+   Строк списка и палитры команд здесь нет: их много, и слой на каждую обошёлся бы дорого. */
 :where(
-  #mte-titlebar-nav-host .icon-btn,
-  #mte-titlebar-panels-host .icon-btn,
+  .btn, .icon-btn, .icon-check, .mask-token, .text-btn, .lnk, .list-clear,
+  .st-key, .st-switch, .st-tab, .cmd-tab, .cmd-tab-arrow, .settings-acc-label,
+  .player-skip, .player-play, .player-aux, .info-grip, .info-section-toggle,
+  .title-search-query, [data-slot="dialog-close"],
   #mte-titlebar-view-host button,
   .mte-titlebar-menubar [data-slot="menubar-trigger"]:not([aria-hidden="true"]),
   .mte-titlebar-menubar .mte-menu-overflow
 ) {
   will-change: scale, translate;
+}
+
+/* то же для иконок, которые сжимаются внутри неподвижной кнопки */
+:where(.btn, .text-btn, .lnk, .list-clear, .cmd-tab, .st-tab, .info-section-toggle, .title-search-query,
+  .st-step-btn, .year-step, .chevron, .seg .btn, .seg-check, [aria-haspopup="menu"]) svg {
+  will-change: scale;
 }

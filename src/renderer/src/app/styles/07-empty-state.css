@@ -134,9 +134,11 @@
   overflow: hidden;
 }
 
+.recent-head { flex: none; min-height: 24px; display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-1); }
+
 .recent-title {
-  flex: none;
-  margin: 0 var(--sp-2) var(--sp-1);
+  min-width: 0;
+  margin: 0 var(--sp-2);
   overflow: hidden;
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);

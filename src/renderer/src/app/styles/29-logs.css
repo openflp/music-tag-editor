@@ -14,6 +14,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  position: relative;
   min-height: 8rem; /* в очень низком окне прокручивается вся страница */
 }
 
@@ -35,6 +36,12 @@
   white-space: pre-wrap;
   user-select: text;
 }
+
+/* глобальное `* { user-select: none }` действует и на строки внутри журнала */
+.st-log * { user-select: text; -webkit-user-select: text; }
+
+.st-log-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.st-log-loading .cmd-spinner { width: 20px; height: 20px; }
 
 .st-log:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset-in); }
 

@@ -6,7 +6,7 @@ import { buildJobs, settleDraft, coverSame, previewJobsChunked, sameValue, unifo
 import { hasNumberToken, orderWrites } from '@shared/filename'
 import { getPrefs, setConfirmClearLoad, subscribePrefs } from '@/features/settings/prefs'
 import { perFrame } from '@/features/editor/lib/per-frame'
-import { isFolderDrop, rememberFolder, renameRecentFolder } from '@/features/editor/lib/recent-folders'
+import { isFolderDrop, rememberFile, rememberFolder, renameRecentFolder } from '@/features/editor/lib/recent-folders'
 import { WORKSPACE, addRoot, dirsOf, insideDir, rootKey, groupOf } from '@/features/editor/lib/folders'
 import { getSideView, subscribeSideView } from '@/features/editor/lib/side-view'
 import { unsupportedFields } from '@shared/extra-tags'
@@ -78,7 +78,6 @@ const detailsPending = new Set<string>()
 
 let playSeq = 0
 
-// Длительности совпадают с анимацией [data-slot="toast-bar"] в styles.css.
 const TOAST_MS = 3200
 
 const ERROR_TOAST_MS = 6000
@@ -293,7 +292,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     writeEpoch += 1
-    if (kind === 'folder') renameRecentFolder(from, result.path)
+    renameRecentFolder(from, result.path)
     set((state) => renamed(state, kind, from, result.path))
   },
   liveFailures: [],
@@ -461,6 +460,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       activeAdds.delete(job)
       dirLoadEnd(set, loadingKeys)
       endLoad(set, epoch)
+      if (alive() && !failed) {
+        // отдельно открытые файлы — в «Недавние»; в обратном порядке, чтобы первый оказался сверху
+        const readable = new Set(get().tracks.filter((track) => !track.error).map((track) => pathKey(track.path)))
+        for (const path of [...fresh].reverse()) {
+          if (!dirs.includes(path) && readable.has(pathKey(path))) rememberFile(path)
+        }
+      }
       if (alive() && !failed && addedOk === 0 && !skipped && !overflow) showToast({ kind: 'err', text: loadMiss(freshErrors, sawTracks || duplicates > 0) })
     }
   },
@@ -485,7 +491,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     const dir = path.trim()
     if (!dir || !window.musicTagEditor) return
     await get().addPaths([dir])
-    rememberOpened([dir])
+    // из списка файлов сюда приходит файл: в недавние папки он не попадает
+    if (isFolderDrop(dir, window.musicTagEditor.platform === 'linux')) rememberOpened([dir])
   },
 
   loadDetails: async (paths) => {

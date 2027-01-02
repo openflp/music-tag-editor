@@ -4,6 +4,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { AlertIcon, CheckIcon, CloseIcon } from "@/shared/ui/icons"
+import { useCopied } from "@/shared/ui/copy-swap"
 import { useI18n } from "@/shared/i18n"
 
 const toast = ToastPrimitive.createToastManager()
@@ -133,64 +134,73 @@ function ToastClose({
     <ToastPrimitive.Close
       data-slot="toast-close"
       aria-label={pack.closeToast}
-      className={cn("icon-btn x-round", className)}
+      className={cn("toast-x", className)}
       {...props}
     >
-      {children ?? <CloseIcon size={16} aria-hidden="true" />}
+      {children ?? <CloseIcon size={12} aria-hidden="true" />}
     </ToastPrimitive.Close>
   )
 }
 
+// Значок приложения, как в уведомлениях macOS; тип показывает бейдж в углу.
 function ToastIcon({ type }: { type: string | undefined }) {
-  if (type !== "success" && type !== "error") return null
-  const Icon = type === "success" ? CheckIcon : AlertIcon
+  const Badge = type === "success" ? CheckIcon : type === "error" ? AlertIcon : null
   return (
     <span data-slot="toast-icon" aria-hidden="true">
-      <Icon />
+      <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" draggable={false} />
+      {Badge ? (
+        <span data-slot="toast-badge">
+          <Badge size={10} />
+        </span>
+      ) : null}
     </span>
+  )
+}
+
+function ToastCopy({ text }: { text: string }) {
+  const { pack } = useI18n()
+  const [copied, flash] = useCopied()
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => void navigator.clipboard.writeText(text).then(flash).catch(() => {})}
+    >
+      {copied ? pack.copied : pack.copyError}
+    </Button>
   )
 }
 
 function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager()
-  const { pack } = useI18n()
 
   return toasts.map((toastItem) => {
     // свой состав вместо заголовка и текста (список ошибок записи)
     const custom = (toastItem.data as { render?: () => React.ReactNode } | undefined)?.render
-    if (custom) {
-      return (
-        <Toast key={toastItem.id} toast={toastItem}>
-          <ToastContent>
-            {custom()}
-            <div className="toast-tools">
-              <ToastClose />
-            </div>
-          </ToastContent>
-        </Toast>
-      )
-    }
+    // кнопки есть только там, где есть действие: у ошибки — копирование, плюс actionProps
+    const copyText =
+      toastItem.type === "error" && typeof toastItem.description === "string" ? toastItem.description : null
     return (
-    <Toast key={toastItem.id} toast={toastItem}>
-      <ToastContent>
-        <ToastIcon type={toastItem.type} />
-        <div className="toast-copy">
-          <ToastTitle />
-          <ToastDescription />
-        </div>
-        <div className="toast-tools">
-          <ToastAction />
-          <ToastClose />
-        </div>
-        {toastItem.timeout === 0 ? null : (
-          <span
-            key={`${toastItem.id}-${toastItem.updateKey ?? 0}`}
-            data-slot="toast-bar"
-            aria-hidden="true"
-          />
-        )}
-      </ToastContent>
-    </Toast>
+      <Toast key={toastItem.id} toast={toastItem}>
+        <ToastContent>
+          <ToastIcon type={custom ? "error" : toastItem.type} />
+          {custom ? (
+            custom()
+          ) : (
+            <div className="toast-copy">
+              <ToastTitle />
+              <ToastDescription />
+              {copyText || toastItem.actionProps ? (
+                <div className="toast-actions">
+                  {copyText ? <ToastCopy text={copyText} /> : null}
+                  <ToastAction />
+                </div>
+              ) : null}
+            </div>
+          )}
+        </ToastContent>
+        <ToastClose />
+      </Toast>
     )
   })
 }

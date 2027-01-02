@@ -7,6 +7,12 @@ const SIDEBAR_MIN = 220
 
 const SIDEBAR_MAX = 560
 
+// сколько ширины окна всегда остаётся редактору (вместе с отступом разделителя)
+const EDITOR_RESERVE = 372
+
+// при масштабе 150% окно шириной 960px — это всего 640px для вёрстки
+const sidebarLimit = () => Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, window.innerWidth - EDITOR_RESERVE))
+
 // Тянем разделитель влево дальше минимума на столько пикселей, и панель скрывается (как в VS Code).
 // Пока кнопка мыши зажата, жест не обрывается: повёл обратно, и панель снова показывается.
 const SIDEBAR_COLLAPSE_SLACK = 40
@@ -24,7 +30,8 @@ function paintSidebar(width: number): number {
     sidebarSheet = new CSSStyleSheet()
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sidebarSheet]
   }
-  sidebarSheet.replaceSync(`html:root{--sbw:${next}px}`)
+  // потолок по окну считает CSS: он сам следит за масштабом и размером окна, а выбранная ширина не теряется
+  sidebarSheet.replaceSync(`html:root{--sbw:max(${SIDEBAR_MIN}px, min(${next}px, 100vw - ${EDITOR_RESERVE}px))}`)
   return next
 }
 
@@ -57,7 +64,7 @@ export function SidebarResizer({
   }, [width, onWidth])
 
   const commit = (next: number, node: HTMLElement) => {
-    const value = paintSidebar(next)
+    const value = paintSidebar(Math.min(next, sidebarLimit()))
     live.current = value
     node.setAttribute('aria-valuenow', String(value))
     return value
@@ -86,7 +93,7 @@ export function SidebarResizer({
         if (!step) return
         event.preventDefault()
         event.stopPropagation()
-        onWidth(commit(live.current + step, event.currentTarget))
+        onWidth(commit(Math.min(live.current, sidebarLimit()) + step, event.currentTarget))
       }}
       onPointerDown={(event) => {
         if (event.button !== 0 || collapsed) return
@@ -94,7 +101,8 @@ export function SidebarResizer({
         // схлопывается (width 0, pointer-events none), и жест должен продолжаться, пока кнопка зажата.
         const node = event.currentTarget
         const workspace = node.closest('.workspace')
-        const start = { x: event.clientX, width: live.current }
+        // от видимой ширины, иначе после увеличения масштаба первые пиксели жеста ничего не меняют
+        const start = { x: event.clientX, width: Math.min(live.current, sidebarLimit()) }
         let hidden = false
         let timer = 0
         drag.current = start

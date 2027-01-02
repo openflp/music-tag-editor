@@ -31,6 +31,14 @@ function highlight(message: string): LogToken[] {
   return tokens
 }
 
+/** Отметка журнала (ISO, UTC) в местном времени: «2027-01-01 14:05:09». */
+export function localTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
+}
+
 export function parseLog(text: string): LogLine[] {
   const rows = text.split(/\r?\n/)
   // перевод строки в конце файла не даёт пустую нумерованную строку

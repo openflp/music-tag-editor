@@ -21,7 +21,11 @@
   --player-space: 9px;
   padding: var(--player-space) var(--fx-pad-x, 8px) calc(var(--player-space) - var(--editor-gap));
   min-width: 0;
-  background: var(--panel);
+  /* Край карточки контента над плеером: outline редактора закрыт самой полосой. */
+  background:
+    linear-gradient(var(--panel-line), var(--panel-line)) top center / calc(100% - 2 * var(--r-panel)) 1px no-repeat,
+    linear-gradient(var(--bg), var(--bg)) top center / calc(100% - 2 * var(--r-panel)) 1px no-repeat,
+    var(--panel);
   transition: transform 240ms var(--ease-panel), visibility 0s;
   min-height: var(--player-h);
 }
@@ -36,23 +40,21 @@
 .player::after {
   content: '';
   position: absolute;
-  bottom: 100%;
+  /* на 1px заходят на полосу: нижняя точка дуги совпадает с линией между углами */
+  bottom: calc(100% - 1px);
   width: var(--r-panel);
   height: var(--r-panel);
-  background: var(--panel);
   pointer-events: none;
 }
 
 .player::before {
   left: 0;
-  -webkit-mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
-  mask-image: radial-gradient(circle at 100% 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--r-panel) - 1.5px), var(--panel-line) calc(var(--r-panel) - 1px) var(--r-panel), var(--panel) calc(var(--r-panel) + 0.5px));
 }
 
 .player::after {
   right: 0;
-  -webkit-mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
-  mask-image: radial-gradient(circle at 0 0, transparent var(--r-panel), black calc(var(--r-panel) + 0.5px));
+  background: radial-gradient(circle at 0 0, transparent calc(var(--r-panel) - 1.5px), var(--panel-line) calc(var(--r-panel) - 1px) var(--r-panel), var(--panel) calc(var(--r-panel) + 0.5px));
 }
 
 .player.is-compact {

@@ -3,9 +3,9 @@
   "fontFamily": "Inter, Segoe UI, system-ui, sans-serif",
   "fontSize": 13,
   "colors": {
-    "titlebar": "#1f1f1f",
+    "titlebar": "#191919",
     "titlebarForeground": "#f5f5f7",
-    "menuBar": "#1f1f1f",
+    "menuBar": "#191919",
     "menuItemSelection": "#303030",
     "menuSeparator": "#303030",
     "svg": "#f5f5f7"

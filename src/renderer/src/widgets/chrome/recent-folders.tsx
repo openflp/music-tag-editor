@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type MouseEvent } from 'react'
-import { forgetFolder, pinFolder, recentKey, useRecentFolders, type RecentFolder } from '@/features/editor/lib/recent-folders'
+import { forgetRecent, getRecent, pinRecent, recentKey, useRecentFiles, useRecentFolders, type RecentFolder, type RecentKind } from '@/features/editor/lib/recent-folders'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { FadeText } from '@/shared/ui/fade-text'
-import { CloseIcon, FolderIcon, PinIcon, UnpinIcon } from '@/shared/ui/icons'
+import { CloseIcon, FileIcon, FolderIcon, PinIcon, UnpinIcon } from '@/shared/ui/icons'
 import { useI18n } from '@/shared/i18n'
 
 type Phase = 'in' | 'idle' | 'out'
@@ -23,6 +23,23 @@ const SETTLE_MS = 700
 
 /** Ширина блока, при которой путь скрыт стилями (@container recent в styles.css). Значения должны совпадать. */
 const COMPACT_PX = 240
+
+// как у перехода «список / дерево» (use-view-morph): старое гаснет на месте, затем проявляется новое
+const LEAVE_MS = 90
+const ENTER_MS = 160
+
+const KIND_KEY = 'mte.recent-kind'
+
+function readKind(): RecentKind {
+  let stored: RecentKind = 'folders'
+  try {
+    if (localStorage.getItem(KIND_KEY) === 'files') stored = 'files'
+  } catch {
+    /* хранилище может быть закрыто */
+  }
+  const other: RecentKind = stored === 'files' ? 'folders' : 'files'
+  return !getRecent(stored).length && getRecent(other).length ? other : stored
+}
 
 function rowOf(folder: RecentFolder, phase: Phase, moved = false): Row {
   return { key: recentKey(folder.path), path: folder.path, name: folder.name, pinned: Boolean(folder.pinned), phase, moved }
@@ -82,13 +99,14 @@ function focusNeighbor(button: HTMLElement): void {
 
 interface ItemProps {
   row: Row
+  kind: RecentKind
   /** У строки что-то обрезано или скрыто: подсказка показывает полный путь. */
   clipped: boolean
   onOpen: (path: string) => void
   onAnimationEnd: (event: AnimationEvent<HTMLLIElement>) => void
 }
 
-function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
+function RecentItem({ row, kind, clipped, onOpen, onAnimationEnd }: ItemProps) {
   const { pack } = useI18n()
   const out = row.phase === 'out'
   const actionLabel = row.pinned ? pack.recentUnpin : pack.recentRemove
@@ -111,7 +129,7 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
       <div className="recent-clip">
         <Hint label={row.path} side="top" align="start" pass className={clipped ? 'recent-tip' : 'recent-tip recent-tip-off'}>
           <button type="button" className="recent-row" disabled={out} onClick={() => onOpen(row.path)}>
-            <FolderIcon className="recent-icon" />
+            {kind === 'files' ? <FileIcon className="recent-icon" /> : <FolderIcon className="recent-icon" />}
             <span className="recent-copy">
               <FadeText className="recent-name">{row.name}</FadeText>
               <FadeText key={row.path} className="recent-path">
@@ -130,11 +148,11 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
             onClick={(event) => {
               event.stopPropagation()
               if (row.pinned) {
-                pinFolder(row.path, false)
+                pinRecent(kind, row.path, false)
                 return
               }
               focusNeighbor(event.currentTarget)
-              forgetFolder(row.path)
+              forgetRecent(kind, row.path)
             }}
           >
             {/* key на глифе: при смене закреплено/нет иконка плавно меняется, а фокус кнопки сохраняется */}
@@ -157,7 +175,15 @@ function RecentItem({ row, clipped, onOpen, onAnimationEnd }: ItemProps) {
 
 export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
   const { pack } = useI18n()
-  const folders = useRecentFolders()
+  const folderItems = useRecentFolders()
+  const fileItems = useRecentFiles()
+  // picked — положение переключателя (меняется сразу), kind — что показано (после угасания)
+  const [kind, setKind] = useState<RecentKind>(readKind)
+  const [picked, setPicked] = useState<RecentKind>(kind)
+  const folders = kind === 'files' ? fileItems : folderItems
+  const otherCount = (kind === 'files' ? folderItems : fileItems).length
+  const leave = useRef<Animation | null>(null)
+  const shownKind = useRef(kind)
   // Строки, которые уже есть при монтировании, появляются без анимации; 'in' — только для добавленных позже.
   const [rows, setRows] = useState<Row[]>(() => folders.map((folder) => rowOf(folder, 'idle')))
   const [clipped, setClipped] = useState<ReadonlySet<string>>(() => new Set())
@@ -168,6 +194,7 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
   const sectionRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const hasRows = rows.length > 0
+  const hasSection = hasRows || folderItems.length > 0 || fileItems.length > 0
 
   // Открытие папки поднимает её в хранилище, но на экране строки остаются на местах: папка открывается сразу,
   // а новый порядок будет виден при следующем показе списка.
@@ -264,9 +291,53 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
       window.cancelAnimationFrame(frame.current)
       frame.current = 0
     }
-  }, [measure, schedule, hasRows])
+  }, [measure, schedule, hasSection])
+
+  const choose = (next: RecentKind) => {
+    if (next === picked) return
+    setPicked(next)
+    try {
+      localStorage.setItem(KIND_KEY, next)
+    } catch {
+      /* хранилище может быть закрыто */
+    }
+    leave.current?.cancel()
+    leave.current = null
+    // передумали, пока старый список ещё гас: он остаётся на экране
+    if (next === kind) return
+    const show = () => {
+      const items = getRecent(next)
+      applied.current = items
+      tops.current = new Map()
+      setRows(items.map((folder) => rowOf(folder, 'idle')))
+      setClipped(new Set())
+      setKind(next)
+    }
+    const list = listRef.current
+    if (!list || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return show()
+    const run = list.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LEAVE_MS, easing: 'linear', fill: 'forwards' })
+    leave.current = run
+    run.onfinish = show
+  }
+
+  useLayoutEffect(() => {
+    if (shownKind.current === kind) return
+    shownKind.current = kind
+    leave.current?.cancel()
+    leave.current = null
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    listRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ENTER_MS, easing: 'ease-out' })
+  }, [kind])
 
   useLayoutEffect(measure, [rows, measure])
+
+  // Переключатель нужен, только когда есть и папки, и файлы
+  const both = folderItems.length > 0 && fileItems.length > 0
+
+  // Показанный список опустел, а другой нет: переходим на него (строки сначала доигрывают уход).
+  useEffect(() => {
+    if (!hasRows && !folders.length && otherCount > 0) choose(picked === 'files' ? 'folders' : 'files')
+  }, [hasRows, folders.length, otherCount, picked])
 
   const onAnimationEnd = (event: AnimationEvent<HTMLLIElement>) => {
     const name = event.animationName
@@ -284,10 +355,10 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
     setRows((current) => current.map((row) => (row.key === key && row.moved ? { ...row, moved: false } : row)))
   }
 
-  if (!hasRows) return null
+  if (!hasSection) return null
 
   // Последняя папка уходит: заголовок и весь блок сворачиваются вместе с ней, а не после неё.
-  const leaving = rows.every((row) => row.phase === 'out')
+  const leaving = otherCount === 0 && hasRows && rows.every((row) => row.phase === 'out')
   const menuRow = rows.find((row) => row.path === menuPath && row.phase !== 'out')
 
   const onMenu = (event: MouseEvent<HTMLUListElement>) => {
@@ -304,14 +375,31 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
   return (
     <section ref={sectionRef} className="recent" data-leaving={leaving || undefined} aria-labelledby="recent-title">
       <div className="recent-body">
-        <h2 id="recent-title" className="recent-title">
-          {pack.recentFolders}
-        </h2>
+        <div className="recent-head">
+          <h2 id="recent-title" className="recent-title">
+            {picked === 'files' ? pack.recentFiles : pack.recentFolders}
+          </h2>
+          {both ? (
+          /* тот же переключатель, что «список / дерево»: data-view задаёт положение плашки */
+          <div className="view-switch" role="group" aria-label={pack.recentKind} data-view={picked === 'files' ? 'tree' : 'list'}>
+            <Hint label={pack.recentFolders}>
+              <button type="button" className="view-opt" aria-label={pack.recentFolders} aria-pressed={picked === 'folders'} onClick={() => choose('folders')}>
+                <FolderIcon />
+              </button>
+            </Hint>
+            <Hint label={pack.recentFiles}>
+              <button type="button" className="view-opt" aria-label={pack.recentFiles} aria-pressed={picked === 'files'} onClick={() => choose('files')}>
+                <FileIcon />
+              </button>
+            </Hint>
+          </div>
+          ) : null}
+        </div>
         <ContextMenu onOpenChange={(open) => { if (!open) setMenuPath(null) }}>
           <ContextMenuTrigger asChild>
             <ul ref={listRef} className="recent-list" onContextMenu={onMenu}>
               {rows.map((row) => (
-                <RecentItem key={row.key} row={row} clipped={clipped.has(row.key)} onOpen={(path) => {
+                <RecentItem key={row.key} row={row} kind={kind} clipped={clipped.has(row.key)} onOpen={(path) => {
                 opening.current = true
                 onOpen(path)
               }} onAnimationEnd={onAnimationEnd} />
@@ -320,14 +408,14 @@ export function RecentFolders({ onOpen }: { onOpen: (path: string) => void }) {
           </ContextMenuTrigger>
           {menuRow ? (
             <ContextMenuContent>
-              <ContextMenuItem onSelect={() => pinFolder(menuRow.path, !menuRow.pinned)}>
+              <ContextMenuItem onSelect={() => pinRecent(kind, menuRow.path, !menuRow.pinned)}>
                 {menuRow.pinned ? <UnpinIcon /> : <PinIcon />}
                 {menuRow.pinned ? pack.recentUnpin : pack.recentPin}
               </ContextMenuItem>
               {menuRow.pinned ? null : (
                 <>
                   <ContextMenuSeparator />
-                  <ContextMenuItem variant="destructive" onSelect={() => forgetFolder(menuRow.path)}>
+                  <ContextMenuItem variant="destructive" onSelect={() => forgetRecent(kind, menuRow.path)}>
                     <CloseIcon />
                     {pack.recentRemove}
                   </ContextMenuItem>

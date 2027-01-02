@@ -667,7 +667,7 @@
 .info-note {
   margin: 0;
   padding: 8px var(--st-pad) 10px;
-  color: var(--text-3);
+  color: var(--faint);
   font-size: var(--fs-sm);
   line-height: var(--lh-normal);
   display: flex;

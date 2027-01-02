@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { thumbBox } from '@/shared/ui/scroll-metrics'
 
-function useAxisScroll(watch: string, extent: number | undefined, smooth: boolean) {
+function useAxisScroll(watch: string, extent: number | undefined, smooth: boolean, lineStep: number | undefined) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const railY = useRef<HTMLDivElement>(null)
   const railX = useRef<HTMLDivElement>(null)
@@ -21,6 +21,10 @@ function useAxisScroll(watch: string, extent: number | undefined, smooth: boolea
   const [overflow, setOverflow] = useState({ x: false, y: false })
   const [edges, setEdges] = useState({ top: false, bottom: false })
   const [barOn, setBarOn] = useState(false)
+  const lineRef = useRef(lineStep)
+  // остаток колеса и тачпада, ещё не набравший целой строки
+  const wheelRest = useRef(0)
+  lineRef.current = lineStep
   extentRef.current = extent
   smoothRef.current = smooth
 
@@ -126,6 +130,32 @@ function useAxisScroll(watch: string, extent: number | undefined, smooth: boolea
       overBody.current = false
       latest.current.reveal()
     }
+    const byLines = (count: number) => {
+      const step = lineRef.current!
+      el.scrollTop = (Math.round(el.scrollTop / step) + count) * step
+    }
+    const onWheel = (event: WheelEvent) => {
+      const step = lineRef.current
+      if (!step || event.ctrlKey || !event.deltaY || el.scrollHeight <= el.clientHeight) return
+      event.preventDefault()
+      const unit = event.deltaMode === 1 ? step : event.deltaMode === 2 ? el.clientHeight : 1
+      wheelRest.current += event.deltaY * unit
+      const count = Math.trunc(wheelRest.current / step)
+      if (!count) return
+      wheelRest.current -= count * step
+      byLines(count)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const step = lineRef.current
+      if (!step || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      const page = Math.max(1, Math.floor(el.clientHeight / step) - 1)
+      const count = { ArrowUp: -1, ArrowDown: 1, PageUp: -page, PageDown: page }[event.key]
+      if (!count) return
+      event.preventDefault()
+      byLines(count)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('keydown', onKey)
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('pointerenter', onEnter)
     el.addEventListener('pointerleave', onLeave)
@@ -139,6 +169,8 @@ function useAxisScroll(watch: string, extent: number | undefined, smooth: boolea
     latest.current.measure()
     latest.current.placeNow()
     return () => {
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('keydown', onKey)
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('pointerenter', onEnter)
       el.removeEventListener('pointerleave', onLeave)
@@ -179,7 +211,10 @@ function useAxisScroll(watch: string, extent: number | undefined, smooth: boolea
       const contentH = extentRef.current ?? el.scrollHeight
       const max = contentH - viewH
       const travel = Math.max(1, railH - shown.current.h)
-      el.scrollTop = state.start + ((event.clientY - state.pointer) / travel) * max
+      const top = state.start + ((event.clientY - state.pointer) / travel) * max
+      const step = lineRef.current
+      // в самом конце не округляем, иначе до последней строки не дотянуть
+      el.scrollTop = step && top < max - step / 2 ? Math.round(top / step) * step : top
       return
     }
     const railW = metrics.current.railW
@@ -246,6 +281,7 @@ export function AxisScroll({
   shade,
   extent,
   smooth = false,
+  lineStep,
   children
 }: {
   className?: string
@@ -253,9 +289,11 @@ export function AxisScroll({
   shade?: boolean
   extent?: number
   smooth?: boolean
+  /** Прокрутка целыми строками: высота строки в px. */
+  lineStep?: number
   children: (ref: RefObject<HTMLDivElement | null>) => ReactNode
 }) {
-  const scroll = useAxisScroll(watch, extent, smooth)
+  const scroll = useAxisScroll(watch, extent, smooth, lineStep)
   return (
     <div className={className ? `cmd-scroll ${className}` : 'cmd-scroll'}>
       {children(scroll.bodyRef)}

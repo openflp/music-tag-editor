@@ -10,6 +10,7 @@ export interface RecentFolder {
 }
 
 const KEY = 'mte.recent-folders'
+const FILES_KEY = 'mte.recent-files'
 const AUDIO = new Set<string>(AUDIO_EXTENSIONS)
 
 /** На Linux пути чувствительны к регистру, а «\» — обычный символ имени, а не разделитель. */
@@ -121,10 +122,12 @@ function sameOrder(left: readonly RecentFolder[], right: readonly RecentFolder[]
   return left.length === right.length && left.every((item, index) => item.path === right[index]?.path && item.name === right[index]?.name && Boolean(item.pinned) === Boolean(right[index]?.pinned))
 }
 
-function readStored(): RecentFolder[] {
+export type RecentKind = 'folders' | 'files'
+
+function readStored(key: string): RecentFolder[] {
   try {
     if (typeof localStorage === 'undefined') return []
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]') as unknown
+    const raw = JSON.parse(localStorage.getItem(key) || '[]') as unknown
     if (!Array.isArray(raw)) return []
     const sensitive = sensitivePaths()
     const seen = new Set<string>()
@@ -134,9 +137,9 @@ function readStored(): RecentFolder[] {
       const path = 'path' in item && typeof item.path === 'string' ? item.path.trim() : ''
       if (!path) continue
       // Дубликаты (например, после смены регистра или платформы) дали бы одинаковые React-ключи.
-      const key = folderKey(path, sensitive)
-      if (seen.has(key)) continue
-      seen.add(key)
+      const id = folderKey(path, sensitive)
+      if (seen.has(id)) continue
+      seen.add(id)
       const pinned = 'pinned' in item && item.pinned === true
       folders.push({ path, name: folderTitle(path, sensitive), ...(pinned ? { pinned: true } : {}) })
     }
@@ -146,61 +149,78 @@ function readStored(): RecentFolder[] {
   }
 }
 
-let current = readStored()
-const listeners = new Set<() => void>()
-
-function emit(): void {
-  for (const listener of listeners) listener()
-}
-
-function commit(next: RecentFolder[]): void {
-  if (sameOrder(current, next)) return
-  current = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current))
-  } catch {
-    /* хранилище может быть закрыто */
+// папки и файлы хранятся раздельно, правила списка общие
+function createStore(key: string) {
+  let current = readStored(key)
+  const listeners = new Set<() => void>()
+  const emit = (): void => {
+    for (const listener of listeners) listener()
   }
-  emit()
+
+  // Изменения из другого окна приложения (общий localStorage).
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key !== null && event.key !== key) return
+      const next = readStored(key)
+      if (sameOrder(current, next)) return
+      current = next
+      emit()
+    })
+  }
+
+  return {
+    get: (): readonly RecentFolder[] => current,
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    commit: (next: RecentFolder[]): void => {
+      if (sameOrder(current, next)) return
+      current = next
+      try {
+        localStorage.setItem(key, JSON.stringify(current))
+      } catch {
+        /* хранилище может быть закрыто */
+      }
+      emit()
+    }
+  }
 }
 
-// Изменения из другого окна приложения (общий localStorage).
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (event) => {
-    if (event.key !== null && event.key !== KEY) return
-    const next = readStored()
-    if (sameOrder(current, next)) return
-    current = next
-    emit()
-  })
-}
+const stores = { folders: createStore(KEY), files: createStore(FILES_KEY) }
 
 export function rememberFolder(path: string): void {
-  commit(pushRecent(current, path, sensitivePaths()))
+  stores.folders.commit(pushRecent(stores.folders.get(), path, sensitivePaths()))
 }
 
+export function rememberFile(path: string): void {
+  stores.files.commit(pushRecent(stores.files.get(), path, sensitivePaths()))
+}
+
+/** Переименование папки или файла: переезжают записи в обоих списках. */
 export function renameRecentFolder(from: string, to: string): void {
-  commit(moveRecent(current, from, to, sensitivePaths()))
+  for (const store of [stores.folders, stores.files]) store.commit(moveRecent(store.get(), from, to, sensitivePaths()))
 }
 
-export function pinFolder(path: string, pinned: boolean): void {
-  commit(setRecentPinned(current, path, pinned, sensitivePaths()))
+export function pinRecent(kind: RecentKind, path: string, pinned: boolean): void {
+  stores[kind].commit(setRecentPinned(stores[kind].get(), path, pinned, sensitivePaths()))
 }
 
 /** `force` — убрать даже закреплённую (например, папка исчезла с диска). */
-export function forgetFolder(path: string, force = false): void {
-  commit(removeRecent(current, path, sensitivePaths(), force))
+export function forgetRecent(kind: RecentKind, path: string, force = false): void {
+  stores[kind].commit(removeRecent(stores[kind].get(), path, sensitivePaths(), force))
 }
 
-export function subscribeRecentFolders(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-export function getRecentFolders(): readonly RecentFolder[] {
-  return current
-}
+export const pinFolder = (path: string, pinned: boolean): void => pinRecent('folders', path, pinned)
+export const forgetFolder = (path: string, force = false): void => forgetRecent('folders', path, force)
+export const subscribeRecentFolders = (listener: () => void): (() => void) => stores.folders.subscribe(listener)
+export const getRecentFolders = (): readonly RecentFolder[] => stores.folders.get()
+export const getRecent = (kind: RecentKind): readonly RecentFolder[] => stores[kind].get()
 
 export function useRecentFolders(): readonly RecentFolder[] {
-  return useSyncExternalStore(subscribeRecentFolders, getRecentFolders, getRecentFolders)
+  return useSyncExternalStore(stores.folders.subscribe, stores.folders.get, stores.folders.get)
+}
+
+export function useRecentFiles(): readonly RecentFolder[] {
+  return useSyncExternalStore(stores.files.subscribe, stores.files.get, stores.files.get)
 }

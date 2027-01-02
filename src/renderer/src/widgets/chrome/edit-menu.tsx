@@ -39,7 +39,9 @@ function Item({
 
 export function EditMenu() {
   const { pack } = useI18n()
+  // содержимое живёт и после закрытия: пока идёт анимация выхода, меню должно оставаться того же вида
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const [open, setOpen] = useState(false)
   const sheetRef = useRef<CSSStyleSheet | null>(null)
   const fieldRef = useRef<HTMLElement | null>(null)
   const afterClose = useRef<(() => void) | null>(null)
@@ -71,6 +73,7 @@ export function EditMenu() {
       }
       place(x, y)
       setMenu({ x, y, actions: hit.actions })
+      setOpen(true)
     }
     window.addEventListener('contextmenu', onMenu, true)
     return () => window.removeEventListener('contextmenu', onMenu, true)
@@ -92,7 +95,7 @@ export function EditMenu() {
     afterClose.current = run ?? null
   }
   return (
-    <DropdownMenu open={menu !== null} onOpenChange={(open) => { if (!open) setMenu(null) }}>
+    <DropdownMenu open={open} onOpenChange={(next) => { if (!next) setOpen(false) }}>
       <DropdownMenuTrigger asChild>
         <span className="edit-menu-anchor" aria-hidden="true" />
       </DropdownMenuTrigger>

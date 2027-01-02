@@ -324,6 +324,9 @@
   margin: 0 8px 8px 0;
   border-radius: calc(var(--r-dialog) - 8px);
   background: var(--settings-content-bg);
+  /* тот же край, что у основного блока главного окна */
+  outline: 1px solid var(--panel-line);
+  outline-offset: -1px;
   overflow: hidden;
 }
 

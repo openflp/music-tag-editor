@@ -51,8 +51,6 @@
   /* Появление и скрытие трека и тоста выполняются без анимации. */
   :is(.track-item, .folder-item):is(.track-in, .track-out) { animation: none; }
 
-  [data-slot="toast-bar"] { animation: none; }
-
 }
 /* stylelint-enable declaration-no-important */
 

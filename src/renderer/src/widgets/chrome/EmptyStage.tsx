@@ -3,7 +3,7 @@
 // перетаскивание работает на всём окне (DragOverlay). По центру — недавние папки; если их нет, только знак приложения.
 // Пока читается выбранное, вместо них — только индикатор загрузки.
 import { useI18n } from '@/shared/i18n'
-import { useRecentFolders } from '@/features/editor/lib/recent-folders'
+import { useRecentFiles, useRecentFolders } from '@/features/editor/lib/recent-folders'
 import { RecentFolders } from './recent-folders'
 
 export function EmptyStage({
@@ -15,7 +15,9 @@ export function EmptyStage({
   onOpenRecent: (path: string) => void
 }) {
   const { pack } = useI18n()
-  const hasRecent = useRecentFolders().length > 0
+  const hasFolders = useRecentFolders().length > 0
+  const hasFiles = useRecentFiles().length > 0
+  const hasRecent = hasFolders || hasFiles
   if (loading) {
     return (
       <div className="empty-stage">

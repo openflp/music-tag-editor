@@ -30,7 +30,7 @@ Drop a folder or a few files onto the window, edit the tags of one track or of t
 ## Features
 
 - Edit tags for one file or a whole selection: title, artist, album, album artist, genre, year, track and disc numbers, comment and lyrics.
-- Bulk editing: a field can be applied to every selected file, while the other fields keep their individual values.
+- Bulk editing: a value typed with several files selected is written to all of them; fields you do not touch keep their individual values.
 - Only changed fields are written. Untouched tags and the rest of the file stay as they were.
 - Cover art: PNG, JPEG, WebP or GIF up to 8 MB.
 - Safe writing: the file is copied to a temporary file, the copy is edited, then it replaces the original. A failure on one file does not cancel the others. For a locked or read-only file the editor offers to save a copy.
@@ -61,7 +61,7 @@ The window has a file list on the left and the editor on the right.
    - **Main**: cover art, title, artist, genre, track number and total, album, album artist, year, disc number and total, comment, lyrics and additional tags (composers, publisher, ReplayGain, MusicBrainz IDs and others).
    - **Information**: details about the file (size, format, bit rate, sample rate, duration), the audio stream, rhythm (BPM and key) and the raw tags. Sections can be reordered.
    - **Export**: file information, covers, renaming by template and ZIP archives.
-4. **Edit many files at once.** With several files selected, the checkbox next to a field means "apply this value to every selected file". If it is off, each file keeps its own value. `Ctrl+click` on a checkbox toggles all of them. Text operators and sequential numbering help with renaming titles and numbering tracks in bulk.
+4. **Edit many files at once.** With several files selected, a value you type applies to all of them; a field you leave alone keeps each file’s own value. Text operators and sequential numbering help with renaming titles and numbering tracks in bulk.
 5. **Save.** Press `Ctrl+S` or the apply button in the top right corner. When several files are written, a preview window opens first; turn off **Ask before writing several files** in the settings to write right away. Progress and the result are reported per file.
 
 ### Safe writing
@@ -223,6 +223,7 @@ Available scripts:
 | `npm run typecheck`    | Run the TypeScript compiler without emitting |
 | `npm run lint:css`     | Check the style sheets with stylelint        |
 | `npm test`             | Run the unit tests (Vitest)                  |
+| `npm run test:e2e`     | Build the app and run the end-to-end tests (Playwright) |
 | `npm run dist:win`     | Build the Windows installer                  |
 | `npm run dist:mac`     | Build the macOS disk image                   |
 | `npm run dist:linux`   | Build the AppImage and the `.deb` package    |
@@ -238,6 +239,7 @@ electron/   Main process, preload script and file services (tags, library, setti
 shared/     Code shared by main and renderer: types, write plan, translations
 src/        Renderer (React, Zustand, Tailwind CSS)
 tests/      Unit tests and audio fixtures
+e2e/        End-to-end tests (Playwright)
 build/      Installer resources (NSIS script)
 docs/       Documentation
 ```

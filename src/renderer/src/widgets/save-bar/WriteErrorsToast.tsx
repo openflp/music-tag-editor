@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { baseName } from '@/entities/track/lib'
 import { useEditor } from '@/features/editor/model/store'
 import { toast } from '@/components/ui/toast'
-import { CopySwapIcons, useCopied } from '@/shared/ui/copy-swap'
-import { AlertIcon, ChevronDownIcon } from '@/shared/ui/icons'
+import { useCopied } from '@/shared/ui/copy-swap'
+import { Button } from '@/components/ui/button'
 import { tr, useI18n } from '@/shared/i18n'
 
 const ID = 'write-errors'
@@ -26,16 +26,7 @@ function Body() {
 
   return (
     <div className="write-errors">
-      <div className="write-errors-row">
-        <AlertIcon aria-hidden="true" />
-        <b>{title}</b>
-        <button type="button" className={copied ? 'icon-btn copy-swap copied' : 'icon-btn copy-swap'} aria-label={copied ? pack.copied : pack.copyError} onClick={copyErrors}>
-          <CopySwapIcons />
-        </button>
-        <button type="button" className="icon-btn write-errors-toggle" aria-label={expanded ? pack.collapseErrors : pack.showErrors} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
-          <ChevronDownIcon />
-        </button>
-      </div>
+      <b className="write-errors-title">{title}</b>
       {expanded && (
         <ul>
           {errors.map((item) => (
@@ -52,6 +43,14 @@ function Body() {
           ))}
         </ul>
       )}
+      <div className="toast-actions">
+        <Button variant="outline" size="sm" onClick={copyErrors}>
+          {copied ? pack.copied : pack.copyError}
+        </Button>
+        <Button variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+          {expanded ? pack.collapseErrors : pack.showErrors}
+        </Button>
+      </div>
     </div>
   )
 }

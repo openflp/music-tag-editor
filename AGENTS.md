@@ -12,6 +12,8 @@ The project is Music Tag Editor. The interface is already built: change behavior
 
 ## Verification
 
+Install with `npm ci` and keep install scripts on: `postinstall` applies `patches/`. Without the `node-taglib-sharp` patch, saving WMA tags overwrites audio.
+
 After changes to main, preload, the store or the write plan:
 
 ```bash
@@ -25,4 +27,4 @@ After changes to the window:
 npm run dev
 ```
 
-Check the empty screen, dropping several files, "apply to all", different values in a multi-selection and "Save all".
+Check the empty screen, dropping several files, editing a field with several files selected, different values in a multi-selection and "Save all".

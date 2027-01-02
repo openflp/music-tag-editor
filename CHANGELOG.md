@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Notifications look like macOS ones: app icon, close button in the top left corner on hover, action buttons at the bottom; the timer bar is gone.
 - Updates tab: a release note that does not fit fades out instead of ending with an ellipsis.
 - Logs tab: the log fills the whole page and has line numbers and highlighting; Refresh, Copy and Show file are grouped like the toolbar buttons.
 

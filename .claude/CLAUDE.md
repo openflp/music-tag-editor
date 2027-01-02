@@ -22,11 +22,13 @@ npm ci
 npm run dev
 npm run typecheck
 npm run lint:css
+npm run lint:consistency
 npm test
 npm run build
+npm run test:e2e   # builds, then runs e2e/ with Playwright (Linux without a display: xvfb-run -a)
 ```
 
-CI runs `typecheck`, `lint:css`, `test` and `build`. Run all four before finishing a change.
+CI runs `typecheck`, `lint:css`, `lint:consistency`, `test` and `build`. Run all five before finishing a change.
 
 ## Rules
 

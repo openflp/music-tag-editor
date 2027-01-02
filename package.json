@@ -32,7 +32,8 @@
     "typecheck": "tsc --noEmit",
     "lint:css": "stylelint \"src/**/*.css\"",
     "lint:consistency": "node scripts/check-consistency.mjs",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "custom-electron-titlebar": "^4.4.1",
@@ -46,6 +47,7 @@
   "devDependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource/inter": "^6.0.1",
+    "@playwright/test": "^1.56.1",
     "@tabler/icons-react": "^3.62.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/howler": "^2.2.13",

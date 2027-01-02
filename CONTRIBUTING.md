@@ -24,11 +24,13 @@ Run the same checks as the CI pipeline:
 ```bash
 npm run typecheck
 npm run lint:css
+npm run lint:consistency
 npm test
 npm run build
+npm run test:e2e
 ```
 
-After changes to the window or the interface, also start the application with `npm run dev` and check the empty screen, dropping several files, "apply to all", different values in a multi-selection and "Save all". Visual changes should be verified in an installed build as well, because the order of style layers can differ from development mode.
+After changes to the window or the interface, also start the application with `npm run dev` and check the empty screen, dropping several files, editing a field with several files selected, different values in a multi-selection and "Save all". Visual changes should be verified in an installed build as well, because the order of style layers can differ from development mode.
 
 ## Guidelines
 

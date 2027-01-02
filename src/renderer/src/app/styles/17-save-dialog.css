@@ -7,10 +7,10 @@
    Раскладка диалога (отступы, ширина, шапка, футер) — в dialog.tsx.
    ════════════════════════════════════════════════════════════════ */
 
-/* --edge-line нужна разделителям между файлами: сплошной цвет, белый 8% поверх --panel.
-   Поэтому --edge-surface здесь --panel, а не фон диалога. */
+/* --edge-line нужна разделителям между файлами: сплошной цвет, белый 8% поверх фона диалога.
+   Поэтому --edge-surface здесь равен --surface. */
 .save-dialog {
-  --edge-surface: var(--panel);
+  --edge-surface: var(--surface);
   --edge-line: color-mix(in srgb, var(--mix-ink) 8%, var(--edge-surface));
   padding: 0;
   gap: 0;

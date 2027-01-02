@@ -42,3 +42,5 @@ tests/fixtures/*.tmp.*
 .DS_Store
 Thumbs.db
 desktop.ini
+test-results/
+playwright-report/
