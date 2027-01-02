@@ -34,8 +34,15 @@ export const test = base.extend<{ launch: Launch }>({
       return { page: await app.firstWindow(), files }
     })
     // close() остановился бы на вопросе о несохранённых изменениях, если тест упал до записи
-    await app?.evaluate(({ app }) => app.exit(0)).catch(() => {})
-    await rm(dir, { recursive: true, force: true })
+    if (app) {
+      const child = app.process()
+      const exited = child.exitCode === null ? new Promise((done) => child.once('exit', done)) : Promise.resolve()
+      await app.evaluate(({ app }) => app.exit(0)).catch(() => {})
+      await exited
+    }
+    // Windows отпускает файлы профиля не сразу после выхода приложения (EBUSY): повторяем удаление.
+    // Если файл всё ещё занят, временная папка остаётся, но тест из-за уборки не падает.
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error) => console.warn(error.message))
   }
 })
 

@@ -114,7 +114,8 @@ export function Player({ hidden = false }: { hidden?: boolean }) {
     const publish = () => {
       // --player-band на <html> пересчитывает стили всей страницы: пишем его, только когда высота правда изменилась,
       // а не на каждый кадр изменения ширины (это и тормозило при перетаскивании панели).
-      const band = node.offsetHeight
+      // Полоса, занятая плеером: карточка вместе с отступом от нижнего края.
+      const band = node.offsetHeight + (parseFloat(getComputedStyle(node).bottom) || 0)
       if (band !== lastBand) {
         lastBand = band
         root.style.setProperty('--player-band', `${band}px`)

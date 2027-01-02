@@ -326,7 +326,7 @@
   background: var(--settings-content-bg);
   /* тот же край, что у основного блока главного окна */
   outline: 1px solid var(--panel-line);
-  outline-offset: -1px;
+  outline-offset: var(--edge-outline-offset);
   overflow: hidden;
 }
 

@@ -185,6 +185,8 @@ All shortcuts can be changed in the settings. The list below shows the defaults;
 
 ## Installation
 
+> **Note:** macOS 13 Ventura or later is required. Use the `x64` build on Intel Macs and the `arm64` build on Apple Silicon.
+
 > **Note:** the app is not tested on macOS. A macOS build is provided, but it may have bugs.
 
 Download the build for your system from the [Releases](https://github.com/openflp/music-tag-editor/releases) page.

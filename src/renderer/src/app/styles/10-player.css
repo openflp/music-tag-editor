@@ -7,25 +7,20 @@
   position: absolute;
   /* Слой над содержимым редактора и ниже тостов, меню и диалогов (см. токены --z-*). */
   z-index: var(--z-player);
-  /* Полоса прижата к краям редактора и сливается с подложкой окна. */
-  left: 0;
-  right: 0;
-  bottom: 0;
+  /* Плавающая карточка: отступает от краёв редактора, содержимое прокручивается под ней. */
+  left: var(--player-inset);
+  right: var(--player-inset);
+  bottom: var(--player-inset);
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  /* Внутренние поля держат элементы на одной линии с вкладками и содержимым редактора. */
-  /* Под плеером ещё --editor-gap того же цвета (отступ .editor от края окна): вычитаем его снизу,
-     чтобы видимые поля сверху и снизу совпадали. */
-  --player-space: 9px;
-  padding: var(--player-space) var(--fx-pad-x, 8px) calc(var(--player-space) - var(--editor-gap));
+  padding: 8px 10px;
   min-width: 0;
-  /* Край карточки контента над плеером: outline редактора закрыт самой полосой. */
-  background:
-    linear-gradient(var(--panel-line), var(--panel-line)) top center / calc(100% - 2 * var(--r-panel)) 1px no-repeat,
-    linear-gradient(var(--bg), var(--bg)) top center / calc(100% - 2 * var(--r-panel)) 1px no-repeat,
-    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--pop);
+  box-shadow: var(--shadow-player);
   transition: transform 240ms var(--ease-panel), visibility 0s;
   min-height: var(--player-h);
 }
@@ -35,28 +30,6 @@
    Боковые колонки равные (1fr), поэтому кнопки стоят по центру плеера; скрытая обложка (узкий редактор)
    оставляет пустую ячейку и центр не сдвигает.
    Переезд частей анимирует Player (FLIP), поэтому здесь только конечная раскладка. */
-/* Вогнутые углы над плеером: содержимое редактора выглядит как карточка со скруглённым низом. */
-.player::before,
-.player::after {
-  content: '';
-  position: absolute;
-  /* на 1px заходят на полосу: нижняя точка дуги совпадает с линией между углами */
-  bottom: calc(100% - 1px);
-  width: var(--r-panel);
-  height: var(--r-panel);
-  pointer-events: none;
-}
-
-.player::before {
-  left: 0;
-  background: radial-gradient(circle at 100% 0, transparent calc(var(--r-panel) - 1.5px), var(--panel-line) calc(var(--r-panel) - 1px) var(--r-panel), var(--panel) calc(var(--r-panel) + 0.5px));
-}
-
-.player::after {
-  right: 0;
-  background: radial-gradient(circle at 0 0, transparent calc(var(--r-panel) - 1.5px), var(--panel-line) calc(var(--r-panel) - 1px) var(--r-panel), var(--panel) calc(var(--r-panel) + 0.5px));
-}
-
 .player.is-compact {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -65,10 +38,8 @@
     "seek seek seek";
   align-items: center;
   gap: 4px 8px;
-  /* Нижняя строка — время и тонкая полоса: внутри своих 16px над и под цифрами есть ещё по 4px пустоты,
-     поэтому снизу поле меньше, а на глаз оно равно верхнему. */
-  --player-space: 10px;
-  padding-block: var(--player-space) calc(var(--player-space) - var(--editor-gap) - 4px);
+  /* Нижняя строка — время и тонкая полоса: под цифрами уже есть пустота, поэтому снизу поле меньше. */
+  padding-bottom: 4px;
 }
 
 /* Обложка видна и в компактном режиме, даже когда узкий редактор её скрывает (см. @container editor 440px). */
@@ -152,25 +123,18 @@
 .player.is-compact .player-controls { grid-area: controls; }
 .player.is-compact .player-seek { grid-area: seek; padding: 0 6px; }
 
-/* Тень, ползунок и нижний запас таблицы едут вместе с плеером: то же время и та же кривая. */
-.info-pane .info-scroll > .cmd-edge.bottom { transition: bottom 240ms var(--ease-panel), opacity 0.6s ease; }
-.info-pane .info-scroll > .cmd-edge.bottom.on { transition: bottom 240ms var(--ease-panel), opacity 0.15s ease; }
+/* Ползунок и нижний запас таблицы едут вместе с плеером: то же время и та же кривая. */
 .info-pane .info-scroll > .cmd-rail-y { transition: bottom 240ms var(--ease-panel), opacity 180ms ease; }
 .info-pane .info-scroll .prop-table { transition: padding-bottom 240ms var(--ease-panel); }
 
-/* Плеер перекрывает низ прокручиваемой таблицы: нижнюю тень и конец ползунка поднимаем над ним. */
-.editor:has(.player:not(.player-off)) .info-pane .info-scroll > .cmd-edge.bottom {
-  bottom: var(--player-band, var(--player-h));
-  border-radius: 0;
-}
-
+/* Плеер лежит поверх низа таблицы: тень края остаётся у нижней границы панели, а ползунок кончается над плеером. */
 .editor:has(.player:not(.player-off)) .info-pane .info-scroll > .cmd-rail-y {
-  bottom: calc(var(--player-band, var(--player-h)) + var(--r-panel));
+  bottom: calc(var(--player-band, var(--player-h)) + 4px);
 }
 
 .player.player-off {
-  /* Полоса уезжает целиком вместе с вогнутыми углами, без затухания: полупрозрачной она «плыла» над контентом. */
-  transform: translateY(calc(100% + var(--r-panel)));
+  /* Карточка уезжает за край вместе с отступом и тенью. */
+  transform: translateY(calc(100% + var(--player-inset) * 3));
   visibility: hidden;
   pointer-events: none;
   transition: transform 240ms var(--ease-panel), visibility 0s 240ms;
@@ -254,8 +218,7 @@
 
 .player-aux { width: 28px; height: 28px; }
 
-.player-aux.on,
-.player-aux.on:hover { color: var(--link); background: transparent; }
+.player-aux.on { color: var(--link); background: transparent; }
 
 .player-skip {
   width: 28px;
@@ -273,15 +236,14 @@
   outline-offset: var(--focus-offset);
 }
 
-/* Переключение треков и play того же цвета, что «Перемешать» и «Повтор»: цвет и наведение берутся из .icon-btn. */
+/* Переключение треков и play того же цвета, что «Перемешать» и «Повтор»: цвет берётся из .icon-btn. */
 .player-play {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
 /* .icon-btn.on подсвечивает нажатую кнопку; у играющего трека она остаётся обычной. */
 .player-play.on { background: transparent; color: var(--muted); }
-.player-play.on:hover { background: var(--line); color: var(--text); }
 
 .player-seek {
   flex: 1 1 auto;

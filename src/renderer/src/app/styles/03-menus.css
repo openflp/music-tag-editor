@@ -718,7 +718,7 @@ label.menu-item { cursor: pointer; }
   background: var(--bg);
   /* outline, а не border: размеры содержимого не меняются */
   outline: 1px solid var(--panel-line);
-  outline-offset: -1px;
+  outline-offset: var(--edge-outline-offset);
   transition: margin-left var(--sb-dur) var(--sb-ease);
   container: editor / inline-size;
   /* Масштабирование по высоте: от 520px до 700px. */

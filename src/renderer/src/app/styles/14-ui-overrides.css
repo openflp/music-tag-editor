@@ -392,7 +392,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: var(--st-pad) var(--fx-pad-x, var(--st-pad)) 76px;
+  padding: var(--st-pad) var(--fx-pad-x, var(--st-pad)) calc(var(--player-band, var(--player-h)) + 12px);
 }
 
 .editor:has(.player.player-off) .info-pane .info-scroll .prop-table,
@@ -547,11 +547,17 @@ kbd {
    Кнопки play и prev/next остаются нейтральными.
    ════════════════════════════════════════════════════════════════ */
 
-/* Play: то же скругление, что у остальных кнопок плеера, фон акцентный. */
+/* Кнопки плеера не реагируют на наведение: цвет и фон остаются как в покое. */
+.player .icon-btn:hover:not(:disabled) { background: transparent; color: var(--muted); }
+.player .icon-btn.player-aux.on:hover { color: var(--link); }
+
+/* Play: круглая, фон акцентный. */
+.player .player-play { border-radius: 50%; }
+
 .player .player-play,
 .player .player-play.on,
+.player .player-play:hover:not(:disabled),
 .player .player-play:disabled:hover { background: var(--accent); color: var(--on-accent); }
-.player .player-play:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
 
 /* ════════════════════════════════════════════════════════════════
    КНОПКИ: иконка + текст, вертикальное центрирование

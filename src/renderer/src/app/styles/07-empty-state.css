@@ -44,7 +44,7 @@
 }
 
 .editor:has(.player:not(.player-off)) .empty-stage {
-  padding-bottom: 76px;
+  padding-bottom: calc(var(--player-band, var(--player-h)) + 12px);
 }
 
 /* Знак приложения: виден, только когда недавних папок нет. Лежит поверх по центру (absolute) и не двигает список. */

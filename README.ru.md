@@ -184,6 +184,8 @@ MP3, WAV, OGG, OGA, Opus, FLAC, M4A, AAC, AIF, AIFF и WMA.
 
 ## Установка
 
+> **Памятка:** нужна macOS 13 Ventura или новее. Для Mac на Intel берите сборку `x64`, для Apple Silicon — `arm64`.
+
 > **Памятка:** на macOS приложение не тестируется. Сборка для macOS есть, но в ней возможны ошибки.
 
 Скачайте сборку для своей системы на странице [Releases](https://github.com/openflp/music-tag-editor/releases).
